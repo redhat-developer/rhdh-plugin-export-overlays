@@ -137,10 +137,11 @@ The repository includes an automated smoke testing workflow that verifies plugin
 **Prerequisites:**
 - The PR must resolve to one workspace: it touches exactly one workspace, or its head branch matches `workspaces/release-*__<name>`.
 - At least one published plugin in the workspace must have runnable metadata in `workspaces/<modified_workspace>/metadata/`
+- The PR includes changes other than metadata; smoke tests are skipped when only metadata files were modified
 - Published plugins without runnable metadata are skipped individually
 
 **Triggering smoke tests:**
-- After `/publish`: A successful publish starts the smoke workflow, which needs the exports from that run.
+- After `/publish`: A successful publish starts the smoke workflow as a synchronous downstream job in the same workflow run, and the job needs the exports from that run.
 - Manual testing: Use one of these comments on the PR to rerun smoke tests using the latest published artifacts:
   - `/smoketest` (uses `:next` for PRs targeting `main` and `:next-X.Y` for PRs targeting `release-X.Y`)
   - `/smoketest <tag>` (uses `quay.io/rhdh-community/rhdh:<tag>`)
@@ -150,7 +151,7 @@ The repository includes an automated smoke testing workflow that verifies plugin
 1. **Resolve exports**: Retrieves published OCI references from the `published-exports` artifact.
 2. **Prepare test config**: Generates `dynamic-plugins.test.yaml` from any runnable plugin metadata it finds (each plugin's `spec.appConfigExamples[0].content` is placed under `pluginConfig`) and copies the base `smoke-tests/app-config.yaml` and any workspace-specific `app-config.test.yaml` or `test.env`. Published plugins without runnable metadata are skipped; if none are runnable, smoke tests are skipped. Each generated `package` line uses `oci://…/image:<tag>` only (no `!package-id` suffix). If a published export tag still includes a legacy `!<plugin reference>` suffix matching the normalized `spec.packageName` (leading `@` removed, `/` replaced with `-`), the workflow removes that suffix before writing the file.
 3. **Run smoke tests**: Starts RHDH container with layered configuration, installs dynamic plugins from OCI artifacts, and verifies each plugin included in the generated config loads successfully
-4. **Report results**: Posts test status as a commit status check and PR comment with pass/fail results and links to the workflow run
+4. **Report results & E2E trigger**: Posts test status as a commit status check and PR comment with pass/fail results and links to the workflow run. If smoke tests pass and the workspace contains an `e2e-tests/` directory, automatically triggers `/test e2e-ocp-helm`.
 
 **Environment Variables in Smoke Tests:**
 If the metadata example's `dynamicPlugins` configuration uses environment variables (e.g., `${API_TOKEN}`), provide them in `workspaces/<workspace>/smoke-tests/test.env`.
