@@ -57,6 +57,11 @@ export default playwrightDefineConfig({
       testMatch: /tests\/specs\/openssl-pqc-https\.spec\.ts/,
     },
     {
+      name: "backstage-notifications-email-pqc-forced-ml-kem",
+      testMatch:
+        /tests\/specs\/notifications-email-pqc-forced-ml-kem\.spec\.ts/,
+    },
+    {
       name: "backstage-signals",
       testMatch: /tests\/specs\/signals\.spec\.ts/,
     },
