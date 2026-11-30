@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@roadiehq/backstage-plugin-datadog"
   # Tag: bs_1.54.9__2.8.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-datadog@sha256:1c8ff5509c7945e7d3b2c7522b0ebf8387ad77ff556033339a3d4706cc15f0a8"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-datadog@sha256:4db168d8376573e3167cd011b68291471a65601c96c675c68c86d6859c1315c6"
   version: 2.8.0
   backstage:
     role: frontend-plugin

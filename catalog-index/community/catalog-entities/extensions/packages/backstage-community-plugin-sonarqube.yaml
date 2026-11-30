@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-sonarqube"
   # Tag: bs_1.54.9__1.3.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-sonarqube@sha256:246a01dc05b40ce65b7c37031e7dd01b761d92c4c8ff63acb824a76643dbef5c"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-sonarqube@sha256:b5be1e755847b6eeca81cbad7fa728b94302a52aa6e69a14cb5b0c407d9d346a"
   version: 1.3.0
   backstage:
     role: frontend-plugin
