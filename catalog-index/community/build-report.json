@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-30bfac3"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -269,7 +267,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:d7d6addbc5dc7071ba882042c3252f5194333cb5682831a73e64269610d44c95"
+          "digest": "sha256:e9ec12a5ff1654d002dfd839e87fced326047ead98d194b8f9901edb0ea176db"
         },
         "dpdy": {
           "status": "skip"
@@ -301,7 +299,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:28f568a44eb249572575f3d3a58f5686f0c4aabfc9a8a89b8cc326e624abb484"
+          "digest": "sha256:db7143f7a7acb56354df88c82ec8bb05fc9957b1b804a95d6bfce480dc8e8524"
         },
         "dpdy": {
           "status": "skip"
@@ -333,7 +331,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:d57c3b1819adc72efac46ac1cbfb867a8d760a8f76daa9ebff0e8c9ab3d9dcaa"
+          "digest": "sha256:ae2e76a45476dfddc56f12badf1de9f63af16c28c2b90d97a51baad4e3bb3fd1"
         },
         "dpdy": {
           "status": "skip"
@@ -365,7 +363,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f3510ff30dbb5d9137c7e7e3def48c2ad631d0a1ead06c19a3da366b508ea2c3"
+          "digest": "sha256:809c1c9edc646c129581d17091e83e51be4893e45bceefae30acec248cd10551"
         },
         "dpdy": {
           "status": "skip"
@@ -397,7 +395,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:fe9adc8320c7d0ca824ba103982dc43df39795361476a3a41f8fe7c6e61b7103"
+          "digest": "sha256:f5d8ebcd810d221d03ba8b00dfb2a36edb5599825ab310464e92ddde2692c776"
         },
         "dpdy": {
           "status": "skip"
@@ -429,7 +427,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:7f1588c6f445868354abae064388ee26b18dfe472944fe378160da495cbecc37"
+          "digest": "sha256:efedb580ea3f036222cf08ca7b8627ee55d808daa7fe972b103e838c63afe1c1"
         },
         "dpdy": {
           "status": "skip"
@@ -457,7 +455,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:cb4529e84d74a35553be3ab9e4833d7c63e40878abdfbb2e659fc2856742f86b"
+          "digest": "sha256:d59849fd1fe0a5ab59047abf2a93a1c846cd8831756a666a650c12c4138c2299"
         },
         "dpdy": {
           "status": "skip"
@@ -552,28 +550,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend:bs_1.57.1__0.34.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend:bs_1.57.1__0.34.0"
+          "status": "pass",
+          "digest": "sha256:ba37485abd593d808e1c293c3ff421cc42f2bff75b679262581ca6d99fc2e653"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend:bs_1.57.1__0.34.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-jenkins-backend' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-jenkins-backend' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-jenkins-backend",
       "version": "0.34.0",
       "workspace": "jenkins",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-jenkins": {
       "stages": {
@@ -582,28 +572,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins:bs_1.57.1__0.37.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins:bs_1.57.1__0.37.0"
+          "status": "pass",
+          "digest": "sha256:a458745210b3d15567904fb671038141222e4271e10f589bf991233ac2603da2"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins:bs_1.57.1__0.37.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-jenkins' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-jenkins' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-jenkins",
       "version": "0.37.0",
       "workspace": "jenkins",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-jfrog-artifactory": {
       "stages": {
@@ -649,28 +631,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse:bs_1.57.1__0.29.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse:bs_1.57.1__0.29.0"
+          "status": "pass",
+          "digest": "sha256:9b6992ed20208f95a5d073cd977e1cf29812782887eaf25c038720b79db834cf"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse:bs_1.57.1__0.29.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-lighthouse' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-lighthouse' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-lighthouse",
       "version": "0.29.0",
       "workspace": "lighthouse",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-nexus-repository-manager": {
       "stages": {
@@ -717,7 +691,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:5b250f364b08e08920233c784a5d639b3fc8f9389ad8656a695ebddb34f06369"
+          "digest": "sha256:a99410ea02c5e98d54e7cd3ecc0e8fcff67006fd67ca71b8065966c8b61a01f8"
         },
         "dpdy": {
           "status": "skip"
@@ -739,7 +713,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:6572c0bfba81fa90a4333ee9f6321cbfeb72151eda93fc628acff85edcd30857"
+          "digest": "sha256:de603130051abb00e7e166e37eefc081b5269e7335f4507f4610f8360f04a91a"
         },
         "dpdy": {
           "status": "skip"
@@ -1244,8 +1218,8 @@
   },
   "summary": {
     "total": 37,
-    "succeeded": 16,
-    "failed": 21
+    "succeeded": 19,
+    "failed": 18
   },
   "status": "partial"
 }
