@@ -312,9 +312,7 @@ test.describe("Admin > Extensions", () => {
       await page.getByTestId("disable-plugin").click();
       // After disable, the side drawer stays open (Actions menu closes).
       await uiHelper.verifyHeading(plugin);
-      await expect(
-        page.getByRole("button", { name: "close" }),
-      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "close" })).toBeVisible();
       await expect(
         page.getByRole("button", {
           name: new RegExp(`^${"Actions"}$`),
