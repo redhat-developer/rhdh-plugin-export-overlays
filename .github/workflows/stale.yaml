@@ -16,15 +16,16 @@ jobs:
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-          days-before-issue-stale: 21
-          days-before-issue-close: 42 # 2 sprints
+          operations-per-run: 100 # ~2 ops/item; drains the existing backlog in ~2 nightly runs
+          days-before-issue-stale: 14 # 1 sprint
+          days-before-issue-close: 14 # counted from the stale label: 28 days end-to-end
           stale-issue-label: "stale"
           stale-issue-message: "This issue has been automatically marked as stale due to inactivity."
           close-issue-message: "Closing this issue due to prolonged inactivity. Feel free to reopen if it becomes relevant again."
-          exempt-issue-labels: "never-stale"
-          days-before-pr-stale: 21
-          days-before-pr-close: 42 # 2 sprints
+          exempt-issue-labels: "keep-open,under-review,pinned"
+          days-before-pr-stale: 14 # 1 sprint
+          days-before-pr-close: 14 # counted from the stale label: 28 days end-to-end
           stale-pr-label: "stale"
           stale-pr-message: "This pull request has been automatically marked as stale due to inactivity."
           close-pr-message: "Closing this pull request due to prolonged inactivity. Feel free to reopen if work resumes."
-          exempt-pr-labels: "never-stale,help wanted to test"
+          exempt-pr-labels: "keep-open,under-review,pinned,help wanted to test"
