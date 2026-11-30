@@ -310,11 +310,16 @@ test.describe("Admin > Extensions", () => {
       await page.getByTestId("plugin-actions").click();
       await expect(page.getByLabel("EditPlugin")).toBeVisible();
       await page.getByTestId("disable-plugin").click();
-      await expect(page.getByTestId("enable-plugin")).toBeVisible();
-      // Following step is commented out due to the bug in nfs https://redhat.atlassian.net/browse/RHDHBUGS-3701
-      // await expect(page.getByRole("alert")).toContainText(
-      //   `The ${plugin} plugin requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
-      // );
+      // After disable, the side drawer stays open (Actions menu closes).
+      await uiHelper.verifyHeading(plugin);
+      await expect(
+        page.getByRole("button", { name: "close" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          name: new RegExp(`^${"Actions"}$`),
+        }),
+      ).toBeVisible();
     });
   });
 
