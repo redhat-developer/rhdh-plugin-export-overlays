@@ -17,9 +17,9 @@ metadata:
     - automation
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-orchestrator-form-widgets"
-  # Tag: bs_1.54.9__2.2.2
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets@sha256:2d922b2c7890861fbea58e0c02dc56d2f15d3b928a60559a3a365270aef7d0a4"
-  version: 2.2.2
+  # Tag: bs_1.54.9__2.2.3
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets@sha256:fad9d357fd807128e9e8debd1471b20aea08c87fe37f3bf79593e310dda76acd"
+  version: 2.2.3
   backstage:
     role: frontend-plugin
     supportedVersions: 1.54.9
