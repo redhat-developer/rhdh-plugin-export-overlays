@@ -11,12 +11,14 @@ jobs:
     permissions:
       issues: write
       pull-requests: write
+      actions: write # let the stale state cache save; without this every save 403s
 
     steps:
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-          operations-per-run: 100 # ~2 ops/item; drains the existing backlog in ~2 nightly runs
+          operations-per-run: 300 # ~2 ops/item; sweeps the whole backlog in one nightly run
+          ascending: true # oldest-created first; default walks newest-first and starves the oldest items
           days-before-issue-stale: 14 # 1 sprint
           days-before-issue-close: 14 # counted from the stale label: 28 days end-to-end
           stale-issue-label: "stale"
