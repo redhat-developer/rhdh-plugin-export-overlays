@@ -75,3 +75,20 @@ def test_workspace_tests_inlines_test_config_generation():
     assert "./scripts" not in build_step["run"]
 
 
+
+
+def test_add_skipped_smoke_comment_requests_e2e():
+    workflow = _workflow(".github/workflows/pr-actions.yaml")
+    job = workflow["jobs"]["add_skipped_smoke_comment"]
+    step = job["steps"][0]
+    assert "INPUT_OVERLAY_REPO" in step["env"]
+    assert "INPUT_OVERLAY_BRANCH" in step["env"]
+    assert job["permissions"]["contents"] == "read"
+    assert "/test e2e-ocp-helm" in step["with"]["script"]
+
+
+def test_prepare_smoke_tests_validates_workspace_path():
+    workflow = _workflow(".github/workflows/pr-actions.yaml")
+    prepare_job = workflow["jobs"]["prepareSmokeTests"]
+    build_step = next(s for s in prepare_job["steps"] if s.get("id") == "build-dynamic-plugins")
+    assert "workspaces/[A-Za-z0-9_.-]+" in build_step["run"]
