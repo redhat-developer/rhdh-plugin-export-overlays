@@ -1,5 +1,7 @@
 import { APIRequestContext, request } from "@playwright/test";
 
+import { useClassicalTlsGroups } from "../gitlab/classical-tls.js";
+
 export interface GitLabOAuthApp {
   id: number;
   applicationId: string;
@@ -22,6 +24,7 @@ export class GitLabOAuthHelper {
   }
 
   private async getContext(): Promise<APIRequestContext> {
+    useClassicalTlsGroups();
     if (!this.context) {
       this.context = await request.newContext({ ignoreHTTPSErrors: true });
     }
