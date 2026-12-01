@@ -39,6 +39,11 @@ concurrency:
   # triggers), so without inputs.pr every PR shares one group and the second
   # call cancels the first. Empty pr (bulk scheduled/dispatch runs) keeps the
   # previous single 'all' group.
+  # Known overlap: a bulk 'all' run and a per-PR run can now work on the same
+  # PR at once. The script writes versions.json via createOrUpdateFileContents;
+  # the loser gets a 409, which surfaces as a core.warning plus a "skipping PR
+  # due to error" comment, leaving that PR stale until the next run picks it
+  # up. Accepted as long as it stays rare.
   group: ${{ github.workflow_ref }}-${{ inputs.pr || 'all' }}
   cancel-in-progress: true
 
