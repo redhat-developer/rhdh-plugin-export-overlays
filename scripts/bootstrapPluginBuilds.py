@@ -177,6 +177,35 @@ def clear_fallback_markers(plugin_entry: dict) -> None:
     plugin_entry.pop("requestedTag", None)
 
 
+# Enrichment fields generatePluginBuildInfo records for one specific image
+# reference. They describe the build behind that exact reference and are
+# meaningless (misleading, in the digest's case) once registryReference
+# points at a different tag.
+STALE_ENRICHMENT_FIELDS = (
+    "digest",
+    "build-date",
+    "vcs-ref",
+    "upstream",
+    "midstream",
+    "io.backstage.dynamic-packages",
+)
+
+
+def clear_stale_enrichment(plugin_entry: dict, registry_reference: str) -> None:
+    """Drop enrichment fields recorded against a different registry reference.
+
+    Bootstrap rewrites ``registryReference`` from the current overlay version.
+    A ``digest`` kept from the previous reference would pin the old build
+    under the new tag when the registry fetch cannot correct it (network
+    failure), so index.json's version and the image behind the digest would
+    disagree.
+    """
+    previous = plugin_entry.get("registryReference")
+    if registry_reference and previous and previous != registry_reference:
+        for field in STALE_ENRICHMENT_FIELDS:
+            plugin_entry.pop(field, None)
+
+
 def main():
     usage="""
 Usage: python3 bootstrapPluginBuilds.py [--debug] \\
@@ -421,6 +450,7 @@ Examples:
                 if support_level:
                     plugin_entry['support'] = support_level
                 if registry_reference:
+                    clear_stale_enrichment(plugin_entry, registry_reference)
                     plugin_entry['registryReference'] = registry_reference
                 elif 'registryReference' not in plugin_entry:
                     plugin_entry['registryReference'] = ""

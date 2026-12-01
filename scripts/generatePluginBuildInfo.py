@@ -402,6 +402,40 @@ def resolve_fallback_tag(registry_reference: str) -> dict | None:
     }
 
 
+def _registry_get_with_retry(
+    url: str, registry_reference: str, headers: dict, auth: tuple | None
+) -> requests.Response | None:
+    """GET a registry URL with the shared transient-failure retry.
+
+    Returns the response for 200 and for definitive 4xx (the caller decides
+    what a miss means). Raises ``RegistryUnreachable`` when every retry failed
+    transitively, so callers keep last-known state instead of recording a
+    false "Image not found in registry" (RHIDP-18206). Used for both the
+    manifest GET and the config-blob GET: a blob fetch that slips through as
+    ``None`` metadata would strip a known-good digest the same way.
+    """
+    last_error = "no attempt made"
+    for attempt in range(1, REGISTRY_RETRY_ATTEMPTS + 1):
+        try:
+            response = requests.get(url, headers=headers, auth=auth, timeout=30)
+        except requests.exceptions.RequestException as exc:
+            last_error = str(exc)
+        else:
+            if response.status_code == 200 or not is_retryable_status(response.status_code):
+                return response
+            last_error = f"HTTP {response.status_code}"
+        if attempt < REGISTRY_RETRY_ATTEMPTS:
+            log_warn(
+                f"Transient error fetching {registry_reference} "
+                f"(attempt {attempt}/{REGISTRY_RETRY_ATTEMPTS}): {last_error}; "
+                f"retrying in {REGISTRY_RETRY_DELAY_SECONDS:g}s"
+            )
+            time.sleep(REGISTRY_RETRY_DELAY_SECONDS)
+    raise RegistryUnreachable(
+        f"could not fetch {registry_reference} after {REGISTRY_RETRY_ATTEMPTS} attempts ({last_error})"
+    )
+
+
 def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
     """Fetch container image metadata via Docker Registry HTTP API v2.
 
@@ -479,33 +513,10 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
         # (RHIDP-18206: quay redirected the manifest GET to S3 and the runner
         # could not resolve the S3 hostname for a minute).
         manifest_url = f"https://{registry}/v2/{repository}/manifests/{tag}"
-        manifest_response = None
-        last_error = "no attempt made"
-        for attempt in range(1, REGISTRY_RETRY_ATTEMPTS + 1):
-            try:
-                manifest_response = requests.get(manifest_url, headers=headers, auth=auth, timeout=30)
-            except requests.exceptions.RequestException as exc:
-                last_error = str(exc)
-                manifest_response = None
-            else:
-                if manifest_response.status_code == 200:
-                    break
-                if not is_retryable_status(manifest_response.status_code):
-                    # 404 (and other 4xx): the tag is not in the registry.
-                    return None
-                last_error = f"HTTP {manifest_response.status_code}"
-            if attempt < REGISTRY_RETRY_ATTEMPTS:
-                log_warn(
-                    f"Transient error fetching {registry_reference} "
-                    f"(attempt {attempt}/{REGISTRY_RETRY_ATTEMPTS}): {last_error}; "
-                    f"retrying in {REGISTRY_RETRY_DELAY_SECONDS:g}s"
-                )
-                time.sleep(REGISTRY_RETRY_DELAY_SECONDS)
-        else:
-            # No attempt returned 200: every retry failed transitively.
-            raise RegistryUnreachable(
-                f"could not fetch {registry_reference} after {REGISTRY_RETRY_ATTEMPTS} attempts ({last_error})"
-            )
+        manifest_response = _registry_get_with_retry(manifest_url, registry_reference, headers, auth)
+        if manifest_response.status_code != 200:
+            # 404 (and other 4xx): the tag is not in the registry.
+            return None
 
         # Get digest from Docker-Content-Digest header
         digest = manifest_response.headers.get('Docker-Content-Digest')
@@ -546,8 +557,11 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
             )
 
         if config_digest:
+            # Same retry and classification as the manifest GET: a transient
+            # blob failure must raise (and keep last-known state), while a
+            # definitive miss only skips the labels.
             blob_url = f"https://{registry}/v2/{repository}/blobs/{config_digest}"
-            blob_response = requests.get(blob_url, headers=headers, auth=auth, timeout=30)
+            blob_response = _registry_get_with_retry(blob_url, registry_reference, headers, auth)
 
             if blob_response.status_code == 200:
                 config = blob_response.json()
@@ -1026,9 +1040,18 @@ def _merge_fetched_metadata(
     return modified, registry_reference
 
 
-def _record_image_metadata_report(report: BuildReport, data: dict) -> None:
-    """Mark image-metadata-fetch pass stages and keep bootstrap oci_ref in sync."""
+def _record_image_metadata_report(
+    report: BuildReport, data: dict, unreachable: set[str] | frozenset[str] = frozenset()
+) -> None:
+    """Mark image-metadata-fetch pass stages and keep bootstrap oci_ref in sync.
+
+    Plugins in ``unreachable`` keep the fail stage the enrich loop recorded:
+    they still carry a digest (kept as last-known state), and setting a pass
+    here would overwrite "Registry unreachable" with a green stage.
+    """
     for pname, pdata in data.items():
+        if pname in unreachable:
+            continue
         digest = pdata.get("digest", "")
         if not digest:
             continue
@@ -1214,11 +1237,14 @@ def _enrich_plugins_in_build_file(
 ) -> tuple[bool, int, str]:
     """Fetch/apply registry metadata for every plugin in one build JSON.
 
-    Returns ``(modified, fallback_count, last_registry_reference)``.
+    Returns ``(modified, fallback_count, last_registry_reference, unreachable)``;
+    ``unreachable`` names the plugins whose fetch failed on network so their
+    report stage is not overwritten with a pass.
     """
     modified = False
     fallback_count = 0
     last_registry_reference = ""
+    unreachable: set[str] = set()
 
     for plugin_name, plugin_data in data.items():
         registry_reference = plugin_data.get("registryReference")
@@ -1236,6 +1262,7 @@ def _enrich_plugins_in_build_file(
             # index does not cascade into not-digest-pinned / unresolved-image
             # findings and an unnecessary plugin rebuild (RHIDP-18206).
             log_warn(f"{registry_reference}: {exc}; keeping the last known metadata")
+            unreachable.add(plugin_name)
             if report:
                 report.set_stage(
                     plugin_name,
@@ -1273,7 +1300,7 @@ def _enrich_plugins_in_build_file(
             modified = True
         last_registry_reference = registry_reference
 
-    return modified, fallback_count, last_registry_reference
+    return modified, fallback_count, last_registry_reference, unreachable
 
 
 def _process_one_plugin_build_file(
@@ -1295,7 +1322,7 @@ def _process_one_plugin_build_file(
     with open(json_file, "r", encoding="utf-8") as handle:
         data = json.load(handle)
 
-    modified, fallback_count, last_registry_reference = _enrich_plugins_in_build_file(
+    modified, fallback_count, last_registry_reference, unreachable = _enrich_plugins_in_build_file(
         data, workspace, report, missing_refs, fallbacks
     )
 
@@ -1314,7 +1341,7 @@ def _process_one_plugin_build_file(
     # Metadata YAML is restored from backup each update-index run; sync every time
     # we have fresh plugin_data, not only when plugin_builds/*.json changed.
     if report:
-        _record_image_metadata_report(report, data)
+        _record_image_metadata_report(report, data, unreachable)
 
     metadata_dir = overlays_dir / "workspaces" / relative_path.parent / "metadata"
     overlays_metadata_changes = _sync_overlay_metadata_dir(metadata_dir, data, progress_label)

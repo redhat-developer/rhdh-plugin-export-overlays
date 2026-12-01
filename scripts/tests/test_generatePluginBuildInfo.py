@@ -596,7 +596,7 @@ class TestFailedMetadataDropsStaleDigest:
                 "requestedTag": "2.2.0--6.2.4",
             }
         }
-        modified, fallback_count, _last = generatePluginBuildInfo._enrich_plugins_in_build_file(
+        modified, fallback_count, _last, _unreachable = generatePluginBuildInfo._enrich_plugins_in_build_file(
             data, "orchestrator", None, [], []
         )
         plugin = data[image]
@@ -1339,14 +1339,78 @@ def test_enrich_keeps_last_known_fields_when_registry_unreachable(tmp_path):
     missing_refs: list[str] = []
     with patch("generatePluginBuildInfo.get_image_metadata") as mock_metadata:
         mock_metadata.side_effect = generatePluginBuildInfo.RegistryUnreachable("dns")
-        modified, fallback_count, _ = generatePluginBuildInfo._enrich_plugins_in_build_file(
+        modified, fallback_count, _, unreachable = generatePluginBuildInfo._enrich_plugins_in_build_file(
             data, "backstage", report, missing_refs, []
         )
     assert modified is False
     assert fallback_count == 0
     assert missing_refs == []
+    assert unreachable == {"backstage-plugin-signals-backend"}
     assert data["backstage-plugin-signals-backend"]["digest"] == digest
     assert data["backstage-plugin-signals-backend"]["build-date"] == "2026-11-03"
     stage = report._data["plugins"]["backstage-plugin-signals-backend"]["stages"]["image-metadata-fetch"]
     assert stage["status"] == "fail"
     assert stage["reason"].startswith("Registry unreachable: ")
+
+
+def test_report_does_not_overwrite_unreachable_fail_with_pass(tmp_path):
+    """The pass sweep must skip plugins whose fetch failed on network.
+
+    An unreachable plugin still carries its kept digest, and
+    `_record_image_metadata_report` marks every digested plugin pass — without
+    the skip, the recorded "Registry unreachable" fail becomes a green stage
+    and build-report.json contradicts what happened.
+    """
+    report = BuildReport(tmp_path / "report.json")
+    data = {
+        "plugin-a": {"registryReference": "quay.io/rhdh/plugin-a:1.0", "digest": "sha256:" + "a" * 64},
+        "plugin-b": {"registryReference": "quay.io/rhdh/plugin-b:1.0", "digest": "sha256:" + "b" * 64},
+    }
+    report.set_stage("plugin-a", "image-metadata-fetch", "fail", reason="Registry unreachable: quay.io/rhdh/plugin-a:1.0")
+    generatePluginBuildInfo._record_image_metadata_report(report, data, {"plugin-a"})
+    assert report.get_stage("plugin-a", "image-metadata-fetch")["status"] == "fail"
+    assert report.get_stage("plugin-b", "image-metadata-fetch")["status"] == "pass"
+
+
+def _manifest_response_with_config(status_code, digest="sha256:" + "a" * 64, config_digest="sha256:" + "c" * 64):
+    response = _manifest_response(status_code, digest)
+    response.json.return_value = {"config": {"digest": config_digest}}
+    return response
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_transient_blob_failure_raises_after_manifest_succeeds(mock_get, mock_sleep):
+    """A config-blob GET must get the same retry as the manifest GET.
+
+    A blob exception that slipped through as ``None`` metadata would record
+    the image as missing and strip a known-good digest — the exact cascade
+    this PR fixes (RHIDP-18206).
+    """
+    mock_get.side_effect = [
+        _manifest_response_with_config(200),
+        requests.exceptions.ConnectionError("Name or service not known"),
+        requests.exceptions.ConnectionError("Name or service not known"),
+        requests.exceptions.ConnectionError("Name or service not known"),
+    ]
+    with pytest.raises(generatePluginBuildInfo.RegistryUnreachable):
+        generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert mock_get.call_count == 1 + generatePluginBuildInfo.REGISTRY_RETRY_ATTEMPTS
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_blob_retry_then_success_keeps_labels(mock_get, mock_sleep):
+    manifest = _manifest_response_with_config(200)
+    blob = MagicMock()
+    blob.status_code = 200
+    blob.json.return_value = {"config": {"Labels": {"build-date": "2026-11-03"}, "Env": ["UPSTREAM_REPO=https://example.com"]}}
+    mock_get.side_effect = [
+        manifest,
+        requests.exceptions.ConnectionError("Name or service not known"),
+        blob,
+    ]
+    metadata = generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert metadata is not None
+    assert metadata["build-date"] == "2026-11-03"
+    assert metadata["upstream"] == "https://example.com"
