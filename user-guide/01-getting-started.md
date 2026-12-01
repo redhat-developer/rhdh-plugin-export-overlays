@@ -320,9 +320,13 @@ Comment on your PR:
 
 This builds and publishes test OCI artifacts tagged as `pr_<number>__<version>`.
 
-### Run Smoke Tests
+<a name="run-smoke-tests"></a>
 
-Smoke tests check whether the published OCI plugins install and load in RHDH. They do not exercise plugin features in a browser or replace workspace E2E tests.
+### Run PR workspace smoke tests
+
+PR workspace smoke tests check whether PR-built OCI plugins install and load in RHDH. They do not exercise plugin features in a browser or replace workspace E2E tests.
+
+For checks of published artifacts, see the [post-publish smoke workflow](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/.github/workflows/publish-workspace-plugins.yaml), the [native harness guide](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/smoke-tests-native/README.md) for on-demand runs, nightly sweeps, and release sanity, and the [catalog index guide](./07-plugin-catalog-index.md#catalog-index-sanity-check-scheduled-not-part-of-update-indexsh) for Catalog Index Sanity.
 
 #### Start or rerun smoke tests
 

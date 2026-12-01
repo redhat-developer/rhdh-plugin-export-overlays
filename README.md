@@ -157,7 +157,7 @@ If the metadata example's `dynamicPlugins` configuration uses environment variab
 - If the `test.env` file is missing or empty when required, smoke tests are skipped.
 - If the file is nonempty but missing a required variable, config preparation fails.
 
-**Results:** A green `smoketest` status can mean the tests were skipped. Use the PR comment and linked Actions run to confirm the outcome. See [Run Smoke Tests](./user-guide/01-getting-started.md#run-smoke-tests) for accepted image tags, what the checks verify, and where to find failure details.
+**Results:** A green `smoketest` status can mean the tests were skipped. Use the PR comment and linked Actions run to confirm the outcome. See [Run PR workspace smoke tests](./user-guide/01-getting-started.md#run-pr-workspace-smoke-tests) for accepted image tags, what the checks verify, and where to find failure details.
 
 #### Overriding Backstage Compatibility
 
