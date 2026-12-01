@@ -16,6 +16,12 @@ on:
         required: false
         default: ""
 
+      workspaces:
+        description: line-separated list of workspace names or regex patterns the update should be scoped to. Required (or workspace-path) when the run targets release branches; whole-repository updates are main-only.
+        type: string
+        required: false
+        default: ""
+
       allow-workspace-addition:
         description: allow creating PRs that will add workspaces
         type: boolean
@@ -137,6 +143,7 @@ jobs:
       regexps: ${{ needs.prepare.outputs.regexps }}
       exclude-workspaces: ${{ needs.prepare.outputs.exclude-workspaces }}
       workspace-path: ${{ inputs.workspace-path }}
+      workspaces: ${{ inputs.workspaces }}
       pr-to-update: ${{ inputs.pr-to-update }}
       overlay-repo: ${{ github.repository }}
       release-branch-pattern: ${{ needs.prepare.outputs.release-branch-pattern }}
@@ -161,6 +168,7 @@ jobs:
       overlay-repo: ${{ github.repository }}
       release-branch-pattern: ${{ needs.prepare.outputs.release-branch-pattern }}
       single-branch: "main" # we want to update only the main branch
+      workspaces: ${{ inputs.workspaces }}
       verbose: false
       debug: false
       allow-workspace-addition: false
