@@ -310,22 +310,44 @@ test.describe("Admin > Extensions", () => {
       await page.getByTestId("plugin-actions").click();
       await expect(page.getByLabel("EditPlugin")).toBeVisible();
       await page.getByTestId("disable-plugin").click();
-      // After disable, the side drawer stays open (Actions menu closes).
-      await uiHelper.verifyHeading(plugin);
-      await expect(page.getByRole("button", { name: "close" })).toBeVisible();
-      await expect(
-        page.getByRole("button", {
-          name: new RegExp(`^${"Actions"}$`),
-        }),
-      ).toBeVisible();
 
-      await page.getByRole("button", { name: "close" }).click();
-      const restartStatus = page
-        .getByTestId("restart-required-status")
-        .filter({ hasText: "Restart required" })
-        .first();
-      await expect(restartStatus).toBeVisible();
-      await expect(restartStatus).toContainText("Restart required");
+      // Extensions 1.2.0 keeps the side drawer open after disable, while the
+      // plugin bundled in the RHDH image (used by nightly runs) closes it and
+      // returns to the catalog. The close button is visible before the click
+      // in both versions, so wait for it to disappear rather than appear.
+      const closeButton = page.getByRole("button", {
+        name: "close",
+        exact: true,
+      });
+      const drawerStayedOpen = await closeButton
+        .waitFor({ state: "hidden", timeout: 10_000 })
+        .then(() => false)
+        .catch(() => true);
+
+      if (drawerStayedOpen) {
+        await uiHelper.verifyHeading(plugin);
+        await expect(
+          page.getByRole("button", {
+            name: new RegExp(`^${"Actions"}$`),
+          }),
+        ).toBeVisible();
+
+        await closeButton.click();
+        const restartStatus = page
+          .getByTestId("restart-required-status")
+          .filter({ hasText: "Restart required" })
+          .first();
+        await expect(restartStatus).toBeVisible();
+        await expect(restartStatus).toContainText("Restart required");
+      } else {
+        const restartAlert = page
+          .getByRole("alert")
+          .filter({ hasText: "Backend restart required" });
+        await expect(restartAlert).toBeVisible();
+        await expect(restartAlert).toContainText(
+          `The ${plugin} plugin requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
+        );
+      }
     });
   });
 
@@ -518,13 +540,23 @@ test.describe("Admin > Extensions", () => {
     }) => {
       const scaffolderPlugin = "Scaffolder Backend Module Regex";
       const headerPlugin = "Global Header";
+      const headerPackage =
+        "@red-hat-developer-hub/backstage-plugin-global-header-dynamic";
+      // Extensions 1.2.0 shows the display title; the plugin bundled in the
+      // RHDH image (used by nightly runs) shows the npm package name.
+      const eitherName = (...names: string[]) =>
+        names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+      const scaffolderName = eitherName(scaffolderPlugin, scaffolderPackage);
+      const headerName = eitherName(headerPlugin, headerPackage);
 
       await extensions.searchPackages(scaffolderPlugin);
       await page.getByRole("checkbox").hover();
       await expect(page.getByLabel("Disable package")).toBeVisible();
       await page.getByRole("checkbox").click();
       await expect(page.getByRole("alert").first()).toContainText(
-        `The ${scaffolderPlugin} package requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
+        new RegExp(
+          `The (${scaffolderName}) package requires a restart of the backend system to finish installing, updating, enabling or disabling\\.`,
+        ),
         { timeout: 30_000 },
       );
 
@@ -547,11 +579,11 @@ test.describe("Admin > Extensions", () => {
       const packageVerifications = [
         { rowTitle: "Name", rowValue: "Action" },
         {
-          rowTitle: scaffolderPlugin,
+          rowTitle: new RegExp(scaffolderName),
           rowValue: "Package disabled",
         },
         {
-          rowTitle: headerPlugin,
+          rowTitle: new RegExp(headerName),
           rowValue: "Package disabled",
         },
       ];

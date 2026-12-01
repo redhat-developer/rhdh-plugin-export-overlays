@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-9ba1387"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -457,7 +455,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:a7f53f3b84149d2c3b6cf6e676e3bd501efef29494832595f6a057a18d211c6e"
+          "digest": "sha256:593739c8485eaaff873a08e687956396b4ee9ff2f74455db24bfc533c4e85f1d"
         },
         "dpdy": {
           "status": "skip"
@@ -553,7 +551,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:8c995edb44309d5ffc48522a9a596559f683757164665dda6fd36ce43a843647"
+          "digest": "sha256:63a1ad105fa181f252e605b344f6940b1c02c1a67b556ed7ba80b0ef519a3520"
         },
         "dpdy": {
           "status": "skip"
@@ -575,7 +573,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:479927319b242248e394787bf98f22ddf15421b90bbc66445adb2cb948e505cb"
+          "digest": "sha256:7442a8b756407bc5ecb50c60622534d7630789ab2fe64c70266aef1ddea44ed1"
         },
         "dpdy": {
           "status": "skip"
@@ -634,7 +632,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b790906091d96557172a1e45f1af6f4a4244b569e73cc912993766f1a094b4ff"
+          "digest": "sha256:b6a511a343c91520ae2a087a895a8ff18f1cfdf59a2f739248caea8ae6c8d31c"
         },
         "dpdy": {
           "status": "skip"
@@ -693,7 +691,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:ef78f58212e629dcf2d1c02e6aef00ac7d055180ce9034617ded61003b1fabe6"
+          "digest": "sha256:873a0ce0277f371c13b55da9d678d5e07898d3fb60dcb5343f89e555b7d737f0"
         },
         "dpdy": {
           "status": "skip"
@@ -715,7 +713,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:d43657f2faa4d35dd955d2ff688be8e8e570d26dc2dfdc414d34f98570f4bfde"
+          "digest": "sha256:d0ae8cb81e0dab1f8c61a3c287be989c77205cc7c87867b814b15d382e74b126"
         },
         "dpdy": {
           "status": "skip"
