@@ -172,3 +172,57 @@ def test_failed_or_cancelled_smoke_tests_do_not_request_e2e(tmp_path, scenario):
     assert result["status"] == "failure"
     assert not requests_e2e(result["body"])
     assert "E2E tests not requested" in result["body"]
+
+
+def skipped_comment(tmp_path, **scenario):
+    workflow = yaml.safe_load((ROOT / ".github/workflows/pr-actions.yaml").read_text())
+    steps = workflow["jobs"]["add_skipped_smoke_comment"]["steps"]
+    script = next(step for step in steps if step.get("name") == "Report skipped tests")["with"]["script"]
+    inputs = {
+        "overlay_commit": "sha",
+        "workspace": "workspaces/example",
+        "has_runnable_plugins": scenario.get("hasRunnablePlugins", ""),
+        "skip_tests_missing_env": scenario.get("skipMissingEnv", ""),
+        "missing_metadata_plugins": scenario.get("missingMetadataPlugins", ""),
+        "pr_number": "42",
+        "only_metadata_changed": "true" if scenario.get("metadataOnly") else "false",
+        "overlay_repo": "owner/repo",
+        "overlay_branch": "branch",
+    }
+    return _run_driver(tmp_path, {"script": script, "inputs": inputs, **scenario})
+
+
+def test_skipped_smoke_still_requests_e2e_when_suite_exists(tmp_path):
+    result = skipped_comment(tmp_path)
+    assert result["status"] == "success"
+    assert requests_e2e(result["body"])
+    assert "https://prow.ci.openshift.org/pr-history?org=owner&repo=repo&pr=42" in result["body"]
+
+
+def test_metadata_only_pr_gets_comment_and_e2e_request(tmp_path):
+    result = skipped_comment(tmp_path, metadataOnly=True)
+    assert result["status"] == "success"
+    assert "modified only metadata files" in result["body"]
+    assert requests_e2e(result["body"])
+
+
+def test_skipped_smoke_without_e2e_suite_says_so(tmp_path):
+    result = skipped_comment(tmp_path, contentError=404)
+    assert result["status"] == "success"
+    assert not requests_e2e(result["body"])
+    assert "No E2E tests available for this workspace." in result["body"]
+
+
+def test_skipped_smoke_api_error_does_not_claim_absence(tmp_path):
+    result = skipped_comment(tmp_path, contentError=500)
+    assert not requests_e2e(result["body"])
+    assert "No E2E tests available" not in result["body"]
+    assert "Could not check" in result["body"]
+    assert result["warnings"], "the swallowed error should surface as a workflow warning"
+
+
+def test_skipped_smoke_unapproved_pr_shows_manual_command(tmp_path):
+    result = skipped_comment(tmp_path, labels=["needs-ok-to-test"])
+    assert not requests_e2e(result["body"])
+    assert "trusted member" in result["body"]
+    assert "`/test e2e-ocp-helm`" in result["body"]
