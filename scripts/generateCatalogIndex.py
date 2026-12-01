@@ -12,11 +12,11 @@
 # - Use that file to update package files to oci:// refs
 
 import argparse
-import importlib.util
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from collections import OrderedDict
 from pathlib import Path
@@ -224,7 +224,8 @@ def trailing_tag_comment_matches(new_lines: list[str], expected_comment: str | N
 
 def digest_from_oci_package_line(line: str) -> str | None:
     """Extract the sha256 digest from an OCI package line, or None if not matched."""
-    m = OCI_PACKAGE_DIGEST_RE.match(line)
+    # Drop a trailing !plugin-path selector; the regex expects the digest last.
+    m = OCI_PACKAGE_DIGEST_RE.match(line.split("!", 1)[0])
     return m.group(1) if m else None
 
 
@@ -247,17 +248,24 @@ def peek_digest_after(lines: list[str], idx: int) -> str | None:
 
 
 def inject_dpdy_tag_comments(output_dir: Path, plugin_builds_dir: Path) -> None:
-    """Delegate to injectDpdyTagComments.py to add Tag/Build date comments to dynamic-plugins.default.yaml."""
+    """Delegate to inject-dpdy-tag-comments to add Tag/Build date comments to dynamic-plugins.default.yaml."""
     dpdy = output_dir / "dynamic-plugins.default.yaml"
-    script = Path(__file__).resolve().parent / "injectDpdyTagComments.py"
-    if not dpdy.is_file() or not script.is_file():
+    if not dpdy.is_file():
         return
-    spec = importlib.util.spec_from_file_location("injectDpdyTagComments", script)
-    if spec is None or spec.loader is None:
-        return
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    if mod.inject(dpdy, plugin_builds_dir):
+    scripts_dir = Path(__file__).resolve().parent
+    before = dpdy.read_text(encoding="utf-8")
+    subprocess.run(
+        [
+            "vp",
+            "exec",
+            "inject-dpdy-tag-comments",
+            str(dpdy.resolve()),
+            str(plugin_builds_dir.resolve()),
+        ],
+        cwd=scripts_dir,
+        check=True,
+    )
+    if dpdy.read_text(encoding="utf-8") != before:
         log_debug(f"Injected Tag/Build date comments into {dpdy.name}")
 
 
@@ -625,7 +633,7 @@ def update_package_files(output_dir: Path, index_data: dict[str, dict], found_pl
 
     Existing ``- package: oci://...`` lines in ``dynamic-plugins.default.yaml``
     and ``dynamicArtifact: oci://...`` scalars in package entities are replaced
-    with the current digest reference.
+    with the current digest reference, keeping any ``!plugin-path`` selector.
 
     Plugin name matching accounts for alternatives: the
     ``red-hat-developer-hub-`` vs ``rhdh-`` prefix.
@@ -735,9 +743,12 @@ def update_package_files(output_dir: Path, index_data: dict[str, dict], found_pl
                             plugin_name_alternative_with_dynamic,
                         )
                         if matched_oci:
+                            # Keep the !plugin-path selector: it picks the plugin inside the image.
+                            plugin_path = oci_value.partition("!")[2]
+                            selector = f"!{plugin_path}" if plugin_path else ""
                             expected_oci_line = (
                                 f"{oci_line_indent}{oci_line_key}: "
-                                f"{oci_line_quote}oci://{registry_reference_for_oci}{oci_line_quote}\n"
+                                f"{oci_line_quote}oci://{registry_reference_for_oci}{selector}{oci_line_quote}\n"
                             )
 
                     if matched_oci:

@@ -11,7 +11,6 @@ import {
   LoginHelper,
   UIhelper,
   AuthApiHelper,
-  APIHelper,
   RbacApiHelper,
   Policy,
   Response,
@@ -39,6 +38,9 @@ export { patchHttpbin, cleanupAfterTest } from "./cluster-helpers.js";
 export const PRIMARY_USER = `user:default/${process.env.PRIMARY_TEST_USER || "test1"}`;
 export const SECONDARY_USER = `user:default/${process.env.SECONDARY_TEST_USER || "test2"}`;
 
+const KEYCLOAK_FORM_VISIBLE_TIMEOUT_MS = 5_000;
+const LOGIN_SUCCESS_TIMEOUT_MS = 15_000;
+
 export const BASELINE_ROLE_NAME = "role:default/orchestrator-baseline";
 
 const GREETING_COMPONENT_LOCATION =
@@ -56,15 +58,21 @@ export type PolicySpec = {
   effect: string;
 };
 
+export type PermissionMappingEntry = {
+  name: string;
+  action: "read" | "update";
+};
+
 export type WorkflowConditionSpec = {
-  permissionMapping: Array<"read" | "update">;
+  // REST API requires {name, action} — plain action strings are rejected (RBAC #9809).
+  permissionMapping: PermissionMappingEntry[];
   workflowIds: string[];
 };
 
 type RoleConditionRecord = {
   id?: number | string;
   roleEntityRef?: string;
-  permissionMapping?: string[];
+  permissionMapping?: Array<string | PermissionMappingEntry>;
   conditions?: RoleConditionCriteria;
 };
 
@@ -99,12 +107,18 @@ export function greetingWorkflowConditions(
   readEffect: "allow" | "deny",
   useEffect: "allow" | "deny",
 ): WorkflowConditionSpec[] {
-  const permissionMapping: Array<"read" | "update"> = [];
+  const permissionMapping: PermissionMappingEntry[] = [];
   if (readEffect === "allow") {
-    permissionMapping.push("read");
+    permissionMapping.push({
+      name: "orchestrator.workflow",
+      action: "read",
+    });
   }
   if (useEffect === "allow") {
-    permissionMapping.push("update");
+    permissionMapping.push({
+      name: "orchestrator.workflow.use",
+      action: "update",
+    });
   }
   if (permissionMapping.length === 0) {
     return [];
@@ -155,15 +169,34 @@ function collectWorkflowIds(
   return nested.flatMap((item) => collectWorkflowIds(item));
 }
 
+function normalizePermissionMappingEntry(
+  entry: string | PermissionMappingEntry,
+): { name?: string; action: string } {
+  if (typeof entry === "string") {
+    return { action: entry };
+  }
+  return { name: entry.name, action: entry.action };
+}
+
 function conditionMatchesSpec(
   actual: RoleConditionRecord,
   expected: WorkflowConditionSpec,
 ): boolean {
-  const mapping = actual.permissionMapping ?? [];
-  if (
-    mapping.length !== expected.permissionMapping.length ||
-    !expected.permissionMapping.every((action) => mapping.includes(action))
-  ) {
+  const mapping = (actual.permissionMapping ?? []).map(
+    normalizePermissionMappingEntry,
+  );
+  if (mapping.length !== expected.permissionMapping.length) {
+    return false;
+  }
+  const mappingMatches = expected.permissionMapping.every((expectedEntry) =>
+    mapping.some(
+      (actualEntry) =>
+        actualEntry.action === expectedEntry.action &&
+        (actualEntry.name === undefined ||
+          actualEntry.name === expectedEntry.name),
+    ),
+  );
+  if (!mappingMatches) {
     return false;
   }
   const workflowIds = collectWorkflowIds(actual.conditions);
@@ -295,17 +328,13 @@ export async function verifyRoleWithPolicies(
   }
 }
 
-const BASELINE_POLICY_SPECS: PolicySpec[] = [
-  { permission: "orchestrator.workflow", policy: "read", effect: "allow" },
-  {
-    permission: "orchestrator.workflow.use",
-    policy: "update",
-    effect: "allow",
-  },
+export const TEMPLATE_PERMISSION_BASE_POLICIES: PolicySpec[] = [
   { permission: "catalog-entity", policy: "read", effect: "allow" },
   { permission: "catalog.entity.create", policy: "create", effect: "allow" },
+  { permission: "catalog.entity.delete", policy: "delete", effect: "allow" },
   { permission: "catalog.location.read", policy: "read", effect: "allow" },
   { permission: "catalog.location.create", policy: "create", effect: "allow" },
+  { permission: "catalog.location.delete", policy: "delete", effect: "allow" },
   {
     permission: "scaffolder.action.execute",
     policy: "use",
@@ -325,6 +354,16 @@ const BASELINE_POLICY_SPECS: PolicySpec[] = [
   },
 ];
 
+const BASELINE_POLICY_SPECS: PolicySpec[] = [
+  { permission: "orchestrator.workflow", policy: "read", effect: "allow" },
+  {
+    permission: "orchestrator.workflow.use",
+    policy: "update",
+    effect: "allow",
+  },
+  ...TEMPLATE_PERMISSION_BASE_POLICIES,
+];
+
 async function createBaselineRoleViaApi(browser: Browser): Promise<void> {
   if (!process.env.RHDH_BASE_URL?.trim()) {
     throw new Error(
@@ -333,7 +372,7 @@ async function createBaselineRoleViaApi(browser: Browser): Promise<void> {
   }
   await withTempPage(browser, async (page) => {
     const loginHelper = new LoginHelper(page);
-    await loginHelper.loginAsKeycloakUser();
+    await loginAsKeycloakUserWithRetry(page, loginHelper);
     const token = await new AuthApiHelper(page).getToken();
     await deleteRoleAndPolicies(token, BASELINE_ROLE_NAME);
     await createRoleWithPolicies(
@@ -361,6 +400,52 @@ async function withTempPage(
   }
 }
 
+export async function loginAsKeycloakUserWithRetry(
+  page: Page,
+  loginHelper: LoginHelper,
+  username?: string,
+  password?: string,
+): Promise<void> {
+  const resolvedUsername = username || process.env.GH_USER_ID || "test1";
+  const resolvedPassword = password || process.env.GH_USER_PASS || "test1@123";
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await loginHelper.loginAsKeycloakUser(resolvedUsername, resolvedPassword);
+      return;
+    } catch (error) {
+      lastError = error;
+
+      // Fallback path: handle non-popup Keycloak auth flow directly in-page.
+      try {
+        await page.goto("/");
+        await page.waitForLoadState("domcontentloaded");
+        const userInput = page.locator("#username");
+        if (
+          await userInput.isVisible({
+            timeout: KEYCLOAK_FORM_VISIBLE_TIMEOUT_MS,
+          })
+        ) {
+          await userInput.fill(resolvedUsername);
+          await page.locator("#password").fill(resolvedPassword);
+          await page.locator("#kc-login").click();
+          await expect(page.locator("nav a").first()).toBeVisible({
+            timeout: LOGIN_SUCCESS_TIMEOUT_MS,
+          });
+          return;
+        }
+      } catch (fallbackError) {
+        lastError = fallbackError;
+      }
+
+      await page.goto("/");
+      await page.waitForLoadState("load");
+      await page.waitForLoadState("domcontentloaded");
+    }
+  }
+  throw lastError;
+}
+
 export async function setupAuthenticatedPage(
   browser: Browser,
   testInfo: TestInfo,
@@ -373,7 +458,7 @@ export async function setupAuthenticatedPage(
   const { page } = await setupBrowser(browser, testInfo);
   const uiHelper = new UIhelper(page);
   const loginHelper = new LoginHelper(page);
-  await loginHelper.loginAsKeycloakUser();
+  await loginAsKeycloakUserWithRetry(page, loginHelper);
   const apiToken = await new AuthApiHelper(page).getToken();
   return { page, uiHelper, loginHelper, apiToken };
 }
@@ -385,28 +470,102 @@ export function createOrchestratorPO(
   return new OrchestratorPO(page, uiHelper);
 }
 
-export async function launchGreetingTemplateFromSelfService(
+const SCAFFOLDER_TERMINAL_STATUSES = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+]);
+
+function scaffolderTaskIdFromUrl(url: string): string | undefined {
+  return url.match(/\/create\/tasks\/([^/?#]+)/)?.[1];
+}
+
+async function isScaffolderTaskTerminalViaApi(
   page: Page,
-  uiHelper: UIhelper,
-): Promise<void> {
-  await createOrchestratorPO(
-    page,
-    uiHelper,
-  ).openGreetingTemplateFromSelfService();
+  taskId: string,
+): Promise<boolean> {
+  try {
+    const response = await page.request.get(
+      `/api/scaffolder/v2/tasks/${taskId}`,
+    );
+    if (!response.ok()) {
+      return false;
+    }
+    const body = (await response.json()) as { status?: string };
+    return SCAFFOLDER_TERMINAL_STATUSES.has(body.status ?? "");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Scaffolder task completion signals are inconsistent under load/RBAC:
+ * - success often hides the button bar (no "Start Over")
+ * - step logs can stay empty even when the progress bar is at 100%
+ * Prefer API task status; keep UI markers as a fast path.
+ */
+async function isScaffolderTerminalVisible(page: Page): Promise<boolean> {
+  if (
+    await page
+      .getByText(/Completed|succeeded|finished/i)
+      .first()
+      .isVisible()
+      .catch(() => false)
+  ) {
+    return true;
+  }
+  if (
+    await page
+      .getByText(/409 Conflict/i)
+      .first()
+      .isVisible()
+      .catch(() => false)
+  ) {
+    return true;
+  }
+  if (
+    await page
+      .getByRole("button", { name: "Start Over" })
+      .isVisible()
+      .catch(() => false)
+  ) {
+    return true;
+  }
+  // Backstage: on success Cancel is gone and progress reaches 100%.
+  const progressDone = await page
+    .locator('[role="progressbar"][aria-valuenow="100"]')
+    .first()
+    .isVisible()
+    .catch(() => false);
+  const cancelVisible = await page
+    .getByRole("button", { name: /^Cancel$/i })
+    .isVisible()
+    .catch(() => false);
+  return progressDone && !cancelVisible;
 }
 
 export async function waitForScaffolderTerminalState(
   page: Page,
   timeoutMs = 120_000,
 ): Promise<void> {
-  const completed = page.getByText(/Completed|succeeded|finished/i);
-  const conflictError = page.getByText(/409 Conflict/i);
-  const startOver = page.getByRole("button", { name: "Start Over" });
-  await completed
-    .or(conflictError)
-    .or(startOver)
-    .first()
-    .waitFor({ state: "visible", timeout: timeoutMs });
+  await expect
+    .poll(
+      async () => {
+        if (await isScaffolderTerminalVisible(page)) {
+          return true;
+        }
+        const taskId = scaffolderTaskIdFromUrl(page.url());
+        if (taskId && (await isScaffolderTaskTerminalViaApi(page, taskId))) {
+          return true;
+        }
+        return false;
+      },
+      {
+        timeout: timeoutMs,
+        intervals: [500, 1_000, 2_000],
+      },
+    )
+    .toBe(true);
 }
 
 export async function clickCreateAndWaitForScaffolderTerminalState(
@@ -416,6 +575,8 @@ export async function clickCreateAndWaitForScaffolderTerminalState(
   const createButton = page.getByRole("button", { name: /Create/i });
   await createButton.waitFor({ state: "visible", timeout: 10_000 });
   await createButton.click();
+  // Task id is required for the API fallback in waitForScaffolderTerminalState.
+  await expect(page).toHaveURL(/\/create\/tasks\//, { timeout: 30_000 });
   await waitForScaffolderTerminalState(page, timeoutMs);
 }
 
@@ -477,7 +638,7 @@ export async function removeBaselineRole(
     async () => {
       await withTempPage(browser, async (page) => {
         const loginHelper = new LoginHelper(page);
-        await loginHelper.loginAsKeycloakUser();
+        await loginAsKeycloakUserWithRetry(page, loginHelper);
         const token = await new AuthApiHelper(page).getToken();
         await deleteRoleAndPolicies(token, BASELINE_ROLE_NAME);
 
@@ -503,15 +664,38 @@ export async function removeBaselineRole(
 // Catalog cleanup
 // ---------------------------------------------------------------------------
 
-export async function cleanupGreetingComponentEntity(): Promise<void> {
+export async function cleanupGreetingComponentEntity(
+  apiToken: string,
+): Promise<void> {
+  const context = await request.newContext({
+    extraHTTPHeaders: { Authorization: `Bearer ${apiToken}` },
+  });
   try {
-    const locationId = await APIHelper.getLocationIdByTarget(
-      GREETING_COMPONENT_LOCATION,
-    );
-    if (locationId) {
-      await APIHelper.deleteEntityLocationById(locationId);
+    const locationsUrl = `${process.env.RHDH_BASE_URL}/api/catalog/locations`;
+    const response = await context.get(locationsUrl);
+    if (!response.ok()) {
+      throw new Error(`Catalog location lookup failed: ${response.status()}`);
     }
-  } catch (e) {
-    console.warn("Cleanup of greeting-test-component location failed:", e);
+
+    const locations: unknown = await response.json();
+    if (!Array.isArray(locations)) {
+      throw new TypeError(
+        "Catalog location lookup returned an invalid response",
+      );
+    }
+    const locationId = (
+      locations as Array<{
+        data?: { id?: string; target?: string };
+      }>
+    ).find((location) => location.data?.target === GREETING_COMPONENT_LOCATION)
+      ?.data?.id;
+    if (!locationId) return;
+
+    const deletion = await context.delete(`${locationsUrl}/${locationId}`);
+    if (!deletion.ok()) {
+      throw new Error(`Catalog location deletion failed: ${deletion.status()}`);
+    }
+  } finally {
+    await context.dispose();
   }
 }

@@ -1,11 +1,16 @@
 """Tests for pure-logic functions in generateCatalogIndex.py."""
 
+import subprocess
+from pathlib import Path
+
 import pytest
 
+import generateCatalogIndex as generate_catalog_index_module
 from generateCatalogIndex import (
     build_digest_comment_map,
     digest_from_oci_package_line,
     get_image_name_from_package_yaml,
+    inject_dpdy_tag_comments,
     get_query_registry_reference,
     is_tag_comment_line,
     oci_value_matches_plugin,
@@ -16,6 +21,23 @@ from generateCatalogIndex import (
     trailing_tag_comment_matches,
     update_package_files,
 )
+
+
+def test_inject_failure_stops_catalog_generation(tmp_path, monkeypatch):
+    dpdy = tmp_path / "dynamic-plugins.default.yaml"
+    dpdy.write_text("plugins:\n  - package: oci://quay.io/rhdh/plugin:1.0\n")
+    builds = tmp_path / "plugin_builds"
+
+    def failed_inject(command, **kwargs):
+        assert command[:3] == ["vp", "exec", "inject-dpdy-tag-comments"]
+        assert command[3:] == [str(dpdy.resolve()), str(builds.resolve())]
+        assert kwargs["check"] is True
+        assert kwargs["cwd"] == Path(generate_catalog_index_module.__file__).resolve().parent
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr("generateCatalogIndex.subprocess.run", failed_inject)
+    with pytest.raises(subprocess.CalledProcessError):
+        inject_dpdy_tag_comments(tmp_path, builds)
 
 
 # ---------------------------------------------------------------------------
@@ -262,6 +284,11 @@ class TestDigestFromOciPackageLine:
                 None,
                 id="non_oci_line",
             ),
+            pytest.param(
+                "  - package: oci://quay.io/rhdh/plugin@sha256:abc123!plugin-backend",
+                "sha256:abc123",
+                id="plugin_path_selector",
+            ),
         ],
     )
     def test_digest_extraction(self, line, expected):
@@ -369,7 +396,9 @@ class TestUpdatePackageFilesDpdyMatching:
         "abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abcd"
     )
 
-    def _run(self, tmp_path, placeholder_line):
+    def _run(self, tmp_path, placeholder_line, monkeypatch):
+        # Placeholder matching is independent of the external injector CLI.
+        monkeypatch.setattr("generateCatalogIndex.inject_dpdy_tag_comments", lambda *_: None)
         (tmp_path / "catalog-entities" / "extensions" / "packages").mkdir(parents=True)
         dpdy = tmp_path / "dynamic-plugins.default.yaml"
         dpdy.write_text(f"plugins:\n{placeholder_line}    disabled: true\n")
@@ -384,26 +413,26 @@ class TestUpdatePackageFilesDpdyMatching:
         update_package_files(tmp_path, index_data, [self.PLUGIN_NAME], tmp_path)
         return dpdy.read_text()
 
-    def test_fragmentless_placeholder_is_resolved(self, tmp_path):
+    def test_fragmentless_placeholder_is_resolved(self, tmp_path, monkeypatch):
         """Reproduces the Lightspeed regression: a ghcr.io tag-pinned
         placeholder with no !fragment must still be replaced."""
         placeholder = (
             f"  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/"
             f"{self.PLUGIN_NAME}:bs_1.49.4__2.8.6\n"
         )
-        result = self._run(tmp_path, placeholder)
+        result = self._run(tmp_path, placeholder, monkeypatch)
         assert f"oci://{self.RESOLVED_DIGEST_REF}" in result
         assert "ghcr.io" not in result
         assert "disabled: true" in result
 
-    def test_fragment_bearing_placeholder_is_resolved(self, tmp_path):
+    def test_fragment_bearing_placeholder_is_resolved(self, tmp_path, monkeypatch):
         """Legacy !fragment-bearing placeholders must still match via the
         backward-compatible pattern."""
         placeholder = (
             f"  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/"
             f"{self.PLUGIN_NAME}:bs_1.49.4__2.8.6!{self.PLUGIN_NAME}\n"
         )
-        result = self._run(tmp_path, placeholder)
+        result = self._run(tmp_path, placeholder, monkeypatch)
         assert f"oci://{self.RESOLVED_DIGEST_REF}" in result
         assert "ghcr.io" not in result
         assert "disabled: true" in result
@@ -459,7 +488,7 @@ class TestUpdatePackageFilesPackagesDirMatching:
             f'  dynamicArtifact: "{ghcr}"\n'
         )
         result = self._run_on_package_file(tmp_path, "rhdh-bsp-lightspeed.yaml", body)
-        assert f'"oci://{self.RESOLVED_DIGEST_REF}"' in result
+        assert f'"oci://{self.RESOLVED_DIGEST_REF}!{self.PLUGIN_NAME}"' in result
         assert "ghcr.io" not in result
 
     def test_mismatched_filename_still_resolved(self, tmp_path):
@@ -473,3 +502,67 @@ class TestUpdatePackageFilesPackagesDirMatching:
         )
         result = self._run_on_package_file(tmp_path, "rhdh-bsp-lightspeed.yaml", body)
         assert f"oci://{self.RESOLVED_DIGEST_REF}" in result
+
+
+# ---------------------------------------------------------------------------
+# update_package_files: the !plugin-path selector survives the digest rewrite
+# ---------------------------------------------------------------------------
+class TestUpdatePackageFilesKeepsPluginPath:
+    PLUGIN_NAME = "backstage-plugin-scaffolder-backend-module-azure"
+    DIGEST_REF = (
+        f"ghcr.io/redhat-developer/rhdh-plugin-export-overlays/{PLUGIN_NAME}@sha256:"
+        + "c" * 64
+    )
+    TAG_REF = (
+        f"oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/{PLUGIN_NAME}"
+        ":bs_1.54.9__0.2.25"
+    )
+    INDEX_ENTRY = {
+        "registryReference": DIGEST_REF,
+        "imageTag": "bs_1.54.9__0.2.25",
+        "build-date": "2026-10-01",
+    }
+
+    @pytest.fixture(autouse=True)
+    def _stub_inject(self, monkeypatch):
+        # Digest rewrite tests do not exercise the external inject CLI.
+        monkeypatch.setattr("generateCatalogIndex.inject_dpdy_tag_comments", lambda *_: None)
+
+    def _run(self, tmp_path, dpdy_body, package_body):
+        packages_dir = tmp_path / "catalog-entities" / "extensions" / "packages"
+        packages_dir.mkdir(parents=True)
+        dpdy = tmp_path / "dynamic-plugins.default.yaml"
+        dpdy.write_text(dpdy_body)
+        package_yaml = packages_dir / f"{self.PLUGIN_NAME}.yaml"
+        package_yaml.write_text(package_body)
+        index_data = {self.PLUGIN_NAME: dict(self.INDEX_ENTRY)}
+        update_package_files(tmp_path, index_data, [self.PLUGIN_NAME], tmp_path)
+        return dpdy.read_text(), package_yaml.read_text()
+
+    def test_selector_is_kept(self, tmp_path):
+        dpdy, package = self._run(
+            tmp_path,
+            f"plugins:\n  - package: {self.TAG_REF}!{self.PLUGIN_NAME}-dynamic\n    disabled: true\n",
+            f'spec:\n  dynamicArtifact: "{self.TAG_REF}!{self.PLUGIN_NAME}"\n',
+        )
+        assert f"  - package: oci://{self.DIGEST_REF}!{self.PLUGIN_NAME}-dynamic\n" in dpdy
+        assert f'  dynamicArtifact: "oci://{self.DIGEST_REF}!{self.PLUGIN_NAME}"\n' in package
+
+    def test_pathless_ref_stays_pathless(self, tmp_path):
+        dpdy, package = self._run(
+            tmp_path,
+            f"plugins:\n  - package: {self.TAG_REF}\n    disabled: true\n",
+            f"spec:\n  dynamicArtifact: {self.TAG_REF}\n",
+        )
+        assert f"  - package: oci://{self.DIGEST_REF}\n" in dpdy
+        assert f"  dynamicArtifact: oci://{self.DIGEST_REF}\n" in package
+        assert "!" not in dpdy + package
+
+    def test_rerun_on_generated_files_changes_nothing(self, tmp_path):
+        comment = tag_comment_for_plugin(self.INDEX_ENTRY)
+        ref = f"oci://{self.DIGEST_REF}!{self.PLUGIN_NAME}"
+        dpdy_body = f"plugins:\n  {comment}\n  - package: {ref}\n    disabled: true\n"
+        package_body = f"spec:\n  {comment}\n  dynamicArtifact: {ref}\n"
+        dpdy, package = self._run(tmp_path, dpdy_body, package_body)
+        assert dpdy == dpdy_body
+        assert package == package_body

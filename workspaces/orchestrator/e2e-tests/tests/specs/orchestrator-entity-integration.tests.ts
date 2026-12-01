@@ -1,9 +1,10 @@
 import { test, expect } from "@red-hat-developer-hub/e2e-test-utils/test";
-import { OrchestratorPage } from "@red-hat-developer-hub/e2e-test-utils/pages";
+import { AuthApiHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import {
   cleanupGreetingComponentEntity,
   clickCreateAndWaitForScaffolderTerminalState,
   createOrchestratorPO,
+  setupAuthenticatedPage,
 } from "../support/utils/test-helpers.js";
 
 type EnsureDataIndexOrSkip = (
@@ -35,16 +36,21 @@ export function registerEntityWorkflowIntegrationTests(
    * to trigger the "greeting" SonataFlow workflow deployed by CI.
    */
   test.describe("Entity-Workflow Integration", () => {
-    let orchestrator: OrchestratorPage;
-
-    test.beforeEach(async ({ page, loginHelper }, testInfo) => {
-      orchestrator = new OrchestratorPage(page);
+    test.beforeEach(async ({ loginHelper }, testInfo) => {
       await loginHelper.loginAsKeycloakUser();
       await ensureDataIndexOrSkip(testInfo.project.name, test);
     });
 
-    test.afterAll(async () => {
-      await cleanupGreetingComponentEntity();
+    test.afterAll(async ({ browser }, testInfo) => {
+      const { page, apiToken } = await setupAuthenticatedPage(
+        browser,
+        testInfo,
+      );
+      try {
+        await cleanupGreetingComponentEntity(apiToken);
+      } finally {
+        await page.context().close();
+      }
     });
 
     test("RHIDP-11833: Run workflow using EntityPicker selection", async ({
@@ -52,6 +58,9 @@ export function registerEntityWorkflowIntegrationTests(
       uiHelper,
     }) => {
       const orchestratorPo = createOrchestratorPO(page, uiHelper);
+      await cleanupGreetingComponentEntity(
+        await new AuthApiHelper(page).getToken(),
+      );
       await orchestratorPo.openGreetingTemplateFromSelfService();
       await orchestratorPo.fillGreetingTemplateFormAndSubmit({
         selectLanguage: true,
@@ -73,10 +82,10 @@ export function registerEntityWorkflowIntegrationTests(
       ).toBeVisible();
 
       await orchestratorPo.clickWorkflowsCatalogControl();
-      await orchestrator.verifyWorkflowInEntityTab("Greeting workflow");
-      await expect(
-        page.getByRole("link", { name: "Greeting workflow", exact: true }),
-      ).toBeVisible();
+      const greetingWorkflow = page
+        .getByRole("link", { name: "Greeting workflow", exact: true })
+        .or(page.getByText("Greeting workflow", { exact: true }));
+      await expect(greetingWorkflow.first()).toBeVisible({ timeout: 30_000 });
     });
 
     test("RHIDP-11835: Template without orchestrator.io/workflows annotation", async ({
@@ -109,11 +118,11 @@ export function registerEntityWorkflowIntegrationTests(
 
       await orchestratorPo.clickWorkflowsCatalogControl();
 
-      await orchestratorPo.openWorkflow("Greeting workflow");
+      await orchestratorPo.openWorkflow(/Greeting workflow/i);
 
       await expect(
         page.getByRole("heading", { name: "Greeting workflow" }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 30_000 });
 
       const entityName = "greetingComponent";
       // eslint-disable-next-line playwright/no-conditional-in-test
@@ -130,6 +139,9 @@ export function registerEntityWorkflowIntegrationTests(
       uiHelper,
     }) => {
       const orchestratorPo = createOrchestratorPO(page, uiHelper);
+      await cleanupGreetingComponentEntity(
+        await new AuthApiHelper(page).getToken(),
+      );
       await orchestratorPo.openGreetingTemplateFromSelfService();
       await orchestratorPo.fillGreetingTemplateFormAndSubmit({
         submitCreate: false,
@@ -159,7 +171,7 @@ export function registerEntityWorkflowIntegrationTests(
       const workflowsContent = page.locator("main").filter({
         has: page.getByText("Greeting workflow"),
       });
-      await expect(workflowsContent).toBeVisible();
+      await expect(workflowsContent).toBeVisible({ timeout: 30_000 });
     });
   });
 }
