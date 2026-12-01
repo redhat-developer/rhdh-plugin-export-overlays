@@ -803,6 +803,8 @@ jobs:
               body = `:white_check_mark: [Smoke tests workflow](${runUrl}) passed. All plugins loaded successfully.\n`;
               if (overlayRepo && workspace) {
                 const [repoOwner, repoName] = overlayRepo.split('/');
+                const historyUrl = `https://prow.ci.openshift.org/pr-history?org=${encodeURIComponent(context.repo.owner)}&repo=${encodeURIComponent(context.repo.repo)}&pr=${pr}`;
+                let testsExist = false;
                 try {
                   await github.rest.repos.getContent({
                     owner: repoOwner,
@@ -810,9 +812,23 @@ jobs:
                     path: `${workspace}/e2e-tests/package.json`,
                     ref: overlayBranch,
                   });
-                  body += '\nRunning e2e tests\n/test e2e-ocp-helm';
-                } catch {
-                  body += '\nNo E2E tests available for this workspace.';
+                  testsExist = true;
+                } catch (error) {
+                  if (error.status === 404) {
+                    body += '\n\nNo E2E tests available for this workspace.';
+                  } else {
+                    core.warning(`Could not check for E2E tests: ${error.message}`);
+                    body += '\n\nCould not check E2E availability; no test requested.';
+                  }
+                }
+
+                if (testsExist) {
+                  if ((prData.labels || []).some(label => label.name === 'needs-ok-to-test')) {
+                    body += '\n\n#### E2E tests\nNeeds `/ok-to-test`. A trusted member can run `/test e2e-ocp-helm`.';
+                  } else {
+                    body += '\n\n#### E2E tests\nRequesting E2E tests from Prow.\n/test e2e-ocp-helm';
+                  }
+                  body += `\n\n[PR test history](${historyUrl})`;
                 }
               }
             } else {
@@ -823,6 +839,7 @@ jobs:
               if (errorLogs) {
                 body += `\n\n<details><summary>Error logs from container</summary>\n\n\`\`\`\n${errorLogs}\n\`\`\`\n\n</details>`;
               }
+              body += '\n\nE2E tests not requested: smoke tests failed.';
             }
             if (missingMetadataPlugins) {
               body += `\n\n:warning: Published plugins skipped due to missing runnable metadata:\n\`\`\`\n${missingMetadataPlugins}\n\`\`\``;

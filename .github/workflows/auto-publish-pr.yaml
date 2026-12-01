@@ -625,6 +625,13 @@ jobs:
               });
             }
 
+            // The E2E request itself is decided by the smoke tests in
+            // pr-actions.yaml; say so here so a failed or skipped publish does
+            // not read as though tests were silently dropped.
+            if (!publishSuccess) {
+              body += '\n\nE2E tests not requested: publish failed or skipped.';
+            }
+
             await github.rest.issues.createComment({
               issue_number: prNumber,
               owner: context.repo.owner,
