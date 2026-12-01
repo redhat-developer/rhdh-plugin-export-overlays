@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-6470bb7"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -333,7 +331,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:7ad84da73557e7c7808e2642daff2d09d43dbc5d25ae1397e4592d9de61e9bf0"
+          "digest": "sha256:d7f21787c0de924100f8c290b1d1575ee220c8a9e9a7a34e3fc49fbad51ce7ce"
         },
         "dpdy": {
           "status": "skip"
@@ -365,7 +363,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:c87ab6ca24acd9447392f894054f164efdad417800c3c07fbff1f1e1662769bc"
+          "digest": "sha256:637813980041d5361a1b36838456e3b1373680e8cd724e7551449ccf60d9240f"
         },
         "dpdy": {
           "status": "skip"
@@ -397,7 +395,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:216ee69f1ca1bf5c46884f72fb57382e7a2a2346a6316a2c9e68142881732689"
+          "digest": "sha256:50bb4fcb9cb96f76acd9d978825d772364dfe7317d0a95b4030d66ddf36e0038"
         },
         "dpdy": {
           "status": "skip"
@@ -429,7 +427,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:22726af7a8cb99f0fabd019811bc7127509aea0696452a80ca4efb0f710ec4f3"
+          "digest": "sha256:2e167843183f594e96de362805467a44cf20c022d8fa87868ac5a0e18d6ea4ac"
         },
         "dpdy": {
           "status": "skip"
