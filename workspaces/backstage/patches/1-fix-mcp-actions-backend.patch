@@ -1,3 +1,7 @@
+# Patch: Replace the package.json version import in mcp-actions-backend
+# Reason: Dynamic plugin builds cannot resolve `@backstage/plugin-mcp-actions-backend/package.json`.
+# The hardcoded version must match plugins/mcp-actions-backend/package.json at the pinned Backstage release.
+# Current: 0.2.4 at Backstage v1.57.1
 --- plugins/mcp-actions-backend/src/services/McpService.ts
 +++ plugins/mcp-actions-backend/src/services/McpService.ts
 @@ -34,7 +34,6 @@ import {
@@ -12,7 +16,7 @@
    return attrs;
  }
  
-+const version = '0.2.1';
++const version = '0.2.4';
 +
  export class McpService {
    private readonly actions: ActionsService;
