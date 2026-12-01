@@ -376,7 +376,8 @@ jobs:
           emit_outputs() {
             echo "has-runnable-plugins=$HAS_RUNNABLE_PLUGINS" >> "$GITHUB_OUTPUT"
             echo "skip-tests-missing-env=$SKIP_TESTS_MISSING_ENV" >> "$GITHUB_OUTPUT"
-            local delim="EOF_METADATA_$(date +%s%N 2>/dev/null || date +%s)"
+            local delim
+            delim="EOF_METADATA_$(date +%s%N 2>/dev/null || date +%s)"
             echo "missing-metadata-plugins<<$delim" >> "$GITHUB_OUTPUT"
             if [[ ${#MISSING_METADATA_PLUGINS[@]} -gt 0 ]]; then
               printf "%s\n" "${MISSING_METADATA_PLUGINS[@]}" >> "$GITHUB_OUTPUT"
@@ -515,7 +516,7 @@ jobs:
               echo "  enabled: true" >> "$OUT_FILE"
               if [[ -n "$CONFIG_CONTENT" ]]; then
                 echo "  pluginConfig:" >> "$OUT_FILE"
-                echo "$CONFIG_CONTENT" | sed 's/^/    /' >> "$OUT_FILE"
+                printf '    %s\n' "${CONFIG_CONTENT//$'\n'/$'\n'    }" >> "$OUT_FILE"
               fi
               PLUGINS_FOUND=$((PLUGINS_FOUND + 1))
             else
