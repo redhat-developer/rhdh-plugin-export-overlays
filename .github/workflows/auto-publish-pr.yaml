@@ -46,6 +46,10 @@ jobs:
             const prCommit = currentPullRequest.data.head.sha;
             core.setOutput('overlay-commit', prCommit);
             let workspace = '';
+            // e2e-tests/ never enters the published OCI artifacts, so a PR that only
+            // touches them (e.g. a test-utils bump rewriting e2e-tests/package.json)
+            // has nothing to publish and must not count against the one-workspace scope.
+            const workspacePath = /^workspaces\/([^\/]+)\/(?!e2e-tests(?:\/|$)).*/;
 
             const matches = prBranch.match(/^workspaces\/release-.+__(.+)$/);
             if (matches && matches.length == 2) {
@@ -57,7 +61,7 @@ jobs:
                 pull_number: prNumber
               });
               const workspaces = [ ... new Set(prFiles.data
-                .map(f => f.filename.match(/^workspaces\/([^\/]+)\/.*/))
+                .map(f => f.filename.match(workspacePath))
                 .filter(match => match)
                 .map(match => match[1])
               )];
