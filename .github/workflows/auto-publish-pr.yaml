@@ -60,6 +60,10 @@ jobs:
             const prCommit = currentPullRequest.data.head.sha;
             core.setOutput('overlay-commit', prCommit);
             let workspace = '';
+            // e2e-tests/ never enters the published OCI artifacts, so a PR that only
+            // touches them (e.g. a repo-wide yarn bump rewriting e2e-tests/package.json)
+            // has nothing to publish and must not count against the one-workspace scope.
+            const workspacePath = /^workspaces\/([^\/]+)\/(?!e2e-tests(?:\/|$)).*/;
 
             // Try to extract workspace from branch name (e.g., workspaces/release-1.3__tech-radar)
             const matches = prBranch.match(/^workspaces\/release-.+__(.+)$/);
@@ -74,7 +78,7 @@ jobs:
                 per_page: 100,
               });
               const workspaces = [ ... new Set(prFiles
-                .map(f => f.filename.match(/^workspaces\/([^\/]+)\/.*/))
+                .map(f => f.filename.match(workspacePath))
                 .filter(match => match)
                 .map(match => match[1])
               )];
@@ -96,7 +100,7 @@ jobs:
                 per_page: 100,
               });
               const workspaceCount = new Set(prFilesForScope
-                .map(f => f.filename.match(/^workspaces\/([^\/]+)\/.*/))
+                .map(f => f.filename.match(workspacePath))
                 .filter(match => match)
                 .map(match => match[1])
               ).size;
@@ -116,10 +120,10 @@ jobs:
                 core.warning(`PR #${prNumber} touches ${workspaceCount} workspaces — publish status set to failure`);
                 return;
               }
-              // No workspace files at all (e.g. a versions.json node bump):
-              // there is nothing to publish, and the required `publish` status
-              // would otherwise never be created, blocking the PR forever
-              // (RHIDP-18915). Report success instead.
+              // No publishable workspace files (e.g. a versions.json node bump, or
+              // changes confined to workspaces/*/e2e-tests): there is nothing to
+              // publish, and the required `publish` status would otherwise never be
+              // created, blocking the PR forever (RHIDP-18915). Report success instead.
               await github.rest.repos.createCommitStatus({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
