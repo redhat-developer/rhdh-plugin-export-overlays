@@ -135,30 +135,29 @@ Plugin testing can be performed automatically via CI workflows or manually in yo
 The repository includes an automated smoke testing workflow that verifies plugins load correctly in RHDH.
 
 **Prerequisites:**
-- PR must touch exactly one workspace
+- The PR must resolve to one workspace: it touches exactly one workspace, or its head branch matches `workspaces/release-*__<name>`.
 - At least one published plugin in the workspace must have runnable metadata in `workspaces/<modified_workspace>/metadata/`
 - Published plugins without runnable metadata are skipped individually
 
 **Triggering smoke tests:**
-- After `/publish`: Smoke tests run automatically upon successful publish completion
+- After `/publish`: A successful publish starts the smoke workflow, which needs the exports from that run.
 - Manual testing: Use one of these comments on the PR to rerun smoke tests using the latest published artifacts:
-  - `/smoketest` (default image derived from PR target branch)
+  - `/smoketest` (uses `:next` for PRs targeting `main` and `:next-X.Y` for PRs targeting `release-X.Y`)
   - `/smoketest <tag>` (uses `quay.io/rhdh-community/rhdh:<tag>`)
-    - Allowed tags: `pr-4907`, `pr-4929-90eff067`, `next`, `next-1.10-244a2755`, `next-8a0d43e7`
-  - A previous successful `/publish` run is required
+  - A previous successful `/publish` run with a published-exports artifact is required
 
 **Smoke testing workflow steps:**
-1. **Resolve metadata**: Retrieves published OCI references and PR metadata from the `published-exports` artifact
-2. **Prepare test config**: Generates `dynamic-plugins.test.yaml` from any runnable plugin metadata it finds (each plugin's `spec.appConfigExamples[0].content` is placed under `pluginConfig`) and copies other configuration files - base (`smoke-tests/app-config.yaml` and workspace-specific `app-config.test.yaml` app-config and `test.env`). Published plugins without runnable metadata are skipped; if none are runnable, smoke tests are skipped. Each generated `package` line uses `oci://…/image:<tag>` only (no `!package-id` suffix). If a published export tag still includes a legacy `!<plugin reference>` suffix matching the normalized `spec.packageName` (scope stripped, `/` → `-`), the workflow removes that suffix before writing the file.
+1. **Resolve exports**: Retrieves published OCI references from the `published-exports` artifact.
+2. **Prepare test config**: Generates `dynamic-plugins.test.yaml` from any runnable plugin metadata it finds (each plugin's `spec.appConfigExamples[0].content` is placed under `pluginConfig`) and copies the base `smoke-tests/app-config.yaml` and any workspace-specific `app-config.test.yaml` or `test.env`. Published plugins without runnable metadata are skipped; if none are runnable, smoke tests are skipped. Each generated `package` line uses `oci://…/image:<tag>` only (no `!package-id` suffix). If a published export tag still includes a legacy `!<plugin reference>` suffix matching the normalized `spec.packageName` (leading `@` removed, `/` replaced with `-`), the workflow removes that suffix before writing the file.
 3. **Run smoke tests**: Starts RHDH container with layered configuration, installs dynamic plugins from OCI artifacts, and verifies each plugin included in the generated config loads successfully
 4. **Report results**: Posts test status as a commit status check and PR comment with pass/fail results and links to the workflow run
 
 **Environment Variables in Smoke Tests:**
-If your plugin configuration (in `metadata/*.yaml`) uses environment variables (e.g., `${API_TOKEN}`), you must provide them in a `test.env` file located at `workspaces/<workspace>/smoke-tests/test.env`.
-- If the `test.env` file is missing but required, smoke tests are skipped.
-- If the `test.env` file exists but is missing variables, the workflow fails.
+If the metadata example's `dynamicPlugins` configuration uses environment variables (e.g., `${API_TOKEN}`), provide them in `workspaces/<workspace>/smoke-tests/test.env`.
+- If the `test.env` file is missing or empty when required, smoke tests are skipped.
+- If the file is nonempty but missing a required variable, config preparation fails.
 
-- **Results** are reported via PR comment and in the status check. The complete container logs are also available, in the `smoke-tests/run` step.
+**Results:** A green `smoketest` status can mean the tests were skipped. Use the PR comment and linked Actions run to confirm the outcome. See [Run PR workspace smoke tests](./user-guide/01-getting-started.md#run-pr-workspace-smoke-tests) for accepted image tags, what the checks verify, and where to find failure details.
 
 #### Overriding Backstage Compatibility
 
