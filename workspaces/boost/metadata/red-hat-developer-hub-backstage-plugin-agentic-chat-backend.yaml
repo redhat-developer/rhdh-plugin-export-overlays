@@ -17,11 +17,11 @@ metadata:
     - ai
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-agentic-chat-backend"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-agentic-chat-backend:bs_1.57.4__0.2.1
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-agentic-chat-backend:bs_1.57.1__0.2.1
   version: 0.2.1
   backstage:
     role: backend-plugin
-    supportedVersions: 1.57.4
+    supportedVersions: 1.57.1
   author: Red Hat
   support: dev-preview
   lifecycle: active
