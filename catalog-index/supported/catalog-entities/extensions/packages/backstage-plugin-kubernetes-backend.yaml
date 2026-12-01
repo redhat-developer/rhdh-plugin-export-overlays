@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-kubernetes-backend"
   # Tag: bs_1.54.9__0.21.10
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-kubernetes-backend@sha256:526c89d51dc4c2b16a0937ddc905d85369b728054c24ddaca047eb10c30432d5"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-kubernetes-backend@sha256:333ab963982a4aa65300b4fd23694a85bb2ed63971fda724b8352f92b629508b"
   version: 0.21.10
   backstage:
     role: backend-plugin
