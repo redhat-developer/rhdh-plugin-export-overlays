@@ -361,9 +361,9 @@ If the example's `dynamicPlugins` configuration references environment variables
 
 For selected workspaces targeting `main`, the [smoke workflow](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/.github/workflows/run-workspace-smoke-tests.yaml) also runs `native-smoke`. This job validates plugin bundles and starts backend plugins in-process without using the selected RHDH image. If it fails, the smoke run fails even if the container check passed.
 
-#### E2E tests after a passing run
+#### E2E tests after a passing or skipped run
 
-When smoke tests pass and the workspace contains an `e2e-tests/` directory, the same comment requests `/test e2e-ocp-helm`, which provisions an OpenShift CI cluster for the workspace E2E suite. A failed, cancelled or timed-out smoke run does not request it, so a plugin that does not boot never costs a cluster. A fork PR that still needs approval gets the command without the request, and a maintainer runs it once `/ok-to-test` is applied.
+When smoke tests pass and the workspace contains an `e2e-tests/` directory, the same comment requests `/test e2e-ocp-helm`, which provisions an OpenShift CI cluster for the workspace E2E suite. The request is also made when the smoke run was skipped rather than failed — a metadata-only change, no runnable plugin metadata, or a missing `smoke-tests/test.env` — because a skip leaves the plugin's boot state unknown. A failed, cancelled or timed-out smoke run, and a failure while preparing the smoke config, request nothing, so a plugin that does not boot never costs a cluster. A fork PR that still needs approval gets the command without the request, and a maintainer runs it once `/ok-to-test` is applied.
 
 ### Manual Testing
 
