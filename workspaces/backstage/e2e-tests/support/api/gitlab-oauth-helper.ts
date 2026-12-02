@@ -1,5 +1,7 @@
 import { APIRequestContext, request } from "@playwright/test";
 
+import { withGitLabConnectRetry } from "./gitlab-transport.js";
+
 export interface GitLabOAuthApp {
   id: number;
   applicationId: string;
@@ -40,6 +42,19 @@ export class GitLabOAuthHelper {
     redirectUri: string,
     scopes = "read_user openid profile email",
     trusted = true,
+  ): Promise<GitLabOAuthApp> {
+    return withGitLabConnectRetry(
+      () => this.postOAuthApplication(name, redirectUri, scopes, trusted),
+      () => this.dispose(),
+      "POST /applications",
+    );
+  }
+
+  private async postOAuthApplication(
+    name: string,
+    redirectUri: string,
+    scopes: string,
+    trusted: boolean,
   ): Promise<GitLabOAuthApp> {
     const context = await this.getContext();
     const response = await context.post(`${this.apiBaseUrl}/applications`, {
@@ -83,6 +98,14 @@ export class GitLabOAuthHelper {
   }
 
   async deleteOAuthApplication(id: number): Promise<void> {
+    return withGitLabConnectRetry(
+      () => this.deleteOAuthApplicationOnce(id),
+      () => this.dispose(),
+      `DELETE /applications/${id}`,
+    );
+  }
+
+  private async deleteOAuthApplicationOnce(id: number): Promise<void> {
     const context = await this.getContext();
     const response = await context.delete(
       `${this.apiBaseUrl}/applications/${id}`,
