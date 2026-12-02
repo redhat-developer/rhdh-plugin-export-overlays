@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@pagerduty/backstage-plugin-backend"
   # Tag: bs_1.57.1__0.14.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/pagerduty-backstage-plugin-backend@sha256:b590250ece4efeddcc1191ab854fa5befc67884cdb6ffa50909657c7da42e70d"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/pagerduty-backstage-plugin-backend@sha256:40047233a9c03f84ea7e05109bb07df0ec129ad2922d3c1309a392206a85bb2d"
   version: 0.14.0
   backstage:
     role: backend-plugin

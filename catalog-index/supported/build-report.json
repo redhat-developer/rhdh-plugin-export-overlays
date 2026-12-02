@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "quay.io/rhdh-community/plugin-catalog-index:2.2-bs_1.57.1-c589964"
-  },
+  "metadata": {},
   "plugins": {
     "red-hat-developer-hub-backstage-plugin-adoption-insights-backend": {
       "stages": {
@@ -107,7 +105,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:7d198e0e84918f56c050f5bdfbc9494e1ec64027dc74aa317da83b9b84f0487e"
+          "digest": "sha256:873aa00e817d958998ca009f67c323ee977c58cff7ec3aaeed235332c724282a"
         },
         "dpdy": {
           "status": "pass"
@@ -147,7 +145,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-app-auth' resolved to bs_1.54.6__1.2.0 after bs_1.54.6__1.3.0 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-app-auth' resolved to bs_1.54.6__1.2.0 after bs_1.54.6__1.3.0 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-app-auth': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -183,7 +181,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-app-defaults' resolved to bs_1.54.6__1.10.0 after bs_1.54.6__1.13.0 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-app-defaults' resolved to bs_1.54.6__1.10.0 after bs_1.54.6__1.13.0 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-app-defaults': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -219,7 +217,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-app-integrations' resolved to bs_1.54.6__1.1.1 after bs_1.54.6__1.2.0 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-app-integrations' resolved to bs_1.54.6__1.1.1 after bs_1.54.6__1.2.0 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-app-integrations': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -305,7 +303,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f927f479090e2f84370572ec1c835bce1e1bd497c847ea17f9ef2889ab24395c"
+          "digest": "sha256:7375dcd59a946e9ba2048fd0dbbbe32d8524b667a32d85aef0cfcbb4ccd8cc3c"
         },
         "dpdy": {
           "status": "pass"
@@ -337,7 +335,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:166a7cc342e663c908b6b6bbee4c6331f29bb7a0853bed0f014d31dd355e226a"
+          "digest": "sha256:785ade213910a342be7dd7ff8fcfa43a55c2bff005d17d8b9d469b1a6bf1bf5a"
         },
         "dpdy": {
           "status": "pass"
@@ -369,7 +367,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e830ee942850fd3ef4d3b573ba00ec147f77cdee040db7c30fba32fba0d02a24"
+          "digest": "sha256:330dbd579687d0abd119cb7684e45ca8b4f967679fbfc7f5db689881552feee0"
         },
         "dpdy": {
           "status": "pass"
@@ -401,7 +399,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:df545da58be38572af785a8fb31e987f2124125e017800fb374e4ae4535b56d4"
+          "digest": "sha256:cb2002e4b3d5f34e6bcf0e957cd8a4a84c770b10b3585fe5f3e7c52490e2ddfb"
         },
         "dpdy": {
           "status": "pass"
@@ -433,7 +431,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:7024bb15c8359750316d2b43c4fdd6fc27e66edb64fc6e3be6a45d262e8852ff"
+          "digest": "sha256:3221d82e9f1b8dfca3aa43480be477d3526a3969738c2f872701d1da9e0ef65a"
         },
         "dpdy": {
           "status": "pass"
@@ -465,7 +463,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:238032b93e6531f93a26f1d636989a31a48bd927654a4df1638265004898cdbf"
+          "digest": "sha256:61473efe364a8b15f8c78c10dd293021703d1a4c41bd4ea26eb78385dbf3b34a"
         },
         "dpdy": {
           "status": "pass"
@@ -497,7 +495,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:79c7e8cc2ba66e6f474875750aa7882733c798a2dbcdea7c76e3fd69deb102b0"
+          "digest": "sha256:aba36e9f5f895e8d63c558ff94617909cae999bd1e5438eccf3dac083afd86a3"
         },
         "dpdy": {
           "status": "pass"
@@ -529,7 +527,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:8aded7a61e2398fb36ba98be1fd6d2dd535a558510938920732c4b45f3cfd02b"
+          "digest": "sha256:bd24b4ee3bbdadf41c17712e43a9052b9917f719e00b9d1bd88da3923407a1b0"
         },
         "dpdy": {
           "status": "pass"
@@ -561,7 +559,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b0abf2d7947bbe15de26d54551438ccb452271edcce4c500c1498fbe9de696f1"
+          "digest": "sha256:7f3a76b91c9986a5f0395486723d26fced5af1fc93166f8f50d1b88e06a88d77"
         },
         "dpdy": {
           "status": "pass"
@@ -593,7 +591,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:32d1fa8815411a290268438ac3243b0f6dc881e455fceb7ff0734c474491e53e"
+          "digest": "sha256:4250c5d4c668186f4a5cc7f4418a250d48679754eb0d39dec283db244bf74186"
         },
         "dpdy": {
           "status": "pass"
@@ -625,7 +623,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f07f89972fbab1ab3d589a8efa7100ffaf98f61c596383e74844c97368a71398"
+          "digest": "sha256:2ce98f0d9cf41dd6b5d9ec2935ae86929a77006e89be56e40ab3283eca454cca"
         },
         "dpdy": {
           "status": "pass"
@@ -657,7 +655,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:be9f3af347b1f418533a2aca0bd3b7e1d68ea00d3935490993126a50a827c6e7"
+          "digest": "sha256:b59efd877bb26fcd35199f43744b876491741af582c07b67b783f4cc5f680f39"
         },
         "dpdy": {
           "status": "pass"
@@ -689,7 +687,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:a4bc96a277da4797cb283d8135ff796c6df289192fae2393eb76052b3a10294e"
+          "digest": "sha256:5cf080fe134330178a9f3607845c50aac42dac19f146af0b65c4d0256783044d"
         },
         "dpdy": {
           "status": "pass"
@@ -721,7 +719,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e26554cca89b494ce6dae0ab31afab4516e724f3b29000bb68c0c37dda81411c"
+          "digest": "sha256:476f66f22ca08a039ab2751f5aa83765f6f1d76f500f00d54e0aa2e4f6b4afa4"
         },
         "dpdy": {
           "status": "pass"
@@ -753,7 +751,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:85ffa84f3f85b3a3dd8f0a695f4b92c6fa45aa25467c900790b2d256cd326185"
+          "digest": "sha256:2075f9b4401a501e26dc16be122953ffcf127362dc74fe1d4782ea2ba6a975b7"
         },
         "dpdy": {
           "status": "pass"
@@ -785,7 +783,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:67391406773eb0998a0850d4f317691778facb4513ed4b18a307bea0d1d9d4b2"
+          "digest": "sha256:81a1b7695ebaf49fe0b1da5b63b36f729bf7d27bf7ae9d7d3ba297677845e1ed"
         },
         "dpdy": {
           "status": "pass"
@@ -817,7 +815,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f8fdd6426b52d8f08a6121773b49179c5012a7d74431fed3f38a5ce0cfe9166c"
+          "digest": "sha256:c1fec0815e928b1cc42f6f521ff102fe273d877c0ffe19f23f8e7b3974711a55"
         },
         "dpdy": {
           "status": "pass"
@@ -849,7 +847,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:a510ba35eb5c63331ddbeefced9a0757aef32b52db9406e3f2a4d101d6f5ba20"
+          "digest": "sha256:fc426b10b5cac547442e4e5d0d6af408b8578f95332d4d3dcba17f37b1b9ac3b"
         },
         "dpdy": {
           "status": "pass"
@@ -881,7 +879,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:593e9981f784df20dbf47e6bd0d88c79ea3e95e6cc050798fa6f2f02e1f4b064"
+          "digest": "sha256:aea14db16b0e872f913a0f46589b36ac904e6b6e5e907ab9ddbf36fb08520e08"
         },
         "dpdy": {
           "status": "pass"
@@ -913,7 +911,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:fa530cd5c8979bc10f66571311be2d005d99277694bb500e7ec3d952cd86872a"
+          "digest": "sha256:91d36af3f2e539e520b25fd82c625b0cea1f0080453d4a68983fc74d95cfb117"
         },
         "dpdy": {
           "status": "pass"
@@ -945,7 +943,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:636fcb1f9085a4ce15cf79fbb2e1b5e94d039bacffa6e2cd5f87b9e82e216b1b"
+          "digest": "sha256:2f676ff2e32827e432467890934598a9c2fedcffac14e9cf29aa5e74768aed63"
         },
         "dpdy": {
           "status": "pass"
@@ -977,7 +975,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:d89ebe1a7765301ea006abba6aa14ff6b0229b79eb1ec11f4bf0ee4089e6becf"
+          "digest": "sha256:c1330f9c307160cb92bf301fd82aaaf992752a796b5f7f57b2593578c5f6d481"
         },
         "dpdy": {
           "status": "pass"
@@ -1009,7 +1007,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:daed68da54e1d4f8a17148e5972b9c7083c5b70ead16b358f07c6585e46c8545"
+          "digest": "sha256:93eb719ba9e57367b710a364913f110d8b0b53aec552e8c61def380783f454a5"
         },
         "dpdy": {
           "status": "pass"
@@ -1041,7 +1039,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:6b784124afa09a5f950eeb4899d2ce2c2927776aa128638a0f1c4050a27be2c0"
+          "digest": "sha256:94bbbefc68353d4e335209c1e31e580b70ddb15ae8631c69347ffa30e9b26e6a"
         },
         "dpdy": {
           "status": "pass"
@@ -1087,7 +1085,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-bulk-import-backend' resolved to bs_1.54.6__9.1.1 after bs_1.54.6__9.2.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-bulk-import-backend' resolved to bs_1.54.6__9.1.1 after bs_1.54.6__9.2.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-bulk-import-backend': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1123,7 +1121,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-bulk-import' resolved to bs_1.54.6__9.1.1 after bs_1.54.6__9.2.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-bulk-import' resolved to bs_1.54.6__9.1.1 after bs_1.54.6__9.2.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-bulk-import': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1141,7 +1139,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:595edd1221530c501e828082408ad4568771008088c113d69f45defafecefeb3"
+          "digest": "sha256:ae419687b4feceb9de246dda39c0cf7072e05679727304404b1fd17872240b45"
         },
         "dpdy": {
           "status": "pass"
@@ -1163,7 +1161,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:c2ece0efdbadea3bc4c44943a75552e53cb5b315ab311104f81839abea958964"
+          "digest": "sha256:6ad62f673f8b866a51ae2eba5cb98bfe25d5936650cff93c91f0a69b2a1fbe31"
         },
         "dpdy": {
           "status": "pass"
@@ -1185,7 +1183,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e1baaca35bde4a03b6ea975e4a6fd44ab47221e7882f82cf3a5ab499b5352fc9"
+          "digest": "sha256:3a025e53e6a8a0ceb2e4cf83ec8a5c98dbd7b38a299ea15669ac9d868c6b3a73"
         },
         "dpdy": {
           "status": "pass"
@@ -1225,7 +1223,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-global-header' resolved to bs_1.54.6__3.1.0 after bs_1.54.6__3.2.1 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-global-header' resolved to bs_1.54.6__3.1.0 after bs_1.54.6__3.2.1 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-global-header': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1293,7 +1291,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-homepage' resolved to bs_1.54.6__3.0.0 after bs_1.54.6__3.1.0 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-homepage' resolved to bs_1.54.6__3.0.0 after bs_1.54.6__3.1.0 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-homepage': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1329,7 +1327,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend' resolved to bs_1.54.6__5.3.6 after bs_1.54.6__5.3.10 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend' resolved to bs_1.54.6__5.3.6 after bs_1.54.6__5.3.10 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1365,7 +1363,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-intelligent-assistant' resolved to bs_1.54.6__5.3.6 after bs_1.54.6__5.3.10 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-intelligent-assistant' resolved to bs_1.54.6__5.3.6 after bs_1.54.6__5.3.10 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-intelligent-assistant': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1477,7 +1475,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki' resolved to bs_1.54.6__1.5.1 after bs_1.54.6__1.5.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki' resolved to bs_1.54.6__1.5.1 after bs_1.54.6__1.5.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1513,7 +1511,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator-backend' resolved to bs_1.54.6__8.13.1 after bs_1.54.6__8.13.3 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator-backend' resolved to bs_1.54.6__8.13.1 after bs_1.54.6__8.13.3 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-orchestrator-backend': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1549,7 +1547,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets' resolved to bs_1.54.6__2.2.0 after bs_1.54.6__2.2.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets' resolved to bs_1.54.6__2.2.0 after bs_1.54.6__2.2.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1585,7 +1583,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator' resolved to bs_1.54.6__6.2.1 after bs_1.54.6__6.2.5 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-orchestrator' resolved to bs_1.54.6__6.2.1 after bs_1.54.6__6.2.5 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-orchestrator': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1621,7 +1619,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator' resolved to bs_1.54.6__1.8.1 after bs_1.54.6__1.8.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator' resolved to bs_1.54.6__1.8.1 after bs_1.54.6__1.8.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1911,7 +1909,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dependabot' resolved to bs_1.54.6__1.1.3 after bs_1.54.6__1.1.7 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dependabot' resolved to bs_1.54.6__1.1.3 after bs_1.54.6__1.1.7 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dependabot': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1947,7 +1945,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dora' resolved to bs_1.54.6__0.2.2 after bs_1.54.6__0.2.6 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dora' resolved to bs_1.54.6__0.2.2 after bs_1.54.6__0.2.6 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dora': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -1983,7 +1981,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-filecheck' resolved to bs_1.54.6__1.1.3 after bs_1.54.6__1.1.7 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-filecheck' resolved to bs_1.54.6__1.1.3 after bs_1.54.6__1.1.7 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-filecheck': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -2019,7 +2017,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-github' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-github' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-github': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -2055,7 +2053,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -2091,7 +2089,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-openssf' resolved to bs_1.54.6__2.0.0 after bs_1.54.6__2.0.4 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-openssf' resolved to bs_1.54.6__2.0.0 after bs_1.54.6__2.0.4 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-openssf': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -2127,7 +2125,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-sonarqube' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-sonarqube' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend-module-sonarqube': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -2163,7 +2161,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard-backend' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard-backend': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
@@ -2199,7 +2197,7 @@
         "validate": {
           "status": "pass",
           "warnings": [
-            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found — the index ships an older build",
+            "[fallback-tag] 'red-hat-developer-hub-backstage-plugin-scorecard' resolved to bs_1.54.6__4.4.1 after bs_1.54.6__4.5.2 was not found \u2014 the index ships an older build",
             "[backstage-version-mismatch] 'red-hat-developer-hub-backstage-plugin-scorecard': Backstage version mismatch (workspace 1.54.6, expected 1.57.1)"
           ]
         }
