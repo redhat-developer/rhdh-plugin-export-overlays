@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-notifications"
   # Tag: bs_1.54.9__0.5.20, Build date: 2026-06-03T21:14:02Z
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-notifications@sha256:81a1b7695ebaf49fe0b1da5b63b36f729bf7d27bf7ae9d7d3ba297677845e1ed!backstage-plugin-notifications"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-notifications@sha256:f066cdeb380311a28cf747697f07d69cc7345ec7926e4d6b353c9aa641a12c3c!backstage-plugin-notifications"
   version: 0.5.20
   backstage:
     role: frontend-plugin
@@ -27,18 +27,5 @@ spec:
   lifecycle: active
   partOf:
     - notifications
-  appConfigExamples:
-    - title: Default configuration
-      content:
-        dynamicPlugins:
-          frontend:
-            backstage.plugin-notifications:
-              dynamicRoutes:
-                - importName: NotificationsPage
-                  menuItem:
-                    config:
-                      props:
-                        titleCounterEnabled: true
-                        webNotificationsEnabled: false
-                    importName: NotificationsSidebarItem
-                  path: /notifications
+  appConfigNotRequired: true
+  appConfigExamples: []

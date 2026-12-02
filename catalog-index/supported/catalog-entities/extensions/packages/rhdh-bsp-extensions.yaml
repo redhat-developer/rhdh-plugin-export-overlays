@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: '@red-hat-developer-hub/backstage-plugin-extensions'
   # Tag: bs_1.57.1__1.2.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-extensions@sha256:3a025e53e6a8a0ceb2e4cf83ec8a5c98dbd7b38a299ea15669ac9d868c6b3a73"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-extensions@sha256:9f09a289d3145b941e764ccadc7a070023d572f9dd4f685ad4f3f1cffb3d43f8"
   version: 1.2.0
   backstage:
     role: frontend-plugin
@@ -27,26 +27,5 @@ spec:
   lifecycle: active
   partOf:
     - extensions
-  appConfigExamples:
-    - title: Default configuration
-      content:
-        dynamicPlugins:
-          frontend:
-            red-hat-developer-hub.backstage-plugin-extensions:
-              translationResources:
-                - importName: extensionsTranslations
-                  ref: extensionsTranslationRef
-                  module: Alpha
-              appIcons:
-                - name: pluginsIcon
-                  importName: PluginsIcon
-              dynamicRoutes:
-                - path: /extensions
-                  importName: DynamicExtensionsPluginRouter
-                  menuItem:
-                    icon: pluginsIcon
-                    text: Extensions
-                    textKey: menuItem.extensions
-              menuItems:
-                extensions:
-                  parent: default.admin
+  appConfigNotRequired: true
+  appConfigExamples: []
