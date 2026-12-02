@@ -1,8 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.1-bs_1.54.9-ed3aa1f",
-    "last-successful-publish": "ed3aa1fdb79856a9fe60546d3cd01a7d87a3cc1d"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -12,7 +9,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:66e07a8cc6e5e2a6459648a826524b80ee7ac3c66dac6fc35eaa78d24c22a07c"
+          "digest": "sha256:4f5e5690f3c52cda1ba04c85f76e64c65aec92ce4ab5b577b6d79dd33b955264"
         },
         "dpdy": {
           "status": "skip"
@@ -34,7 +31,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:db844292994928064010a517316e5d6ec89a0d399d10cdba145946ec65e56a4c"
+          "digest": "sha256:4ff11cc9b2dad147642c25f7c1171dd3a3938728f5811b28584fd9ff63d3a04c"
         },
         "dpdy": {
           "status": "skip"
@@ -78,7 +75,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:9c92e65f309a217a250f522bdaf0068df8705370985c69308a24af3ad3e97eb1"
+          "digest": "sha256:45892e106c48e3089147b15fd1b3e7c4e2b1b2a53f6c7d4aa9585dafde3a6bd5"
         },
         "dpdy": {
           "status": "skip"
@@ -100,7 +97,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:c4e97b6b08a8fdf8022b5d5793aa8aad315504214a6d403db5c623aedebf01f7"
+          "digest": "sha256:e390cd6573e0a9161c36a730ad5ad430c0016626b1b3fb78a561b52a3f54cc7d"
         },
         "dpdy": {
           "status": "skip"
@@ -122,7 +119,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:afd4d38dd616c7ec71af6b1dc4c763bd4ea52353806b1c40277eb6347a4f6222"
+          "digest": "sha256:a45383147aebebfbf110777be5a7a8f71c6dd6305d131811cd94b5361570788f"
         },
         "dpdy": {
           "status": "skip"
@@ -144,7 +141,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:bff50804cdc744352fe52fb39460388b44fd3e6981f6e40b377ae84b938e53fe"
+          "digest": "sha256:f5dd450208808fa094521d11239c21f1f748592b01a76620d9c03e604b43651d"
         },
         "dpdy": {
           "status": "skip"
@@ -166,7 +163,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3437bb5128f0a3c26e6b87ec24aedcf75e080cb92a8e3c09298ec61e62ebe338"
+          "digest": "sha256:a8133267746401938e23e4a7971e4b9030a5163395e5802fd29fbfb3e7877db1"
         },
         "dpdy": {
           "status": "skip"
@@ -188,7 +185,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:5ef2914afe5f639bde4336d4e2d445c3cd3b2ec7073758677ed84b3224d831ba"
+          "digest": "sha256:af5c37b626fc913e153d8c7eafb071a93bd89a8fd68818a36c7e9f29cb984c45"
         },
         "dpdy": {
           "status": "skip"
@@ -210,7 +207,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:7ad84da73557e7c7808e2642daff2d09d43dbc5d25ae1397e4592d9de61e9bf0"
+          "digest": "sha256:76bbc7e04d31295cea1d64c64334d2380bce1c1c2459267fa744411299b26740"
         },
         "dpdy": {
           "status": "skip"
@@ -232,7 +229,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:c87ab6ca24acd9447392f894054f164efdad417800c3c07fbff1f1e1662769bc"
+          "digest": "sha256:2e1a9a6ca20bf2d30ef671efe97c5fb58abf8a24f08177a212097db7ebb4b6ef"
         },
         "dpdy": {
           "status": "skip"
@@ -254,7 +251,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:216ee69f1ca1bf5c46884f72fb57382e7a2a2346a6316a2c9e68142881732689"
+          "digest": "sha256:da472649d2dcccf046de131b642e4356dc34fec720a40bfd71321ad5b5341af7"
         },
         "dpdy": {
           "status": "skip"
@@ -276,7 +273,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:22726af7a8cb99f0fabd019811bc7127509aea0696452a80ca4efb0f710ec4f3"
+          "digest": "sha256:e206413dd5e06ec6e87994007d9de70b80e32c0f33127e1534ea11bb7420432b"
         },
         "dpdy": {
           "status": "skip"
@@ -298,7 +295,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:88944828795d32bafd117e5569282597bf87357a399e89bfdc1de9984df36826"
+          "digest": "sha256:0a4b5889f93696aefbb52e459b1d4330d2e2ecb1af640be92571ee9c9c24abff"
         },
         "dpdy": {
           "status": "skip"
@@ -320,7 +317,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3536fd78566fcdf743c5b67fbb25815b3da74693be05cf8f3913e166724d1798"
+          "digest": "sha256:bef4b3278d4a9deab856be9b99ea4a909d04e0c4fc8c9dcf9d4921fa1e0c3e33"
         },
         "dpdy": {
           "status": "skip"
@@ -342,7 +339,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:36e0d574750b66f8968ba45b2909e8b45a5d78984b9a7cd9b6608ce3acccb013"
+          "digest": "sha256:939456ff5273209a06360502435b3914308c67db1c3bcc365ab77ff5e224d133"
         },
         "dpdy": {
           "status": "skip"
@@ -364,7 +361,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:bd53a36a69e08bf16dc11908d4a16fbff5eebdb7dc09472131335ca127d16309"
+          "digest": "sha256:46ffc7180c1905767d4ba9bd0ee23e0d51beb0c7f15df58389e400b4805ac62d"
         },
         "dpdy": {
           "status": "skip"
@@ -386,7 +383,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:57bcfa8cf44e17cadeaf1697eeb7c7165c9c4ee7929013cb5ae1ff7c1406543a"
+          "digest": "sha256:112c0421c237954d8716e632de31c643f62eba32a5638ea44df11fdbce12509c"
         },
         "dpdy": {
           "status": "skip"
@@ -408,7 +405,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b7b5eb0f90db101ea07a858e3f4211d370960e28bd3ca4ec2f581ca206bf23b5"
+          "digest": "sha256:6763d04b69044327e9305694bc1f31be1984896e2f334ef50fc6282da9c05311"
         },
         "dpdy": {
           "status": "skip"
@@ -430,7 +427,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:8ba8375baa479f333d13d6f81a0446bd7aea4a83fab626d894d6195df6767938"
+          "digest": "sha256:eeefbd90feaa620e98fdbd2b756c9fc1ae11a6510a4d6fe08c6d0817bbd854a1"
         },
         "dpdy": {
           "status": "skip"
@@ -452,7 +449,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:541aa3f4d0c00e14691b7eb74245ccd310e0f289f76d42628a3a838e0a151de0"
+          "digest": "sha256:8be917218c14102aa3fa25d88fdc3076a4f6bb7e53c7e17f4fda01c978aa36ff"
         },
         "dpdy": {
           "status": "skip"
@@ -474,7 +471,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:ab33865cf13185221451b6b497ddc3e56a6c443f375bcffced3d2f0249ef7568"
+          "digest": "sha256:56fb254661e5b7d44555c286a7c88ba2013507c642b920402462b5e7f73a641b"
         },
         "dpdy": {
           "status": "skip"
@@ -496,7 +493,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b4d06549de459e238f908c4b6220503a8c9cc202798c403ef22adb1ce89a0ff1"
+          "digest": "sha256:1a784e60621af397cdf394b26560e08d946d92a2360ef2ee78427445def7e474"
         },
         "dpdy": {
           "status": "skip"
@@ -518,7 +515,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:2408376eeca458aa4735cc26b9ca9b812988a90c643edc6f318cccadd4a4d16c"
+          "digest": "sha256:d0b959ace437c4c7c0df8489630003d2d6d3f6bd03e54893652fd9824d0dc235"
         },
         "dpdy": {
           "status": "skip"
@@ -540,7 +537,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:49161af7c3a91657c67f771ff19be10115675bf323caadecaf28ba4035694246"
+          "digest": "sha256:e9868c08bfd6e49190df817b6ecfb5ecf6b878cbe60fc4030922618505009ddf"
         },
         "dpdy": {
           "status": "skip"
@@ -562,7 +559,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:5fa3d50529dc9bb51e32f4f4f48fae482624c41aba5cea05a86c95ed30ab793f"
+          "digest": "sha256:31ef28cbd952318ca951a4ddaab76df9aa8d255c872681252b63a3b3e1ada767"
         },
         "dpdy": {
           "status": "skip"
@@ -584,7 +581,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:a0f163f24246330a8f8cc897c6cf87e1583a34fa85506b12b95c0d07acc4b1b0"
+          "digest": "sha256:558ec190728899f4e3eb6f546f9251c643fec4ec04961b430513da895d7f365a"
         },
         "dpdy": {
           "status": "skip"
@@ -606,7 +603,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:c71865c20499699868a2f807d5bb19a2a26fb07afbcb4b634b08716d4927247f"
+          "digest": "sha256:09cdd5fd326b57fcd2344dfaa77c5351c80901469a58993b5dee1017f3cd34e8"
         },
         "dpdy": {
           "status": "skip"
@@ -628,7 +625,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:be386be6018c0806c1453cc22d94fe7dd38b54c031273bd5470dc9824a05133a"
+          "digest": "sha256:fb29c817846b8e3d7c125f05761fb79d54342f492f6be41ab41a835700a0b17c"
         },
         "dpdy": {
           "status": "skip"
@@ -650,7 +647,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:d8d21a61dab1fc965d0e7b4d0102a4bd2ead22edbf8506ffaff78e98c79e0e88"
+          "digest": "sha256:418ea105147f13d0152dc34bc0059079b320715f4cfdcac77a416a4a5756c684"
         },
         "dpdy": {
           "status": "skip"
@@ -672,7 +669,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:680124e2a7576de14bdb6077905077d9f3fcd81dbe765c6f626491ed269fa4b9"
+          "digest": "sha256:db6cf8ee7e3b200a2441e8baa6ab0c906b14fb3fde13b13a20b7de64ffbb6054"
         },
         "dpdy": {
           "status": "skip"
@@ -694,7 +691,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b20973594751ef7663da9bec9a3d1ba4f336886771543ba3a851bda483e8a5c1"
+          "digest": "sha256:87f5340204a3fe212e801883e456092e7fcbd361f0cb4d4e480cffacc52b77e9"
         },
         "dpdy": {
           "status": "skip"
@@ -716,7 +713,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:2cdcb44fcbd4f7495ac41ee50ec12377744c5ad3e5e3187b8e15be7ee54ad6f4"
+          "digest": "sha256:5ab6a170dcd688f121d26fb3c74d053cedc5b0eecb4a7fe6922f04c7e5b51950"
         },
         "dpdy": {
           "status": "skip"
@@ -738,7 +735,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:8d5a7f02ac33bfcfae189cc2e70a841e396776ab642d9bb88ea6f0719247c5c2"
+          "digest": "sha256:2e45b2265afdaf31d3eb23ec7f66887a32b62ac0ebb43c7cdea7b32334beb3dc"
         },
         "dpdy": {
           "status": "skip"
@@ -760,7 +757,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e585f4095eb800c560abbcc787f64872b1dbfe10ff78be9130dcc82c5afa7175"
+          "digest": "sha256:9fca3119427ee12eb5e8518c4601abd6dcacd2c6f8d95fa0681a592cbf851e7c"
         },
         "dpdy": {
           "status": "skip"
@@ -782,7 +779,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3900f40a073268499b4d49a24dc61c6979e6c4c41405268bc69fe17c9360d7ae"
+          "digest": "sha256:bbd8c4a27359c3fb5f6adc51adcb47c9e8a31227ee7488bbb11c9cbcd544edf8"
         },
         "dpdy": {
           "status": "skip"
@@ -804,7 +801,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:6de26c3ec5a91f36a4c5391aa115161c7822765c8f22432451b97fde91165366"
+          "digest": "sha256:12a6699809864b64bee598964c08c814a28569fd51e870ca04eee42cd64b5e06"
         },
         "dpdy": {
           "status": "skip"
