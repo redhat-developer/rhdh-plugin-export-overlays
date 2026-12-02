@@ -17,9 +17,9 @@ metadata:
     - analytics
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-scorecard-backend-module-dora"
-  # Tag: bs_1.54.6__0.2.2
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dora@sha256:eb72a88f1cc925ca2674172446d76c12a92825dff065b330c62fe44048105b79"
-  version: 0.2.2
+  # Tag: bs_1.54.6__0.2.6
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-dora:bs_1.54.6__0.2.6"
+  version: 0.2.6
   backstage:
     role: backend-plugin-module
     supportedVersions: 1.54.9

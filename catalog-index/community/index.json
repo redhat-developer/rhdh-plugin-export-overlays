@@ -8,31 +8,22 @@
   },
   "backstage-community-plugin-dynatrace": {
     "workspacePath": "dynatrace/plugins/dynatrace",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-dynatrace@sha256:c3b0a973d99debf311515c36434dfce6ee3218ada3f52383432f0122674be114",
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-dynatrace@sha256:6a2d74e5feb447a31625e6ca69c258bcef278e431ecc16d358fdbdab8642e577",
     "support": "community",
     "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLWNvbW11bml0eS1wbHVnaW4tZHluYXRyYWNlIjp7Im5hbWUiOiJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tZHluYXRyYWNlLWR5bmFtaWMiLCJ2ZXJzaW9uIjoiMTAuMjYuMCIsImJhY2tzdGFnZSI6eyJyb2xlIjoiZnJvbnRlbmQtcGx1Z2luIiwicGx1Z2luSWQiOiJkeW5hdHJhY2UiLCJwbHVnaW5QYWNrYWdlcyI6WyJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tZHluYXRyYWNlIl0sImZlYXR1cmVzIjp7Ii4vYWxwaGEiOiJAYmFja3N0YWdlL0Zyb250ZW5kUGx1Z2luIn0sInN1cHBvcnRlZC12ZXJzaW9ucyI6IjEuNTcuMSJ9LCJob21lcGFnZSI6Imh0dHBzOi8vYmFja3N0YWdlLmlvIiwicmVwb3NpdG9yeSI6eyJ0eXBlIjoiZ2l0IiwidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2JhY2tzdGFnZS9jb21tdW5pdHktcGx1Z2lucyIsImRpcmVjdG9yeSI6IndvcmtzcGFjZXMvZHluYXRyYWNlL3BsdWdpbnMvZHluYXRyYWNlIn0sImxpY2Vuc2UiOiJBcGFjaGUtMi4wIn19XQ==",
     "imageTag": "bs_1.57.1__10.26.0"
   },
-  "backstage-community-plugin-jenkins": {
-    "workspacePath": "jenkins/plugins/jenkins",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins@sha256:d93de7024f91fe857c383a54a55dbb348a16e4ca0a35bfbd9f6e505103106d71",
-    "support": "community",
-    "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLWNvbW11bml0eS1wbHVnaW4tamVua2lucyI6eyJuYW1lIjoiQGJhY2tzdGFnZS1jb21tdW5pdHkvcGx1Z2luLWplbmtpbnMtZHluYW1pYyIsInZlcnNpb24iOiIwLjM3LjAiLCJkZXNjcmlwdGlvbiI6IkEgQmFja3N0YWdlIHBsdWdpbiB0aGF0IGludGVncmF0ZXMgdG93YXJkcyBKZW5raW5zIiwiYmFja3N0YWdlIjp7InJvbGUiOiJmcm9udGVuZC1wbHVnaW4iLCJwbHVnaW5JZCI6ImplbmtpbnMiLCJwbHVnaW5QYWNrYWdlcyI6WyJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tamVua2lucyIsIkBiYWNrc3RhZ2UtY29tbXVuaXR5L3BsdWdpbi1qZW5raW5zLWJhY2tlbmQiLCJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tamVua2lucy1jb21tb24iXSwiZmVhdHVyZXMiOnsiLi9hbHBoYSI6IkBiYWNrc3RhZ2UvRnJvbnRlbmRQbHVnaW4ifSwic3VwcG9ydGVkLXZlcnNpb25zIjoiMS41Ny4xIn0sImhvbWVwYWdlIjoiaHR0cHM6Ly9iYWNrc3RhZ2UuaW8iLCJyZXBvc2l0b3J5Ijp7InR5cGUiOiJnaXQiLCJ1cmwiOiJodHRwczovL2dpdGh1Yi5jb20vYmFja3N0YWdlL2NvbW11bml0eS1wbHVnaW5zIiwiZGlyZWN0b3J5Ijoid29ya3NwYWNlcy9qZW5raW5zL3BsdWdpbnMvamVua2lucyJ9LCJsaWNlbnNlIjoiQXBhY2hlLTIuMCIsImtleXdvcmRzIjpbImJhY2tzdGFnZSIsImplbmtpbnMiXX19XQ==",
-    "imageTag": "bs_1.57.1__0.37.0"
-  },
   "backstage-community-plugin-jenkins-backend": {
     "workspacePath": "jenkins/plugins/jenkins-backend",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend@sha256:e2ff163836bae46c32b16501f8623e24d126b7d3f88dd69eb865694a402f7511",
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend@sha256:fc59ffc908ffd109c9b3c7b04b34e35f7ee38e72832bd00f8114e54a9c201be1",
     "support": "community",
     "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLWNvbW11bml0eS1wbHVnaW4tamVua2lucy1iYWNrZW5kIjp7Im5hbWUiOiJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tamVua2lucy1iYWNrZW5kLWR5bmFtaWMiLCJ2ZXJzaW9uIjoiMC4zNC4wIiwiZGVzY3JpcHRpb24iOiJBIEJhY2tzdGFnZSBiYWNrZW5kIHBsdWdpbiB0aGF0IGludGVncmF0ZXMgdG93YXJkcyBKZW5raW5zIiwiYmFja3N0YWdlIjp7InJvbGUiOiJiYWNrZW5kLXBsdWdpbiIsInBsdWdpbklkIjoiamVua2lucyIsInBsdWdpblBhY2thZ2VzIjpbIkBiYWNrc3RhZ2UtY29tbXVuaXR5L3BsdWdpbi1qZW5raW5zIiwiQGJhY2tzdGFnZS1jb21tdW5pdHkvcGx1Z2luLWplbmtpbnMtYmFja2VuZCIsIkBiYWNrc3RhZ2UtY29tbXVuaXR5L3BsdWdpbi1qZW5raW5zLWNvbW1vbiJdLCJzdXBwb3J0ZWQtdmVyc2lvbnMiOiIxLjU3LjEifSwiaG9tZXBhZ2UiOiJodHRwczovL2JhY2tzdGFnZS5pbyIsInJlcG9zaXRvcnkiOnsidHlwZSI6ImdpdCIsInVybCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9iYWNrc3RhZ2UvY29tbXVuaXR5LXBsdWdpbnMiLCJkaXJlY3RvcnkiOiJ3b3Jrc3BhY2VzL2plbmtpbnMvcGx1Z2lucy9qZW5raW5zLWJhY2tlbmQifSwibGljZW5zZSI6IkFwYWNoZS0yLjAifX1d",
     "imageTag": "bs_1.57.1__0.34.0"
   },
   "backstage-community-plugin-lighthouse": {
     "workspacePath": "lighthouse/plugins/lighthouse",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse@sha256:667e1e6c0e192ee3896f94930abb2b8bb3eb19a39ea890689fa5d3009e208f6d",
-    "support": "community",
-    "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLWNvbW11bml0eS1wbHVnaW4tbGlnaHRob3VzZSI6eyJuYW1lIjoiQGJhY2tzdGFnZS1jb21tdW5pdHkvcGx1Z2luLWxpZ2h0aG91c2UtZHluYW1pYyIsInZlcnNpb24iOiIwLjI5LjAiLCJkZXNjcmlwdGlvbiI6IkEgQmFja3N0YWdlIHBsdWdpbiB0aGF0IGludGVncmF0ZXMgdG93YXJkcyBMaWdodGhvdXNlIiwiYmFja3N0YWdlIjp7InJvbGUiOiJmcm9udGVuZC1wbHVnaW4iLCJwbHVnaW5JZCI6ImxpZ2h0aG91c2UiLCJwbHVnaW5QYWNrYWdlcyI6WyJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tbGlnaHRob3VzZSIsIkBiYWNrc3RhZ2UtY29tbXVuaXR5L3BsdWdpbi1saWdodGhvdXNlLWJhY2tlbmQiLCJAYmFja3N0YWdlLWNvbW11bml0eS9wbHVnaW4tbGlnaHRob3VzZS1jb21tb24iXSwiZmVhdHVyZXMiOnsiLi9hbHBoYSI6IkBiYWNrc3RhZ2UvRnJvbnRlbmRQbHVnaW4ifSwic3VwcG9ydGVkLXZlcnNpb25zIjoiMS41Ny4xIn0sImhvbWVwYWdlIjoiaHR0cHM6Ly9iYWNrc3RhZ2UuaW8iLCJyZXBvc2l0b3J5Ijp7InR5cGUiOiJnaXQiLCJ1cmwiOiJodHRwczovL2dpdGh1Yi5jb20vYmFja3N0YWdlL2NvbW11bml0eS1wbHVnaW5zIiwiZGlyZWN0b3J5Ijoid29ya3NwYWNlcy9saWdodGhvdXNlL3BsdWdpbnMvbGlnaHRob3VzZSJ9LCJsaWNlbnNlIjoiQXBhY2hlLTIuMCIsImtleXdvcmRzIjpbImJhY2tzdGFnZSIsImxpZ2h0aG91c2UiXX19XQ==",
-    "imageTag": "bs_1.57.1__0.29.0"
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse:bs_1.57.1__0.29.0",
+    "support": "community"
   },
   "backstage-plugin-catalog-backend-module-bitbucket-cloud": {
     "workspacePath": "backstage/plugins/catalog-backend-module-bitbucket-cloud",
@@ -50,10 +41,8 @@
   },
   "backstage-plugin-scaffolder-backend-module-azure": {
     "workspacePath": "backstage/plugins/scaffolder-backend-module-azure",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-azure@sha256:c956b70ef145cf660392bd92ae611594cf73d4493e9cdeb03782ab4f0abf61c7",
-    "support": "community",
-    "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLXBsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQtbW9kdWxlLWF6dXJlIjp7Im5hbWUiOiJAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQtbW9kdWxlLWF6dXJlLWR5bmFtaWMiLCJ2ZXJzaW9uIjoiMC4yLjI1IiwiZGVzY3JpcHRpb24iOiJUaGUgYXp1cmUgbW9kdWxlIGZvciBAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQiLCJiYWNrc3RhZ2UiOnsicm9sZSI6ImJhY2tlbmQtcGx1Z2luLW1vZHVsZSIsInBsdWdpbklkIjoic2NhZmZvbGRlciIsInBsdWdpblBhY2thZ2UiOiJAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQifSwicmVwb3NpdG9yeSI6eyJ0eXBlIjoiZ2l0IiwidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2JhY2tzdGFnZS9iYWNrc3RhZ2UiLCJkaXJlY3RvcnkiOiJwbHVnaW5zL3NjYWZmb2xkZXItYmFja2VuZC1tb2R1bGUtYXp1cmUifSwibGljZW5zZSI6IkFwYWNoZS0yLjAifX1d",
-    "imageTag": "bs_1.54.9__0.2.25"
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-azure:bs_1.54.9__0.2.25",
+    "support": "community"
   },
   "backstage-plugin-scaffolder-backend-module-bitbucket-cloud": {
     "workspacePath": "backstage/plugins/scaffolder-backend-module-bitbucket-cloud",
@@ -64,28 +53,19 @@
   },
   "backstage-plugin-scaffolder-backend-module-bitbucket-server": {
     "workspacePath": "backstage/plugins/scaffolder-backend-module-bitbucket-server",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-bitbucket-server@sha256:d0f9a13959184dc28b966531528e033d601f3073bd8b64ce440198911f511f4b",
-    "support": "community",
-    "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLXBsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQtbW9kdWxlLWJpdGJ1Y2tldC1zZXJ2ZXIiOnsibmFtZSI6IkBiYWNrc3RhZ2UvcGx1Z2luLXNjYWZmb2xkZXItYmFja2VuZC1tb2R1bGUtYml0YnVja2V0LXNlcnZlci1keW5hbWljIiwidmVyc2lvbiI6IjAuMi4yNSIsImRlc2NyaXB0aW9uIjoiVGhlIEJpdGJ1Y2tldCBTZXJ2ZXIgbW9kdWxlIGZvciBAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQiLCJiYWNrc3RhZ2UiOnsicm9sZSI6ImJhY2tlbmQtcGx1Z2luLW1vZHVsZSIsInBsdWdpbklkIjoic2NhZmZvbGRlciIsInBsdWdpblBhY2thZ2UiOiJAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQifSwicmVwb3NpdG9yeSI6eyJ0eXBlIjoiZ2l0IiwidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2JhY2tzdGFnZS9iYWNrc3RhZ2UiLCJkaXJlY3RvcnkiOiJwbHVnaW5zL3NjYWZmb2xkZXItYmFja2VuZC1tb2R1bGUtYml0YnVja2V0LXNlcnZlciJ9LCJsaWNlbnNlIjoiQXBhY2hlLTIuMCJ9fV0=",
-    "imageTag": "bs_1.54.9__0.2.25"
-  },
-  "backstage-plugin-scaffolder-backend-module-gerrit": {
-    "workspacePath": "backstage/plugins/scaffolder-backend-module-gerrit",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-gerrit@sha256:d44cc98713bd129963cd18283689c30c17e1406aae9169626010ca56b495605e",
-    "support": "community",
-    "io.backstage.dynamic-packages": "W3siYmFja3N0YWdlLXBsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQtbW9kdWxlLWdlcnJpdCI6eyJuYW1lIjoiQGJhY2tzdGFnZS9wbHVnaW4tc2NhZmZvbGRlci1iYWNrZW5kLW1vZHVsZS1nZXJyaXQtZHluYW1pYyIsInZlcnNpb24iOiIwLjIuMjQiLCJkZXNjcmlwdGlvbiI6IlRoZSBnZXJyaXQgbW9kdWxlIGZvciBAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQiLCJiYWNrc3RhZ2UiOnsicm9sZSI6ImJhY2tlbmQtcGx1Z2luLW1vZHVsZSIsInBsdWdpbklkIjoic2NhZmZvbGRlciIsInBsdWdpblBhY2thZ2UiOiJAYmFja3N0YWdlL3BsdWdpbi1zY2FmZm9sZGVyLWJhY2tlbmQifSwicmVwb3NpdG9yeSI6eyJ0eXBlIjoiZ2l0IiwidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2JhY2tzdGFnZS9iYWNrc3RhZ2UiLCJkaXJlY3RvcnkiOiJwbHVnaW5zL3NjYWZmb2xkZXItYmFja2VuZC1tb2R1bGUtZ2Vycml0In0sImxpY2Vuc2UiOiJBcGFjaGUtMi4wIn19XQ==",
-    "imageTag": "bs_1.54.9__0.2.24"
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-bitbucket-server:bs_1.54.9__0.2.25",
+    "support": "community"
   },
   "pagerduty-backstage-plugin": {
     "workspacePath": "pagerduty/plugins/backstage-plugin",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/pagerduty-backstage-plugin@sha256:4993ebd99bd141937f0f0208d33bc7aa5381cac48446b514ba57d0a4f2e623b2",
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/pagerduty-backstage-plugin@sha256:f554c8dfc9239d9815a1eb490ca28a8a2a533615879e7b003bee1fa500cd6174",
     "support": "community",
     "io.backstage.dynamic-packages": "W3sicGFnZXJkdXR5LWJhY2tzdGFnZS1wbHVnaW4iOnsibmFtZSI6IkBwYWdlcmR1dHkvYmFja3N0YWdlLXBsdWdpbi1keW5hbWljIiwidmVyc2lvbiI6IjAuMjEuMSIsImRlc2NyaXB0aW9uIjoiQSBCYWNrc3RhZ2UgcGx1Z2luIHRoYXQgaW50ZWdyYXRlcyB0b3dhcmRzIFBhZ2VyRHV0eSIsImJhY2tzdGFnZSI6eyJwbHVnaW5JZCI6InBhZ2VyZHV0eSIsInJvbGUiOiJmcm9udGVuZC1wbHVnaW4iLCJwbHVnaW5QYWNrYWdlcyI6WyJAcGFnZXJkdXR5L2JhY2tzdGFnZS1wbHVnaW4iLCJAcGFnZXJkdXR5L2JhY2tzdGFnZS1wbHVnaW4tY29tbW9uIiwiQHBhZ2VyZHV0eS9iYWNrc3RhZ2UtcGx1Z2luLWJhY2tlbmQiXSwiZmVhdHVyZXMiOnsiLi9hbHBoYSI6IkBiYWNrc3RhZ2UvRnJvbnRlbmRQbHVnaW4ifSwic3VwcG9ydGVkLXZlcnNpb25zIjoiMS41Ny4xIn0sImhvbWVwYWdlIjoiaHR0cHM6Ly9wYWdlcmR1dHkuZ2l0aHViLmlvL2JhY2tzdGFnZS1wbHVnaW4tZG9jcy9pbmRleC5odG1sIiwicmVwb3NpdG9yeSI6eyJ0eXBlIjoiZ2l0IiwidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL1BhZ2VyRHV0eS9iYWNrc3RhZ2UtcGx1Z2lucyIsImRpcmVjdG9yeSI6InBsdWdpbnMvYmFja3N0YWdlLXBsdWdpbiJ9LCJsaWNlbnNlIjoiQXBhY2hlLTIuMCIsImtleXdvcmRzIjpbImJhY2tzdGFnZSIsInBsdWdpbiIsInBhZ2VyZHV0eSJdfX1d",
     "imageTag": "bs_1.57.1__0.21.1"
   },
   "pagerduty-backstage-plugin-backend": {
     "workspacePath": "pagerduty/plugins/backstage-plugin-backend",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/pagerduty-backstage-plugin-backend@sha256:10c593630160dcb824f7c5cb1b383509890c494a62d0f3c4588e375a399f676d",
+    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/pagerduty-backstage-plugin-backend@sha256:3611c08260b57246f3631b31c5d4a9f4dc0ebd31e410427bcab3fa41ef61fcf7",
     "support": "community",
     "io.backstage.dynamic-packages": "W3sicGFnZXJkdXR5LWJhY2tzdGFnZS1wbHVnaW4tYmFja2VuZCI6eyJuYW1lIjoiQHBhZ2VyZHV0eS9iYWNrc3RhZ2UtcGx1Z2luLWJhY2tlbmQtZHluYW1pYyIsInZlcnNpb24iOiIwLjE0LjAiLCJiYWNrc3RhZ2UiOnsicGx1Z2luSWQiOiJwYWdlcmR1dHkiLCJyb2xlIjoiYmFja2VuZC1wbHVnaW4iLCJwbHVnaW5QYWNrYWdlcyI6WyJAcGFnZXJkdXR5L2JhY2tzdGFnZS1wbHVnaW4iLCJAcGFnZXJkdXR5L2JhY2tzdGFnZS1wbHVnaW4tY29tbW9uIiwiQHBhZ2VyZHV0eS9iYWNrc3RhZ2UtcGx1Z2luLWJhY2tlbmQiXSwic3VwcG9ydGVkLXZlcnNpb25zIjoiMS41Ny4xIn0sImhvbWVwYWdlIjoiaHR0cHM6Ly9wYWdlcmR1dHkuZ2l0aHViLmlvL2JhY2tzdGFnZS1wbHVnaW4tZG9jcy9pbmRleC5odG1sIiwicmVwb3NpdG9yeSI6eyJ0eXBlIjoiZ2l0IiwidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL1BhZ2VyRHV0eS9iYWNrc3RhZ2UtcGx1Z2lucyIsImRpcmVjdG9yeSI6InBsdWdpbnMvYmFja3N0YWdlLXBsdWdpbi1iYWNrZW5kIn0sImxpY2Vuc2UiOiJBcGFjaGUtMi4wIn19XQ==",
     "imageTag": "bs_1.57.1__0.14.0"
@@ -124,12 +104,5 @@
     "support": "community",
     "io.backstage.dynamic-packages": "W3sicm9hZGllaHEtc2NhZmZvbGRlci1iYWNrZW5kLWFyZ29jZCI6eyJuYW1lIjoiQHJvYWRpZWhxL3NjYWZmb2xkZXItYmFja2VuZC1hcmdvY2QtZHluYW1pYyIsInZlcnNpb24iOiIxLjkuMCIsImJhY2tzdGFnZSI6eyJyb2xlIjoiYmFja2VuZC1wbHVnaW4tbW9kdWxlIiwicGx1Z2luSWQiOiJzY2FmZm9sZGVyIiwicGx1Z2luUGFja2FnZSI6IkBiYWNrc3RhZ2UvcGx1Z2luLXNjYWZmb2xkZXItYmFja2VuZCIsInN1cHBvcnRlZC12ZXJzaW9ucyI6IjEuNTQuNiJ9LCJyZXBvc2l0b3J5Ijp7InR5cGUiOiJnaXQiLCJ1cmwiOiJnaXRodWI6Um9hZGllSFEvcm9hZGllLWJhY2tzdGFnZS1wbHVnaW5zIiwiZGlyZWN0b3J5IjoicGx1Z2lucy9zY2FmZm9sZGVyLWFjdGlvbnMvc2NhZmZvbGRlci1iYWNrZW5kLWFyZ29jZCJ9LCJsaWNlbnNlIjoiQXBhY2hlLTIuMCIsImJ1Z3MiOnsidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL1JvYWRpZUhRL3JvYWRpZS1iYWNrc3RhZ2UtcGx1Z2lucy9pc3N1ZXMiLCJlbWFpbCI6InN1cHBvcnRAcm9hZGllLmlvIn19fV0=",
     "imageTag": "bs_1.54.6__1.9.0"
-  },
-  "roadiehq-scaffolder-backend-module-utils": {
-    "workspacePath": "roadie-backstage-plugins/plugins/scaffolder-actions/scaffolder-backend-module-utils",
-    "registryReference": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-module-utils@sha256:768914e3541bcaacc5c00e862ee4e987ccde22b493aff8e1d9a4a3534e05cf14",
-    "support": "community",
-    "io.backstage.dynamic-packages": "W3sicm9hZGllaHEtc2NhZmZvbGRlci1iYWNrZW5kLW1vZHVsZS11dGlscyI6eyJuYW1lIjoiQHJvYWRpZWhxL3NjYWZmb2xkZXItYmFja2VuZC1tb2R1bGUtdXRpbHMtZHluYW1pYyIsInZlcnNpb24iOiI0LjIuMSIsImJhY2tzdGFnZSI6eyJyb2xlIjoiYmFja2VuZC1wbHVnaW4tbW9kdWxlIiwicGx1Z2luSWQiOiJzY2FmZm9sZGVyIiwicGx1Z2luUGFja2FnZSI6IkBiYWNrc3RhZ2UvcGx1Z2luLXNjYWZmb2xkZXItYmFja2VuZCIsInN1cHBvcnRlZC12ZXJzaW9ucyI6IjEuNTQuNiJ9LCJyZXBvc2l0b3J5Ijp7InR5cGUiOiJnaXQiLCJ1cmwiOiJnaXRodWI6Um9hZGllSFEvcm9hZGllLWJhY2tzdGFnZS1wbHVnaW5zIiwiZGlyZWN0b3J5IjoicGx1Z2lucy9zY2FmZm9sZGVyLWFjdGlvbnMvc2NhZmZvbGRlci1iYWNrZW5kLW1vZHVsZS11dGlscyJ9LCJsaWNlbnNlIjoiQXBhY2hlLTIuMCIsImJ1Z3MiOnsidXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL1JvYWRpZUhRL3JvYWRpZS1iYWNrc3RhZ2UtcGx1Z2lucy9pc3N1ZXMiLCJlbWFpbCI6InN1cHBvcnRAcm9hZGllLmlvIn19fV0=",
-    "imageTag": "bs_1.54.6__4.2.1"
   }
 }
