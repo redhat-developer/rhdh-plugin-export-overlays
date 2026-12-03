@@ -320,30 +320,44 @@ Comment on your PR:
 
 This builds and publishes test OCI artifacts tagged as `pr_<number>__<version>`.
 
-### Run Smoke Tests
+<a name="run-smoke-tests"></a>
 
-After `/publish` completes, smoke tests run automatically if:
-- PR touches exactly one workspace
-- At least one published plugin has runnable metadata
+### Run PR workspace smoke tests
 
-Published plugins without runnable metadata are skipped individually. Smoke tests are skipped only when no published plugin in the workspace can produce runnable metadata, or when plugin config references environment variables and the workspace `smoke-tests/test.env` file is missing. If the file exists but required variables are missing from it, the workflow fails instead of skipping.
+PR workspace smoke tests check whether PR-built OCI plugins install and load in RHDH. They do not exercise plugin features in a browser or replace workspace E2E tests.
 
-To re-run smoke tests manually:
+For checks of published artifacts, see the [post-publish smoke workflow](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/.github/workflows/publish-workspace-plugins.yaml), the [native harness guide](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/smoke-tests-native/README.md) for on-demand runs, nightly sweeps, and release sanity, and the [catalog index guide](./07-plugin-catalog-index.md#catalog-index-sanity-check-scheduled-not-part-of-update-indexsh) for Catalog Index Sanity.
 
-```
-/smoketest
-```
+#### Start or rerun smoke tests
 
-Use this to override the RHDH container image with a PR tag from `quay.io/rhdh-community/rhdh`:
+After a successful `/publish`, the workflow uses the published exports from that run. To rerun the tests, comment `/smoketest` on the PR. A rerun needs the published-exports artifact from a successful `/publish` for that PR. If the artifact is missing or expired, run `/publish` again.
 
-```
-/smoketest pr-4929-90eff067
-```
+The PR must resolve to one workspace. The workflow takes the workspace name from a head branch matching `workspaces/release-*__<name>`; otherwise, the changed files must touch exactly one workspace. If neither identifies a workspace, the command is cancelled before the smoke workflow starts.
 
-`/smoketest <tag>` resolves to `quay.io/rhdh-community/rhdh:<tag>`.
-Allowed tags include `pr-4907`, `pr-4929-90eff067`, `next`, `next-1.10-244a2755`, and `next-8a0d43e7`.
+#### RHDH image selection
 
-Plugin-specific configuration is extracted from `spec.appConfigExamples[0].content` in each plugin's metadata file and placed under `pluginConfig` in the generated config. The optional workspace-level `app-config.test.yaml` is for test-only or shared workspace settings. If a plugin's config references environment variables (e.g., `${API_TOKEN}`), provide them in `workspaces/<ws>/smoke-tests/test.env`.
+The container uses `quay.io/rhdh-community/rhdh`. After `/publish` or with plain `/smoketest`, the tag comes from the PR target branch:
+
+| PR target branch | Default tag |
+| --- | --- |
+| `release-X.Y` | `next-X.Y`, for example `next-1.10` |
+| `main` or any other branch | `next` |
+
+To override the container image, comment `/smoketest <tag>`, for example `/smoketest pr-4929-90eff067`. Accepted tag forms are `pr-<digits>`, `pr-<digits>-<hash>`, `next`, `next-<major>.<minor>-<hash>`, and `next-<hash>`. The hash must be 7–40 lowercase hexadecimal characters. A tag like `next-1.10` is a valid branch default but not an explicit override.
+
+#### Configuration inputs
+
+The workflow builds `dynamic-plugins.test.yaml` from the published OCI references and their matching workspace `metadata/*.yaml` entries. It uses the first `spec.appConfigExamples[0].content` as the plugin's `pluginConfig` when present. The container also uses the repository's `smoke-tests/app-config.yaml` and any workspace-specific `app-config.test.yaml` in `workspaces/<name>/smoke-tests/`.
+
+If the example's `dynamicPlugins` configuration references environment variables such as `${API_TOKEN}`, define them in `workspaces/<name>/smoke-tests/test.env`. A missing or empty file skips the workspace smoke run. A nonempty file missing a required variable fails config preparation.
+
+#### Read the result
+
+- **Passed:** RHDH responds successfully at `/health`. The logs contain `Plugin initialization complete` and a load or exposure message for every plugin in the generated config, with no matching hard install, startup, or config errors.
+- **Failed:** Open the Actions run from the PR comment or check. For config errors, look at **Build dynamic-plugins.test.yaml** in `prepare-test-config`. For startup or plugin load errors, look at **Print container logs** in `run-smoke-tests / run`. If the native check failed, see the `native-smoke` job and its results artifact.
+- **Skipped:** The workflow does not start RHDH if no published plugin has matching metadata or if a required `test.env` is missing or empty. When other plugins can run, the workflow omits only those without matching metadata. A green `smoketest` status does not prove the plugins loaded: check the PR comment and Actions summary. If preparation failed, the workflow can still report a green skip on the PR; check the `prepare-test-config` job before treating it as an intentional skip.
+
+For selected workspaces targeting `main`, the [smoke workflow](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/.github/workflows/run-workspace-smoke-tests.yaml) also runs `native-smoke`. This job validates plugin bundles and starts backend plugins in-process without using the selected RHDH image. If it fails, the smoke run fails even if the container check passed.
 
 ### Manual Testing
 
