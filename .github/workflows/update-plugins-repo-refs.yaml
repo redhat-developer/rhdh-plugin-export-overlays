@@ -112,56 +112,41 @@ jobs:
             echo "Workspace exclude patterns: ${EXCLUDE_WORKSPACES}"
             echo "EXCLUDE_WORKSPACES=${EXCLUDE_WORKSPACES}" >> $GITHUB_OUTPUT
 
+      # scripts/lifecycle.ts needs Node 22.18+ to run TypeScript directly.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
       - name: Read Release Branch Pattern
         id: read-release-branch-pattern
         env:
           INPUT_RELEASE_BRANCH_PATTERN: ${{ inputs.release-branch-pattern }}
-          GH_TOKEN: ${{ github.token }}
+          # redhat-developer/rhdh commit that provides scripts/lifecycle.ts.
+          LIFECYCLE_REF: 3763e7ebe6c57dcb380d8ca39de04d94b879a73f
         shell: bash
         run: |
           RELEASE_BRANCH_PATTERN="${INPUT_RELEASE_BRANCH_PATTERN}"
           if [[ "${RELEASE_BRANCH_PATTERN}" == "" ]]
           then
-            # Get the last 3 release branch names, sorted by version.
-            LAST_THREE="$(gh api repos/${GITHUB_REPOSITORY}/branches --paginate | \
-              jq -r '[.[].name | select(test("^release-")) | sub("^release-";"")] 
-                | sort_by(split(".") | map(tonumber)) 
-                | reverse 
-                | .[:3] 
-                | join(" ")')"
-            # Drop versions that are End of life per the Red Hat Product Life
-            # Cycles API, so EOL release branches are not updated automatically.
-            # Versions missing from the API are kept: only an explicit
-            # "End of life" entry removes a branch (a brand-new release is
-            # not yet listed there and must stay updatable).
-            LIFECYCLE_JSON="$(curl -sf --max-time 30 -H 'Accept: application/json' \
-              'https://access.redhat.com/product-life-cycles/api/v1/products?name=Red+Hat+Developer+Hub')"
-            EOL_VERSIONS="$(echo "${LIFECYCLE_JSON}" | jq -c '
-              if (.data[0].versions != null) then
-                [.data[0].versions[] | select(.type == "End of life") | .name]
-              else
-                null
-              end')"
-            if [[ "${EOL_VERSIONS}" == "null" ]]
-            then
-              echo "ERROR: unexpected response from the Red Hat Product Life Cycles API"
-              echo "Cannot decide which release branches are End of life; use the release-branch-pattern input to select branches explicitly."
-              exit 1
-            fi
-            ACTIVE_VERSIONS="$(printf '%s\n' "${LAST_THREE}" | jq -Rr --argjson eol "${EOL_VERSIONS}" \
-              'split(" ") | map(select(. as $v | ($eol | index($v)) | not))')"
+            # Supported release branches from the shared RHDH lifecycle helper,
+            # scripts/lifecycle.ts in redhat-developer/rhdh (RHIDP-19630). It
+            # drops versions whose last support phase has ended per the Red Hat
+            # Product Life Cycles API and keeps versions the API does not list
+            # yet (a brand-new release must stay updatable). The three newest
+            # are kept.
+            curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "${RUNNER_TEMP}/lifecycle.ts" \
+              "https://raw.githubusercontent.com/redhat-developer/rhdh/${LIFECYCLE_REF}/scripts/lifecycle.ts"
+            ACTIVE_BRANCHES="$(LIFECYCLE_REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+              node "${RUNNER_TEMP}/lifecycle.ts" active-branches)"
+            ACTIVE_VERSIONS="$(tr ' ' '\n' <<<"${ACTIVE_BRANCHES}" | sed -n 's/^release-//p' | tail -n 3 \
+              | jq -Rsc 'split("\n") | map(select(length > 0))')"
             if [[ "$(echo "${ACTIVE_VERSIONS}" | jq 'length')" == "0" ]]
             then
-              echo "ERROR: all of the last release branches (${LAST_THREE}) are End of life"
+              echo "ERROR: no supported release branches in ${ACTIVE_BRANCHES}"
               exit 1
             fi
-            SKIPPED_VERSIONS="$(printf '%s\n' "${LAST_THREE}" | jq -Rr --argjson eol "${EOL_VERSIONS}" \
-              'split(" ") | map(select(. as $v | ($eol | index($v)))) | join(", ")')"
             echo "Release branches to update: ${ACTIVE_VERSIONS}"
-            if [[ -n "${SKIPPED_VERSIONS}" ]]
-            then
-              echo "Skipping End-of-life release branches: ${SKIPPED_VERSIONS}"
-            fi
             RELEASE_BRANCH_PATTERN="$(echo "${ACTIVE_VERSIONS}" | jq -r 'map(gsub("\\."; "\\.")) | "^release-(" + join("|") + ")$"')"
           fi
           echo "Release branch pattern: ${RELEASE_BRANCH_PATTERN}"
