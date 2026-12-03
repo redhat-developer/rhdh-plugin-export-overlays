@@ -100,10 +100,13 @@ jobs:
             });
             console.log(`Set pending status on ${overlayCommit}`);
 
-      - name: Checkout PR branch
+      - name: Checkout PR head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          # head.sha, not head.ref: the branch can move under the run on a
+          # push, while the statuses below are written to the event's
+          # head.sha — test exactly the commit that gets stamped.
+          ref: ${{ github.event.pull_request.head.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
 
       - name: Download published-exports artifact from publish job
@@ -332,6 +335,10 @@ jobs:
   runSmokeTests:
     name: Run Smoke Tests
     needs:
+      # publish is a direct need: needs.publish.outputs.workspace is only
+      # visible to direct dependents, and without it the workspace arrives
+      # empty and native-smoke never runs for the allowlisted workspaces.
+      - publish
       - prepareSmokeTests
     if: >-
       needs.prepareSmokeTests.outputs.has-runnable-plugins == 'true' &&
@@ -526,6 +533,10 @@ jobs:
       needs.prepareSmokeTests.outputs.has-runnable-plugins == 'true' &&
       needs.prepareSmokeTests.outputs.skip-tests-missing-env != 'true'
     needs:
+      # publish is a direct need for the same reason as runSmokeTests:
+      # without it INPUT_WORKSPACE is empty, the E2E probe is skipped and a
+      # passing smoke produces no E2E request at all.
+      - publish
       - prepareSmokeTests
       - runSmokeTests
     concurrency:
@@ -831,12 +842,17 @@ jobs:
               }
               if (contexts.every(c => seen[c] && seen[c] !== 'pending')) break;
               // A new push started a newer run of this workflow; that run owns
-              // the merge decision from here on.
+              // the merge decision from here on. A do-not-automerge label
+              // added mid-wait disarms immediately.
               const { data: prNow } = await github.rest.pulls.get({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: prNumber,
               });
+              if (prNow.labels.some(l => l.name === 'do-not-automerge')) {
+                await disableAutoMerge();
+                return;
+              }
               if (prNow.state !== 'open' || prNow.head.sha !== sha) {
                 core.notice('PR head moved on; a newer run owns the merge decision');
                 return;
@@ -855,17 +871,40 @@ jobs:
               return;
             }
 
+            // One last look before merging: a push or a do-not-automerge
+            // label that landed between the last status read and this call
+            // must not be merged past.
+            const { data: prFinal } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+            });
+            if (prFinal.state !== 'open' || prFinal.draft) {
+              core.notice(`PR #${prNumber} is ${prFinal.state}${prFinal.draft ? ' (draft)' : ''}; nothing to do`);
+              return;
+            }
+            if (prFinal.head.sha !== sha) {
+              core.notice('PR head moved on; not merging an unchecked commit');
+              return;
+            }
+            if (prFinal.labels.some(l => l.name === 'do-not-automerge')) {
+              await disableAutoMerge();
+              return;
+            }
+
             // Everything this pipeline owns is green. Merge now if GitHub
             // allows it; otherwise arm auto-merge so GitHub merges once any
             // remaining requirement (e.g. a required review) is met. Arming
             // only works while the PR cannot merge yet, which is why the
-            // direct merge is attempted first.
+            // direct merge is attempted first. The sha pins the merge to the
+            // commit whose statuses were checked.
             try {
               await github.rest.pulls.merge({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: prNumber,
                 merge_method: 'squash',
+                sha,
               });
               core.notice(`PR #${prNumber} merged`);
             } catch (mergeError) {
