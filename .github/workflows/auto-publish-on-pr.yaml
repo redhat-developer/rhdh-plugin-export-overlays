@@ -814,6 +814,26 @@ jobs:
               return;
             }
 
+            // Zero-workspace PRs merge on publish alone, which the callee
+            // greens in seconds — too fast for files that define the trust
+            // boundary itself. A PR touching these is left for a human,
+            // whatever its author.
+            const sensitivePrefixes = ['.github/', '.fullsend/'];
+            const prFiles = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber,
+              per_page: 100,
+            });
+            const sensitive = prFiles.filter(f =>
+              sensitivePrefixes.some(p => f.filename.startsWith(p))
+            );
+            if (sensitive.length > 0) {
+              const areas = [...new Set(sensitive.map(f => f.filename.split('/').slice(0, 2).join('/')))];
+              core.notice(`PR #${prNumber} touches trust-boundary paths (${areas.join(', ')}); leaving the merge to a human`);
+              return;
+            }
+
             if ('${{ needs.publish.result }}' !== 'success') {
               core.notice(`publish result was ${{ needs.publish.result }}; not merging`);
               return;
