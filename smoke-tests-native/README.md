@@ -356,7 +356,7 @@ yarn aggregate --in results --summary summary.md \
 ```
 
 The selection reads `spec.support` from the workspace metadata rather than the
-repo-root `rhdh-community-packages.txt` that AGENTS.md describes: the metadata is what
+repo-root `rhdh-community-packages.txt` that CONTEXT.md describes: the metadata is what
 the build actually publishes from, and the two disagree today (41 workspaces carry a
 community package; the txt file names 20).
 
@@ -384,7 +384,7 @@ image).
 | --------------------------------- | -------------------------------------------------------------------------------- |
 | All community packages            | OCI install + dynamic-plugin layout validation                                   |
 | Community backend packages        | real boot via `startTestBackend`                                                 |
-| Catalog-extending backend modules | install + bundle layout, no boot — see `plugin-sweep-excludes.txt` (RHIDP-16017) |
+| Catalog-extending backend modules | real boot via `startTestBackend` — `catalogPlugin` is in `coreFeatures` (RHIDP-16017) |
 | Community frontend packages       | bundle-layout validation only                                                    |
 
 **This is breadth, not depth.** Frontend plugins get no UI render — that is RHIDP-16009,
@@ -576,12 +576,20 @@ Exit code `0` = pass; non-zero with `results.json` detailing `fail-load` / `fail
 
 Of the 12 pure-backend workspaces, validated empirically:
 
-- **Covered now (4)**: `mcp-integrations` (3 plugins boot together), `github-notifications`,
-  `scaffolder-backend-module-{servicenow,sonarqube}` — load + backend start via their
-  published OCI refs.
-- **Catalog-gated (6)**: `3scale, ai-integrations, apiconnect, keycloak, pingidentity,
-scaffolder-relation-processor` — blocked by the upstream catalog-backend boot issue
-  (see the caveat at the bottom); they stay on the Docker smoke for now.
+- **Covered now (10)**: `mcp-integrations` (3 plugins boot together), `github-notifications`,
+  `scaffolder-backend-module-{servicenow,sonarqube}`, `3scale`, `ai-integrations`,
+  `apiconnect`, `keycloak`, `pingidentity`, `scaffolder-relation-processor` — load + backend
+  start via their published OCI refs. The catalog-extending modules boot against
+  `catalogPlugin`, which is part of `coreFeatures`; RHIDP-16017 is the change that disproved
+  the older catalog-cannot-boot theory, and `plugin-sweep-excludes.txt` names the packages
+  that now start against it.
+- **Excluded from boot (1, outside this analysis)**: `@pagerduty/backstage-plugin-entity-processor`
+  in `workspaces/pagerduty` is the only `boot` entry in `plugin-sweep-excludes.txt`. It was
+  added when the workspace built 0.3.10, which registered against
+  `@backstage/plugin-catalog-node/alpha` and crashed the catalog on startup
+  ([RHDHBUGS-3707](https://redhat.atlassian.net/browse/RHDHBUGS-3707), closed). The workspace
+  now pins 0.4.0, which imports from the package's main entry, and that artifact was published
+  on 2026-11-30, so the entry is due for removal once a sweep boots it.
 - **No published OCI artifact (2)**: `scaffolder-backend-module-{kubernetes,regex}` —
   their released `dynamicArtifact` is a local `./dynamic-plugins/dist/…` path (plugin
   ships inside the RHDH image), so there is nothing for this harness to pull.
