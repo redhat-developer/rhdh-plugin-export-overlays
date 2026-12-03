@@ -2,6 +2,13 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { Agent } from "undici";
 import { $ } from "@red-hat-developer-hub/e2e-test-utils/utils";
+import {
+  describeWorkflowLogTimeout,
+  LOKI_CANARY_DEFAULT_IMAGE,
+  parseLokiQueryRangeLines,
+  runLokiIngestionCanary,
+  type LokiQueryFn,
+} from "./loki-ingestion-checks.js";
 import { runOc, runOcOptional } from "./oc-helpers.js";
 
 const lokiHelpersDir = import.meta.dirname;
@@ -333,32 +340,19 @@ async function countLokiLogLinesForInstance(
   );
 }
 
-function buildLokiNamespaceLogQuery(namespace: string): string {
-  return `{kubernetes_namespace_name=${JSON.stringify(namespace)}}`;
-}
-
-/** True when Loki holds at least one log stream from `namespace` in the lookback window. */
-async function lokiHasLogsForNamespace(
-  namespace: string,
-  baseUrl: string,
-  token: string,
-  lookbackSeconds = 600,
-): Promise<boolean> {
-  const probeUrl = lokiQueryRangeUrl(
-    baseUrl,
-    buildLokiNamespaceLogQuery(namespace),
-    lookbackSeconds,
-    1,
-  );
-  const { status, body } = await fetchLokiApi(probeUrl, token);
-  if (status < 200 || status >= 300) {
-    const detail = body.trim().slice(0, 200);
-    throw new Error(
-      `Loki namespace log probe returned HTTP ${status} for ${namespace}${detail ? `: ${detail}` : ""}`,
-    );
-  }
-  const parsed = JSON.parse(body) as { data?: { result?: unknown[] } };
-  return (parsed.data?.result ?? []).length > 0;
+/** LogQL query_range client for the ingestion canary and timeout diagnostics. */
+function lokiQueryClient(baseUrl: string, token: string): LokiQueryFn {
+  return async (query, lookbackSeconds, limit) => {
+    const probeUrl = lokiQueryRangeUrl(baseUrl, query, lookbackSeconds, limit);
+    const { status, body } = await fetchLokiApi(probeUrl, token);
+    if (status < 200 || status >= 300) {
+      const detail = body.trim().slice(0, 200);
+      throw new Error(
+        `Loki query returned HTTP ${status} for ${query}${detail ? `: ${detail}` : ""}`,
+      );
+    }
+    return parseLokiQueryRangeLines(body);
+  };
 }
 
 function collectLokiPipelineDiagnostics(): string {
@@ -383,41 +377,6 @@ function collectLokiPipelineDiagnostics(): string {
       return `$ oc ${args.join(" ")}\n${output}`;
     })
     .join("\n");
-}
-
-/**
- * Waits until Loki has ingested application logs from `namespace`, so a broken
- * collector/forwarder fails setup instead of a later workflow-log assertion.
- */
-async function waitForLokiNamespaceIngestion(
-  namespace: string,
-  baseUrl: string,
-  token: string,
-  timeoutMs = 300_000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  let lastError: unknown;
-  while (Date.now() < deadline) {
-    try {
-      if (await lokiHasLogsForNamespace(namespace, baseUrl, token)) {
-        console.warn(
-          `[configureOrchestratorLoki] Loki is ingesting application logs from namespace ${namespace}`,
-        );
-        return;
-      }
-    } catch (error) {
-      lastError = error;
-    }
-    await sleep(10_000);
-  }
-
-  const lastErrorMessage =
-    lastError instanceof Error && lastError.message
-      ? ` Last probe error: ${lastError.message}.`
-      : "";
-  throw new Error(
-    `Loki is not ingesting application logs from namespace ${namespace} (no streams after ${timeoutMs}ms).${lastErrorMessage}\n${collectLokiPipelineDiagnostics()}`,
-  );
 }
 
 /**
@@ -455,11 +414,17 @@ export async function configureOrchestratorLoki(
       externalUrl,
       process.env.AUTH_TOKEN ?? "",
     );
-    await waitForLokiNamespaceIngestion(
+    await runLokiIngestionCanary({
       namespace,
-      process.env.LOKI_BASE_URL,
-      process.env.AUTH_TOKEN ?? "",
-    );
+      query: lokiQueryClient(
+        process.env.LOKI_BASE_URL,
+        process.env.AUTH_TOKEN ?? "",
+      ),
+      oc: (args) => runOc(args, 60_000),
+      image: process.env.LOKI_CANARY_IMAGE?.trim() || LOKI_CANARY_DEFAULT_IMAGE,
+      diagnostics: collectLokiPipelineDiagnostics,
+      log: (message) => console.warn(`[configureOrchestratorLoki] ${message}`),
+    });
   } catch (error) {
     if (process.env.LOKI_ALLOW_PLACEHOLDER === "true") {
       console.warn(
@@ -486,6 +451,7 @@ export async function configureOrchestratorLoki(
 export async function waitForLokiWorkflowLogs(
   instanceId: string,
   namespace: string,
+  workflow: string,
   timeoutMs = 120_000,
 ): Promise<void> {
   const token = await resolveOpenShiftAuthToken();
@@ -521,21 +487,19 @@ export async function waitForLokiWorkflowLogs(
   }
 
   const errorMessage =
-    lastError instanceof Error && lastError.message
-      ? lastError.message
-      : String(lastError);
-  let namespaceStatus: string;
-  try {
-    namespaceStatus = (await lokiHasLogsForNamespace(namespace, baseUrl, token))
-      ? `Loki has logs from namespace ${namespace}, so the pipeline is up but no line matched the instance ID`
-      : `Loki has no logs from namespace ${namespace} in the last 10 minutes, so the log pipeline is not ingesting`;
-  } catch (error) {
-    const probeMessage =
-      error instanceof Error && error.message ? error.message : String(error);
-    namespaceStatus = `Namespace log probe failed: ${probeMessage}`;
-  }
+    lastError === undefined
+      ? "none (queries succeeded with no matching lines)"
+      : lastError instanceof Error && lastError.message
+        ? lastError.message
+        : String(lastError);
+  const ingestionStatus = await describeWorkflowLogTimeout({
+    namespace,
+    workflow,
+    query: lokiQueryClient(baseUrl, token),
+    oc: (args) => runOc(args, 60_000),
+  });
   throw new Error(
-    `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}. ${namespaceStatus}`,
+    `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}.\n${ingestionStatus}`,
   );
 }
 
