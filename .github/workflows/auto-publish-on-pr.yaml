@@ -120,6 +120,13 @@ jobs:
         run: |
           # Inlined to maintain trust boundary: executing an external script from
           # the PR checkout would allow fork PRs to execute arbitrary code.
+          # The workspace name can arrive from a fork's branch name; validate it
+          # before it reaches mkdir/yq/artifact paths (same guard as
+          # check-plugin-paths.yaml, with the value sanitized before printing).
+          if [[ ! "$WORKSPACE_PATH" =~ ^workspaces/[A-Za-z0-9_.-]+$ || "$WORKSPACE_PATH" =~ /\.\.?$ ]]; then
+            echo "::error::unexpected workspace path: $(printf '%s' "$WORKSPACE_PATH" | tr -cd 'a-zA-Z0-9._-/')" >&2
+            exit 1
+          fi
           PLUGINS_FOUND=0
           PLUGINS_SKIPPED_MISSING_METADATA=0
           PLUGINS_SKIPPED_MISSING_ENV=0
@@ -382,6 +389,7 @@ jobs:
       - prepareSmokeTests
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: write
       issues: write
       statuses: write
@@ -396,6 +404,8 @@ jobs:
           INPUT_MISSING_METADATA_PLUGINS: ${{ needs.prepareSmokeTests.outputs.missing-metadata-plugins || '' }}
           INPUT_PR_NUMBER: ${{ github.event.pull_request.number }}
           INPUT_ONLY_METADATA_CHANGED: ${{ needs.publish.outputs.only-metadata-changed || 'false' }}
+          INPUT_OVERLAY_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          INPUT_OVERLAY_BRANCH: ${{ github.event.pull_request.head.ref }}
         with:
           script: |
             const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
@@ -405,6 +415,9 @@ jobs:
             const skipTestsMissingEnv = core.getInput('skip_tests_missing_env') === 'true';
             const onlyMetadataChanged = core.getInput('only_metadata_changed') === 'true';
             const missingMetadataPlugins = core.getInput('missing_metadata_plugins').trim();
+            const workspace = core.getInput('workspace');
+            const overlayRepo = core.getInput('overlay_repo');
+            const overlayBranch = core.getInput('overlay_branch');
 
             let statusDescription = 'Skipped';
             let commentDetail = ' skipped for an unknown reason. Check workflow run for details.\n';
@@ -442,12 +455,63 @@ jobs:
               console.log(`Set success status on ${overlayCommit} (${statusDescription})`);
             }
 
-            if (pr && !onlyMetadataChanged) {
+            if (pr) {
+              let body = `:warning: \n[Smoke test workflow](${runUrl})${commentDetail}`;
+              if (missingMetadataPlugins) {
+                body += `\nPublished plugins skipped due to missing runnable metadata:\n\`\`\`\n${missingMetadataPlugins}\n\`\`\`\n`;
+              }
+
+              // Ported from pr-actions.yaml (#4422 + #4985): smoke was
+              // skipped, not failed, so the E2E suite (if any) still gets
+              // requested. Keep aligned with add_smoke_test_result_comment
+              // there.
+              if (overlayRepo && workspace) {
+                const [repoOwner, repoName] = overlayRepo.split('/');
+                const historyUrl = `https://prow.ci.openshift.org/pr-history?org=${encodeURIComponent(context.repo.owner)}&repo=${encodeURIComponent(context.repo.repo)}&pr=${pr}`;
+                let testsExist = false;
+                try {
+                  await github.rest.repos.getContent({
+                    owner: repoOwner,
+                    repo: repoName,
+                    path: `${workspace}/e2e-tests/package.json`,
+                    ref: overlayBranch,
+                  });
+                  testsExist = true;
+                } catch (error) {
+                  if (error.status === 404) {
+                    body += '\n\nNo E2E tests available for this workspace.';
+                  } else {
+                    core.warning(`Could not check for E2E tests: ${error.message}`);
+                    body += '\n\nCould not check E2E availability; no test requested.';
+                  }
+                }
+
+                if (testsExist) {
+                  let needsOkToTest = false;
+                  try {
+                    const { data: prData } = await github.rest.pulls.get({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      pull_number: pr,
+                    });
+                    needsOkToTest = (prData.labels || []).some(label => label.name === 'needs-ok-to-test');
+                  } catch (error) {
+                    core.warning(`Could not check PR labels: ${error.message}`);
+                  }
+                  if (needsOkToTest) {
+                    body += '\n\n#### E2E tests\nNeeds `/ok-to-test`. A trusted member can run `/test e2e-ocp-helm`.';
+                  } else {
+                    body += '\n\n#### E2E tests\nRequesting E2E tests from Prow.\n/test e2e-ocp-helm';
+                  }
+                  body += `\n\n[PR test history](${historyUrl})`;
+                }
+              }
+
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: pr,
-                body: `:warning: \n[Smoke test workflow](${runUrl})${commentDetail}`,
+                body,
               });
             }
 
