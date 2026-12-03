@@ -1056,7 +1056,7 @@ plugins:
           - id: rhdh-template-section
             props:
               title: Template section
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-lightspeed@sha256:38c382052ff54448343a6dd0ac602ac64fdbb5b6f31451d1d20f1affbb9f2ea5
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-lightspeed@sha256:10716f116cee527e4b4fd196a3c9db11305bc94f88cf0e9f22b84abc21ec98cb
     disabled: true
     pluginConfig:
       lightspeed:
@@ -1088,7 +1088,7 @@ plugins:
                 config:
                   id: lightspeed
                   priority: 100
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-lightspeed-backend@sha256:379ccb97cd0db4bf45be2acb91a9dc5d4b0da72bf074113cb3a93908f8831670
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-lightspeed-backend@sha256:3c1b19d8184cd8ab30e57a5c9591ba2a0ffa0a4f324eb4090eb8ff01180fdbc6
     disabled: true
     pluginConfig:
       lightspeed:
@@ -1098,7 +1098,7 @@ plugins:
         # mcpServers:
         #  - name: <mcp server name>
         #    token: ${MCP_TOKEN}
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator@sha256:e5ca35dab712f3350bf7b12bc8f96d675e095a1f4acad570584cebcf60bf084b
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator@sha256:63e9527864f4eb6b5e8adaad835786e3c67d2cbdb2269dfe0f306b60184802b2
     disabled: true
     pluginConfig:
       dynamicPlugins:
@@ -1131,13 +1131,13 @@ plugins:
                     if:
                       anyOf:
                         - IsOrchestratorCatalogTabAvailable
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend@sha256:facac60647e9a47fda26df3fad571c5bad441944fce15a71c3ea45596672cf0f
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend@sha256:f6d7f26e71bf3fe0815fec57f5a155ce76140164389dac52ca4dc29a6c2226db
     disabled: true
     pluginConfig:
       orchestrator:
         dataIndexService:
           url: http://sonataflow-platform-data-index-service
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki@sha256:391d415921dd8e270bfe05ad04cc01d0deeb4876e76e2880a8515693c4a2f16c
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki@sha256:0c6b60b9a0f3f658b197a14eec97a3c2d8754d63c48a92544549d6036520b74e
     disabled: true
     pluginConfig:
       orchestrator:
@@ -1145,13 +1145,13 @@ plugins:
           loki:
             baseUrl: ${LOKI_BASE_URL}
             token: ${AUTH_TOKEN}
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets@sha256:620c8cc04c8525c1201ad22058cd3e63274af5955329e8c6c2b394756e60cc89
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets@sha256:4ef8ddc7f6c1d3a82ad983049c347a6878a4f0cb7ee0614fd1a36e469262c095
     disabled: true
     pluginConfig:
       dynamicPlugins:
         frontend:
           red-hat-developer-hub.backstage-plugin-orchestrator-form-widgets: {}
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator@sha256:334753d49cc6367636acb1f86be063fd54b5a2a4c811e33ab4fed5634fdc5ef9
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator@sha256:601879684d756177bd58037cf38e594502d6c79eb052a41783ac0ab1c9113622
     disabled: true
     pluginConfig:
       orchestrator:
