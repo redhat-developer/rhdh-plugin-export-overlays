@@ -101,7 +101,11 @@ export function registerUiPropsTestWorkflowTests(): void {
         page.getByRole("heading", { name: "Description" }),
       ).toBeVisible();
       const runId = await orchestratorPo.getCurrentRunId();
-      await waitForLokiWorkflowLogs(runId, rhdh.deploymentConfig.namespace);
+      await waitForLokiWorkflowLogs(
+        runId,
+        rhdh.deploymentConfig.namespace,
+        "test-object-type-uiprops",
+      );
       const logsDialog = await orchestratorPo.openRunLogsDialog(
         "Test Object Type Support in ui:props",
       );
