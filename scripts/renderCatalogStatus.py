@@ -728,7 +728,7 @@ def render_status_page(
             "## Summary",
             "",
             "| Tier | Total | Passed | ⏳ Outdated | 🧬 BS Mismatch | Failed | Latest Catalog Index Image | Last Successful Publish |",
-            "|------|-------|--------|----------|---------------|------------|--------|----------------------------|-------------------------|",
+            "|------|-------|--------|----------|---------------|--------|----------------------------|-------------------------|",
         ])
     if supported_report:
         sup_img = render_catalog_image(supported_report, ghcr_version_ids)

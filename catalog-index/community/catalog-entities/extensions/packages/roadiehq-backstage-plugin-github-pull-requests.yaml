@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@roadiehq/backstage-plugin-github-pull-requests"
   # Tag: bs_1.54.9__3.9.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-github-pull-requests@sha256:418ea105147f13d0152dc34bc0059079b320715f4cfdcac77a416a4a5756c684"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-github-pull-requests@sha256:bb774ab53f90dd076b4724261a1bc85213dc253d35a6a484641e85e6c81baecb"
   version: 3.9.0
   backstage:
     role: frontend-plugin

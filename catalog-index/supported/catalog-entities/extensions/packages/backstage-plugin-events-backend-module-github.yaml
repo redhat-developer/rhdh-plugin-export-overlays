@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-events-backend-module-github"
   # Tag: bs_1.54.9__0.4.15
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-events-backend-module-github@sha256:4250c5d4c668186f4a5cc7f4418a250d48679754eb0d39dec283db244bf74186"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-events-backend-module-github@sha256:efa8fdc49abc96d55860cddcfcf866e7cc4e5e0bdb525ddc4c79ca172bb84976"
   version: 0.4.15
   backstage:
     role: backend-plugin-module

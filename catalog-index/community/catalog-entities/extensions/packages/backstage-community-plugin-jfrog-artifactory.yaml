@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-jfrog-artifactory"
   # Tag: bs_1.54.9__2.0.3
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jfrog-artifactory@sha256:6763d04b69044327e9305694bc1f31be1984896e2f334ef50fc6282da9c05311"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jfrog-artifactory@sha256:6fc0c1893b15df2478dc5cd7b5cc41603e163d2c7a51b46855b9be19033e6ddf"
   version: 2.0.3
   backstage:
     role: frontend-plugin
