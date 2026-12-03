@@ -333,12 +333,101 @@ async function countLokiLogLinesForInstance(
   );
 }
 
+function buildLokiNamespaceLogQuery(namespace: string): string {
+  return `{kubernetes_namespace_name=${JSON.stringify(namespace)}}`;
+}
+
+/** True when Loki holds at least one log stream from `namespace` in the lookback window. */
+async function lokiHasLogsForNamespace(
+  namespace: string,
+  baseUrl: string,
+  token: string,
+  lookbackSeconds = 600,
+): Promise<boolean> {
+  const probeUrl = lokiQueryRangeUrl(
+    baseUrl,
+    buildLokiNamespaceLogQuery(namespace),
+    lookbackSeconds,
+    1,
+  );
+  const { status, body } = await fetchLokiApi(probeUrl, token);
+  if (status < 200 || status >= 300) {
+    const detail = body.trim().slice(0, 200);
+    throw new Error(
+      `Loki namespace log probe returned HTTP ${status} for ${namespace}${detail ? `: ${detail}` : ""}`,
+    );
+  }
+  const parsed = JSON.parse(body) as { data?: { result?: unknown[] } };
+  return (parsed.data?.result ?? []).length > 0;
+}
+
+function collectLokiPipelineDiagnostics(): string {
+  const ns = process.env.LOKI_NAMESPACE ?? "openshift-logging";
+  const commands: string[][] = [
+    ["get", "clusterlogforwarder", "-A", "-o", "wide"],
+    ["get", "pods", "-n", ns],
+    [
+      "get",
+      "lokistack",
+      "-n",
+      ns,
+      "-o",
+      "jsonpath={.items[*].status.conditions}",
+    ],
+  ];
+  return commands
+    .map((args) => {
+      const result = runOcOptional(args);
+      const output =
+        result.exitCode === 0 ? result.stdout || "(empty)" : "(oc failed)";
+      return `$ oc ${args.join(" ")}\n${output}`;
+    })
+    .join("\n");
+}
+
+/**
+ * Waits until Loki has ingested application logs from `namespace`, so a broken
+ * collector/forwarder fails setup instead of a later workflow-log assertion.
+ */
+async function waitForLokiNamespaceIngestion(
+  namespace: string,
+  baseUrl: string,
+  token: string,
+  timeoutMs = 300_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    try {
+      if (await lokiHasLogsForNamespace(namespace, baseUrl, token)) {
+        console.warn(
+          `[configureOrchestratorLoki] Loki is ingesting application logs from namespace ${namespace}`,
+        );
+        return;
+      }
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(10_000);
+  }
+
+  const lastErrorMessage =
+    lastError instanceof Error && lastError.message
+      ? ` Last probe error: ${lastError.message}.`
+      : "";
+  throw new Error(
+    `Loki is not ingesting application logs from namespace ${namespace} (no streams after ${timeoutMs}ms).${lastErrorMessage}\n${collectLokiPipelineDiagnostics()}`,
+  );
+}
+
 /**
  * Discovers cluster Loki (openshift-logging/logging-loki) and sets env vars consumed
  * by rhdh-secrets.yaml (envsubst) and orchestrator-backend-module-loki plugin config.
  * @see https://docs.redhat.com/en/documentation/red_hat_developer_hub/1.9/html/orchestrator_in_red_hat_developer_hub/integrate-loki-logs-to-debug-orchestrator-workflows_orchestrator-in-rhdh
  */
-export async function configureOrchestratorLoki(): Promise<void> {
+export async function configureOrchestratorLoki(
+  namespace: string,
+): Promise<void> {
   process.env.AUTH_TOKEN = await resolveOpenShiftAuthToken();
 
   try {
@@ -347,6 +436,11 @@ export async function configureOrchestratorLoki(): Promise<void> {
     if (result.exitCode !== 0) {
       throw new Error(
         output || `install-orchestrator-loki.sh exited with ${result.exitCode}`,
+      );
+    }
+    if (result.stderr.trim()) {
+      console.warn(
+        `[configureOrchestratorLoki] install-orchestrator-loki.sh output:\n${result.stderr.trimEnd()}`,
       );
     }
     const externalUrl =
@@ -359,6 +453,11 @@ export async function configureOrchestratorLoki(): Promise<void> {
     }
     process.env.LOKI_BASE_URL = await selectLokiBaseUrlForRhdh(
       externalUrl,
+      process.env.AUTH_TOKEN ?? "",
+    );
+    await waitForLokiNamespaceIngestion(
+      namespace,
+      process.env.LOKI_BASE_URL,
       process.env.AUTH_TOKEN ?? "",
     );
   } catch (error) {
@@ -386,6 +485,7 @@ export async function configureOrchestratorLoki(): Promise<void> {
  */
 export async function waitForLokiWorkflowLogs(
   instanceId: string,
+  namespace: string,
   timeoutMs = 120_000,
 ): Promise<void> {
   const token = await resolveOpenShiftAuthToken();
@@ -424,8 +524,18 @@ export async function waitForLokiWorkflowLogs(
     lastError instanceof Error && lastError.message
       ? lastError.message
       : String(lastError);
+  let namespaceStatus: string;
+  try {
+    namespaceStatus = (await lokiHasLogsForNamespace(namespace, baseUrl, token))
+      ? `Loki has logs from namespace ${namespace}, so the pipeline is up but no line matched the instance ID`
+      : `Loki has no logs from namespace ${namespace} in the last 10 minutes, so the log pipeline is not ingesting`;
+  } catch (error) {
+    const probeMessage =
+      error instanceof Error && error.message ? error.message : String(error);
+    namespaceStatus = `Namespace log probe failed: ${probeMessage}`;
+  }
   throw new Error(
-    `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}`,
+    `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}. ${namespaceStatus}`,
   );
 }
 
