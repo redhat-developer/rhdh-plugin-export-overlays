@@ -137,7 +137,7 @@ Treat a `versions.json` PR as an infrastructure change, not a mechanical bump.
 2. Read the CLI package's changelog or release notes for breaking changes: removed or renamed commands, changed argument syntax, dropped Node support, altered output formats.
 3. Check that CLI arguments passed through `plugins-list.yaml` still exist — search for workspaces using custom `--export-args` or other flags.
 4. Confirm the `backstage` field sits inside the new CLI's supported range.
-5. Ask for `/publish` and `/smoketest` on at least one workspace before merge, plus `/test` where E2E exists.
+5. Ask for `/publish` and `/smoketest` on at least one workspace before merge, plus `/test e2e-ocp-helm` where the workspace has `e2e-tests/`. A bare `/test` queues nothing.
 
 **Backstage bumps (`backstage`):**
 

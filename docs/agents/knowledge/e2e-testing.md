@@ -330,10 +330,13 @@ An `-app-next` lane is also where `runOnce` key collisions surface: two projects
 |-----|------|-----------|------------|
 | PR check (`e2e-ocp-helm`) | PR with e2e changes | Changed workspace only | PR-built (`pr_` tags) |
 | PR check (`e2e-ocp-operator`) | PR with e2e changes (operator lane) | Changed workspace only | PR-built (`pr_` tags) |
+| PR check (`e2e-ocp-helm-nightly-pr-scoped`, `e2e-ocp-operator-nightly-pr-scoped`) | Named on a PR | Changed workspace only | Released (metadata refs) |
 | Nightly (`e2e-ocp-helm-nightly`) | Mon/Wed/Fri on `main`; weekdays on release branches; manual | All workspaces | Released (metadata refs) |
 | Nightly (`e2e-ocp-operator-nightly`) | Tue/Thu on `main`; weekdays on release branches where enabled; manual | All workspaces | Released (metadata refs) |
 
-Trigger nightly manually: comment `/test e2e-ocp-helm-nightly` (or `/test e2e-ocp-operator-nightly`) on a PR.
+A PR gets no e2e run until one of these is named: comment `/test <job>` using the job name exactly. The `*-nightly-pr-scoped` variants set `E2E_NIGHTLY_MODE=true` while still deriving the changed workspaces from the diff, so they are the right choice for a PR that touches metadata rather than plugin code — released images, but only the workspaces you changed.
+
+Trigger a full nightly manually: comment `/test e2e-ocp-helm-nightly` (or `/test e2e-ocp-operator-nightly`) on a PR.
 
 Operator jobs are enabled in OpenShift CI on `main` and `release-2.1`. Diagnose the installation method from the build log, not the job name alone.
 
@@ -355,16 +358,18 @@ Helm upgrades scale down and restart first to avoid `MigrationLocked`; fresh ins
 | Mode | Detection | Plugin packages | Config injection |
 | --- | --- | --- | --- |
 | **PR check** | `GIT_PR_NUMBER` set | PR-built OCI images (`pr_{number}__{version}`) | Yes — metadata `appConfigExamples` injected |
-| **Nightly** | `E2E_NIGHTLY_MODE=true` | Released OCI refs from `spec.dynamicArtifact` | No — whatever the file contains |
-| **Local dev** | Neither set | Local paths as-is, bundled in the container | Yes — metadata `appConfigExamples` injected |
+| **Nightly** | `E2E_NIGHTLY_MODE=true` | `{{inherit}}` for `default.packages.yaml` packages, else `spec.dynamicArtifact` | Only for plugins outside `default.packages.yaml` |
+| **Local dev** | Neither set | Metadata `spec.dynamicArtifact`; a wrapper resolves to its local `dist` path | Yes — metadata `appConfigExamples` injected |
 
 Priority: `GIT_PR_NUMBER` forces PR mode, then `E2E_NIGHTLY_MODE`, then `JOB_NAME` containing `periodic-`.
 
+**The `package` field in a hand-written `dynamic-plugins.yaml` is a hint, not a pin.** Every entry is matched by image name against `metadata/*.yaml` in the same workspace, and a match replaces the entry with the metadata's `spec.dynamicArtifact` — or the PR image, or `{{inherit}}`. The tag you write is honoured only when no metadata file matches the image name, so in `tests/config/*.yaml` a stale tag and a fresh one deploy the same artifact. That is normal, and many workspace E2E configs carry a tag that differs from metadata, so **do not open a PR to bump them**: nothing changes. The same rewrite is why `ref://` is not an option for a plugin outside `default.packages.yaml` — there is no `includes` entry for the installer to resolve.
+
 **PR mode** needs `source.json` and `plugins-list.yaml` in the workspace root, which the framework uses to read plugin versions from the source repo and build OCI URLs such as `oci://ghcr.io/.../plugin-name:pr_1845__1.2.3`. It also needs images published by `/publish` first.
 
-**Local dev** uses local paths (`./dynamic-plugins/dist/...`) bundled inside the RHDH container image; metadata configs are still injected. This is the default for `yarn test` from a workspace.
+**Local dev** falls through to metadata: wrapper plugins resolve to their `./dynamic-plugins/dist/...` path bundled inside the RHDH container image, and OCI plugins resolve to their published `spec.dynamicArtifact`. Metadata configs are still injected. This is the default for `yarn test` from a workspace.
 
-**Nightly** uses released OCI refs straight from `spec.dynamicArtifact` with no config injection, so plugins run on their baked-in defaults.
+**Nightly** resolves entries through metadata as well: a package in `default.packages.yaml` becomes `oci://{registry}/{plugin}:{{inherit}}`, so RHDH takes both the tag and the configuration from its built-in defaults, while everything else uses `spec.dynamicArtifact` as-is and still gets `appConfigExamples` injected.
 
 **Path resolution.** Config paths come from `test.info().project.testDir`, not `process.cwd()`, which lets the same code run from `workspaces/<name>/e2e-tests` and from the repo root via `./run-e2e.sh`. The worker fixture also runs `process.chdir(e2eRoot)` as a safety net for shell scripts and `fs` calls.
 

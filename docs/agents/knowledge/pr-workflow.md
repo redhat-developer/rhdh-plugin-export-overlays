@@ -11,13 +11,13 @@ Comment on a PR to drive the automation:
 - `/override-backstage` — Override workspace Backstage compatibility version (creates `backstage.json` and rewrites metadata OCI tags)
 - `/update-versions` — Copy `versions.json` from the PR base branch onto the PR branch (release-line alignment)
 - `/update-commit` — Re-run automatic plugin repo ref discovery for the single touched workspace and update the PR
-- `/test` or `/test e2e-tests` — Run e2e tests. Only relevant for PRs that modify workspaces containing an `e2e-tests/` directory (e.g., the `backstage` workspace)
+- `/test <prow-job>` — Queue one of the OpenShift CI e2e presubmits, named exactly: `e2e-ocp-helm`, `e2e-ocp-helm-nightly-pr-scoped`, `e2e-ocp-helm-nightly`, or an `e2e-ocp-operator*` equivalent. A bare `/test` queues nothing here, and no e2e job runs on a PR until it is named. Only relevant for PRs that modify workspaces containing an `e2e-tests/` directory (e.g., the `backstage` workspace); job names, cadence and what each resolves are in [e2e-testing.md](./e2e-testing.md#ci-jobs)
 
 Fullsend's AI commands (`/fs-review`, `/fs-fix`, `/fs-diagnose`, `/fs-triage`, `/fs-code`) and the workflow reference are in [scripts-and-ci.md](./scripts-and-ci.md#fullsend-agent-commands).
 
 ## The single-workspace constraint
 
-`/publish` and the workspace-scoped E2E verification behind `/test e2e-tests` require a PR to touch **exactly one** workspace. A PR spanning multiple `workspaces/*/` directories is rejected with `PR doesn't touch only 1 workspace` and cannot be verified through the standard flow.
+`/publish` and the workspace-scoped E2E verification behind `/test e2e-ocp-helm` require a PR to touch **exactly one** workspace. A PR spanning multiple `workspaces/*/` directories is rejected with `PR doesn't touch only 1 workspace` and cannot be verified through the standard flow.
 
 **When work genuinely spans workspaces, file one issue and one PR per workspace.** Each single-workspace PR can then be verified independently with `/publish` and `/smoketest`, which is the whole point of the constraint — verification follows the workspace.
 
