@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-dac547a"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -254,7 +252,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:ea2eb7186735d73f551d07fdfdabbd396d12437e6c02c67cbb34b1a5b621dca1"
+          "digest": "sha256:a5572a2e88f08fd937abbe8bf12d4077a830e2132661a20cd89d3fea338bf186"
         },
         "dpdy": {
           "status": "skip"
@@ -286,7 +284,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:5dd9d252eb71aa23e2c6e42f131f20cceeaeffd423480b89882f782baab47d34"
+          "digest": "sha256:e97e84de3c980819d1e6577b65d35bd39c80f4259a142ddc128ec9fca31d1202"
         },
         "dpdy": {
           "status": "skip"
