@@ -6,7 +6,7 @@ plugins/frontend/backstage-plugin-github-pull-requests:
 plugins/frontend/backstage-plugin-jira:
 plugins/frontend/backstage-plugin-security-insights:
 plugins/scaffolder-actions/scaffolder-backend-argocd: --embed-package @roadiehq/backstage-plugin-argo-cd-backend
-plugins/scaffolder-actions/scaffolder-backend-module-http-request:
+#plugins/scaffolder-actions/scaffolder-backend-module-http-request: # migrated to workspaces/scaffolder-backend-module-http-request
 plugins/scaffolder-actions/scaffolder-backend-module-utils:
 #plugins/backend/backstage-aws-backend:
 #plugins/backend/glean-backend:

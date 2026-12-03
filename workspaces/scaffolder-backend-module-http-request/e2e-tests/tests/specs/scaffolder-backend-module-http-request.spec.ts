@@ -1,7 +1,7 @@
 import { test } from "@red-hat-developer-hub/e2e-test-utils/test";
 
-// https://github.com/RoadieHQ/roadie-backstage-plugins/tree/main/plugins/scaffolder-actions/scaffolder-backend-module-http-request
-// Pre-req: Enable roadiehq-scaffolder-backend-module-http-request-dynamic plugin
+// https://github.com/backstage/community-plugins/tree/main/workspaces/scaffolder/plugins/scaffolder-backend-module-http-request
+// The workspace metadata enables the community HTTP request module.
 test.describe("Testing scaffolder-backend-module-http-request to invoke an external request", () => {
   test.beforeAll(async ({ rhdh }) => {
     test.info().annotations.push({
@@ -11,8 +11,7 @@ test.describe("Testing scaffolder-backend-module-http-request to invoke an exter
 
     await rhdh.configure({
       auth: "guest",
-      appConfig: "tests/config/http-request/app-config-rhdh.yaml",
-      dynamicPlugins: "tests/config/http-request/dynamic-plugins.yaml",
+      appConfig: "tests/config/app-config-rhdh.yaml",
     });
     await rhdh.deploy();
   });
