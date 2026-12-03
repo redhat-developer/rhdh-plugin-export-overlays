@@ -41,7 +41,8 @@ function abortError(signal: AbortSignal): Error {
 /**
  * Runs one Loki query with an AbortSignal that fires after `timeoutMs` or when
  * `parent` aborts. Rejects at that point even if the query ignores the signal,
- * so a stalled request cannot hang the caller.
+ * so a stalled request cannot hang the caller. Never starts the query if
+ * `parent` has already aborted.
  */
 async function runBoundedQuery(
   query: LokiQueryFn,
@@ -51,6 +52,9 @@ async function runBoundedQuery(
   timeoutMs: number,
   parent?: AbortSignal,
 ): Promise<LokiLogLine[]> {
+  if (parent?.aborted) {
+    throw abortError(parent);
+  }
   const controller = new AbortController();
   const signal = parent
     ? AbortSignal.any([controller.signal, parent])
@@ -291,89 +295,103 @@ function describeLineCount(
   return `Loki returned ${shown} line(s) in the last ${lookbackSeconds}s`;
 }
 
-function boundedDiagnosticQuery(
-  options: ResolvedWorkflowLogTimeoutOptions,
-  logQuery: string,
-): Promise<LokiLogLine[]> {
-  const { query, lookbackSeconds, limit, budgetMs, signal } = options;
-  return runBoundedQuery(
-    query,
-    logQuery,
-    lookbackSeconds,
-    limit,
-    budgetMs,
-    signal,
-  );
-}
+/** One diagnostic Loki query and how to describe its result. */
+type DiagnosticCheck = {
+  /** Starts the check's report line and names it if it times out. */
+  label: string;
+  logQuery: string;
+  describe: (lines: LokiLogLine[]) => string;
+};
 
-async function describeWorkflowPodInstanceLogs(
+type DiagnosticResult = { line: string; timedOut: boolean };
+
+/** The instance-ID and unfiltered query for each pod, then the namespace query. */
+function workflowLogChecks(
   options: ResolvedWorkflowLogTimeoutOptions,
-  podName: string,
-): Promise<string> {
+  podNames: string[],
+): DiagnosticCheck[] {
   const { namespace, instanceId, limit, lookbackSeconds } = options;
-  const prefix = `Workflow pod ${podName}, instance ${instanceId}`;
-  try {
-    const lines = await boundedDiagnosticQuery(
-      options,
-      `${podLogSelector(namespace, podName)} |= ${JSON.stringify(instanceId)}`,
+  const checks: DiagnosticCheck[] = [];
+  for (const podName of podNames) {
+    checks.push(
+      {
+        label: `Workflow pod ${podName}, instance ${instanceId}`,
+        logQuery: `${podLogSelector(namespace, podName)} |= ${JSON.stringify(instanceId)}`,
+        describe: (lines) => {
+          const matching = lines.filter((entry) =>
+            entry.line.includes(instanceId),
+          ).length;
+          return matching > 0
+            ? `${describeLineCount(matching, limit, lookbackSeconds)} containing the instance ID`
+            : `Loki returned no line containing the instance ID in the last ${lookbackSeconds}s`;
+        },
+      },
+      {
+        label: `Workflow pod ${podName}, all logs`,
+        logQuery: podLogSelector(namespace, podName),
+        describe: (lines) =>
+          lines.length > 0
+            ? `${describeLineCount(lines.length, limit, lookbackSeconds)} (unfiltered; does not show the instance was logged)`
+            : `Loki returned no lines in the last ${lookbackSeconds}s, so this pod's logs were not ingested`,
+      },
     );
-    const matching = lines.filter((entry) =>
-      entry.line.includes(instanceId),
-    ).length;
-    return matching > 0
-      ? `${prefix}: ${describeLineCount(matching, limit, lookbackSeconds)} containing the instance ID`
-      : `${prefix}: Loki returned no line containing the instance ID in the last ${lookbackSeconds}s`;
-  } catch (error) {
-    return `${prefix}: Loki query failed: ${errorMessage(error)}`;
   }
+  checks.push({
+    label: `Namespace ${namespace}`,
+    logQuery: lokiStreamSelector([["kubernetes_namespace_name", namespace]]),
+    describe: (lines) =>
+      lines.length > 0
+        ? `${describeLineCount(lines.length, limit, lookbackSeconds)} (unfiltered; logs from other pods do not prove the workflow pod was ingested)`
+        : `Loki returned no lines in the last ${lookbackSeconds}s`,
+  });
+  return checks;
 }
 
-async function describeWorkflowPodAllLogs(
+/**
+ * Runs one check under the shared budget signal. Never rejects: a check still
+ * pending when the budget aborts is reported as timed out.
+ */
+async function runDiagnosticCheck(
   options: ResolvedWorkflowLogTimeoutOptions,
-  podName: string,
-): Promise<string> {
-  const { namespace, limit, lookbackSeconds } = options;
-  const prefix = `Workflow pod ${podName}, all logs`;
+  check: DiagnosticCheck,
+): Promise<DiagnosticResult> {
+  const { query, lookbackSeconds, limit, budgetMs, signal } = options;
   try {
-    const lines = await boundedDiagnosticQuery(
-      options,
-      podLogSelector(namespace, podName),
+    const lines = await runBoundedQuery(
+      query,
+      check.logQuery,
+      lookbackSeconds,
+      limit,
+      budgetMs,
+      signal,
     );
-    return lines.length > 0
-      ? `${prefix}: ${describeLineCount(lines.length, limit, lookbackSeconds)} (unfiltered; does not show the instance was logged)`
-      : `${prefix}: Loki returned no lines in the last ${lookbackSeconds}s, so this pod's logs were not ingested`;
+    return {
+      line: `${check.label}: ${check.describe(lines)}`,
+      timedOut: false,
+    };
   } catch (error) {
-    return `${prefix}: Loki query failed: ${errorMessage(error)}`;
+    if (signal.aborted) {
+      return {
+        line: `${check.label}: timed out; Loki returned no result within the ${budgetMs}ms diagnostics budget`,
+        timedOut: true,
+      };
+    }
+    return {
+      line: `${check.label}: Loki query failed: ${errorMessage(error)}`,
+      timedOut: false,
+    };
   }
 }
 
-async function describeNamespaceLogs(
-  options: ResolvedWorkflowLogTimeoutOptions,
-): Promise<string> {
-  const { namespace, limit, lookbackSeconds } = options;
-  try {
-    const lines = await boundedDiagnosticQuery(
-      options,
-      lokiStreamSelector([["kubernetes_namespace_name", namespace]]),
-    );
-    return lines.length > 0
-      ? `Namespace ${namespace}: ${describeLineCount(lines.length, limit, lookbackSeconds)} (unfiltered; logs from other pods do not prove the workflow pod was ingested)`
-      : `Namespace ${namespace}: Loki returned no lines in the last ${lookbackSeconds}s`;
-  } catch (error) {
-    return `Namespace ${namespace}: Loki query failed: ${errorMessage(error)}`;
-  }
-}
-
-/** Appends one result line per check to `report` as each check finishes. */
-async function collectWorkflowLogDiagnostics(
+/** Finds the workflow pods; a failed or empty lookup is reported in `report`. */
+function lookupWorkflowPods(
   options: ResolvedWorkflowLogTimeoutOptions,
   report: string[],
-): Promise<void> {
+): string[] {
   const { namespace, workflow, oc } = options;
   const podSelector = `app.kubernetes.io/name=${workflow}`;
-  let podNames: string[] = [];
   try {
-    podNames = oc([
+    const podNames = oc([
       "get",
       "pods",
       "-n",
@@ -390,25 +408,23 @@ async function collectWorkflowLogDiagnostics(
         `Workflow pod: no pod in ${namespace} matches ${podSelector}, so its logs could not be queried`,
       );
     }
+    return podNames;
   } catch (error) {
     report.push(
       `Workflow pod (${podSelector}) lookup failed: ${errorMessage(error)}`,
     );
+    return [];
   }
-
-  for (const podName of podNames) {
-    report.push(await describeWorkflowPodInstanceLogs(options, podName));
-    report.push(await describeWorkflowPodAllLogs(options, podName));
-  }
-  report.push(await describeNamespaceLogs(options));
 }
 
 /**
  * Explains a workflow-log timeout. For each workflow pod, reports whether Loki
  * finds the exact instance ID in that pod's logs, separately from the pod's
  * unfiltered line count; then reports the namespace's unfiltered line count.
- * Every query is aborted once `budgetMs` has passed. Never rejects, so the
- * caller's timeout error is kept even if these diagnostics stall or fail.
+ * The queries run concurrently under one `budgetMs` budget: when it runs out,
+ * every pending query is aborted and reported as timed out, results that
+ * already finished are kept, and no further query is started. Never rejects,
+ * so the caller's timeout error is kept even if these diagnostics stall or fail.
  */
 export async function describeWorkflowLogTimeout(
   options: WorkflowLogTimeoutOptions,
@@ -422,24 +438,28 @@ export async function describeWorkflowLogTimeout(
     signal: controller.signal,
   };
   const { budgetMs } = resolved;
+  const deadline = Date.now() + budgetMs;
+  const exhaustBudget = (): void =>
+    controller.abort(
+      new Error(`diagnostics budget of ${budgetMs}ms exhausted`),
+    );
+  const timer = setTimeout(exhaustBudget, budgetMs);
   const report: string[] = [];
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const budgetExhausted = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => {
-      controller.abort(
-        new Error(`diagnostics budget of ${budgetMs}ms exhausted`),
-      );
-      resolve(true);
-    }, budgetMs);
-  });
   try {
-    const exhausted = await Promise.race([
-      collectWorkflowLogDiagnostics(resolved, report).then(() => false),
-      budgetExhausted,
-    ]);
-    if (exhausted) {
+    const podNames = lookupWorkflowPods(resolved, report);
+    // The pod lookup is synchronous, so the timer cannot fire during it.
+    if (Date.now() >= deadline) {
+      exhaustBudget();
+    }
+    const checks = workflowLogChecks(resolved, podNames);
+    const results = await Promise.all(
+      checks.map((check) => runDiagnosticCheck(resolved, check)),
+    );
+    report.push(...results.map((result) => result.line));
+    const timedOut = checks.filter((_, index) => results[index].timedOut);
+    if (timedOut.length > 0) {
       report.push(
-        `Loki ingestion diagnostics stopped after their ${budgetMs}ms budget; checks not listed above did not run`,
+        `Loki ingestion diagnostics stopped after their ${budgetMs}ms budget; timed out: ${timedOut.map((check) => check.label).join("; ")}`,
       );
     }
   } catch (error) {
@@ -447,5 +467,5 @@ export async function describeWorkflowLogTimeout(
   } finally {
     clearTimeout(timer);
   }
-  return [...report].join("\n");
+  return report.join("\n");
 }

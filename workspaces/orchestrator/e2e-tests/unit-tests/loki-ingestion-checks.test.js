@@ -284,11 +284,83 @@ test("workflow-log timeout diagnostics stop at their budget when Loki stalls", a
     }),
   );
   assert.ok(Date.now() - started < 5_000);
-  assert.ok(signals.length >= 1);
+  // All three queries start together rather than one after another.
+  assert.equal(signals.length, 3);
   assert.ok(signals.every((signal) => signal?.aborted));
+  assert.equal(
+    report,
+    [
+      "Workflow pod wf-pod-1, instance 9f1c2d3e-instance: timed out; Loki returned no result within the 20ms diagnostics budget",
+      "Workflow pod wf-pod-1, all logs: timed out; Loki returned no result within the 20ms diagnostics budget",
+      "Namespace orch: timed out; Loki returned no result within the 20ms diagnostics budget",
+      "Loki ingestion diagnostics stopped after their 20ms budget; timed out: Workflow pod wf-pod-1, instance 9f1c2d3e-instance; Workflow pod wf-pod-1, all logs; Namespace orch",
+    ].join("\n"),
+  );
+});
+
+test("workflow-log timeout keeps the pod and namespace results when only the instance-ID query stalls", async () => {
+  const signals = new Map();
+  const started = Date.now();
+  const report = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      budgetMs: 50,
+      query: async (query, _lookback, _limit, signal) => {
+        signals.set(query, signal);
+        if (query === `${POD_QUERY} |= "${INSTANCE}"`) {
+          return new Promise(() => {});
+        }
+        return query === POD_QUERY
+          ? [
+              { labels: {}, line: "a" },
+              { labels: {}, line: "b" },
+            ]
+          : [{ labels: {}, line: "other pod" }];
+      },
+    }),
+  );
+  assert.ok(Date.now() - started < 5_000);
+  assert.equal(signals.size, 3);
+  assert.ok(signals.get(`${POD_QUERY} |= "${INSTANCE}"`).aborted);
+  const lines = report.split("\n");
+  assert.equal(lines.length, 4);
+  assert.equal(
+    lines[0],
+    "Workflow pod wf-pod-1, instance 9f1c2d3e-instance: timed out; Loki returned no result within the 50ms diagnostics budget",
+  );
+  assert.match(
+    lines[1],
+    /^Workflow pod wf-pod-1, all logs: Loki returned 2 line\(s\)/,
+  );
+  assert.match(lines[2], /^Namespace orch: Loki returned 1 line\(s\)/);
+  assert.equal(
+    lines[3],
+    "Loki ingestion diagnostics stopped after their 50ms budget; timed out: Workflow pod wf-pod-1, instance 9f1c2d3e-instance",
+  );
+});
+
+test("workflow-log timeout starts no Loki query once the budget has run out", async () => {
+  const queries = [];
+  const report = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      budgetMs: 10,
+      // A synchronous pod lookup that outlasts the whole budget.
+      oc: () => {
+        const until = Date.now() + 30;
+        while (Date.now() < until) {
+          // busy-wait
+        }
+        return "wf-pod-1";
+      },
+      query: async (query) => {
+        queries.push(query);
+        return [];
+      },
+    }),
+  );
+  assert.deepEqual(queries, []);
   assert.match(
     report,
-    /Loki ingestion diagnostics stopped after their 20ms budget; checks not listed above did not run$/,
+    /\nLoki ingestion diagnostics stopped after their 10ms budget; timed out: Workflow pod wf-pod-1, instance 9f1c2d3e-instance; Workflow pod wf-pod-1, all logs; Namespace orch$/,
   );
 });
 
