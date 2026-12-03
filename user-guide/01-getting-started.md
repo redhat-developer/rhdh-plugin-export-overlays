@@ -330,7 +330,9 @@ For checks of published artifacts, see the [post-publish smoke workflow](https:/
 
 #### Start or rerun smoke tests
 
-After a successful `/publish`, the workflow uses the published exports from that run. To rerun the tests, comment `/smoketest` on the PR. A rerun needs the published-exports artifact from a successful `/publish` for that PR. If the artifact is missing or expired, run `/publish` again.
+After a successful `/publish`, the workflow uses the published exports from that run. The smoke workflow runs as a synchronous downstream job in the same workflow run, so those exports come from the publish that just finished rather than from an earlier run looked up by polling. A PR that changes only metadata files is skipped, because the publish step produces no new container image to boot.
+
+To rerun the tests, comment `/smoketest` on the PR. A rerun needs the published-exports artifact from a successful `/publish` for that PR. If the artifact is missing or expired, run `/publish` again.
 
 The PR must resolve to one workspace. The workflow takes the workspace name from a head branch matching `workspaces/release-*__<name>`; otherwise, the changed files must touch exactly one workspace. If neither identifies a workspace, the command is cancelled before the smoke workflow starts.
 
@@ -358,6 +360,10 @@ If the example's `dynamicPlugins` configuration references environment variables
 - **Skipped:** The workflow does not start RHDH if no published plugin has matching metadata or if a required `test.env` is missing or empty. When other plugins can run, the workflow omits only those without matching metadata. A green `smoketest` status does not prove the plugins loaded: check the PR comment and Actions summary. If preparation failed, the workflow can still report a green skip on the PR; check the `prepare-test-config` job before treating it as an intentional skip.
 
 For selected workspaces targeting `main`, the [smoke workflow](https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/.github/workflows/run-workspace-smoke-tests.yaml) also runs `native-smoke`. This job validates plugin bundles and starts backend plugins in-process without using the selected RHDH image. If it fails, the smoke run fails even if the container check passed.
+
+#### E2E tests after a passing or skipped run
+
+When smoke tests pass and the workspace contains an `e2e-tests/` directory, the same comment requests `/test e2e-ocp-helm`, which provisions an OpenShift CI cluster for the workspace E2E suite. The request is also made when the smoke run was skipped rather than failed — a metadata-only change, no runnable plugin metadata, or a missing `smoke-tests/test.env` — because a skip leaves the plugin's boot state unknown. A failed, cancelled or timed-out smoke run, and a failure while preparing the smoke config, request nothing, so a plugin that does not boot never costs a cluster. A fork PR that still needs approval gets the command without the request, and a maintainer runs it once `/ok-to-test` is applied.
 
 ### Manual Testing
 
