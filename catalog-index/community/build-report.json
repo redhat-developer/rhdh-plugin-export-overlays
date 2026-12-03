@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-49e1f7c"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -47,28 +45,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.57.1__1.30.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.57.1__1.30.0"
+          "status": "pass",
+          "digest": "sha256:c7560ca4276f18eef56aeb943e0f78a667d6604cbd3bf58dfe2c6e66e82f9c8a"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.57.1__1.30.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-acr' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-acr' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-acr",
       "version": "1.30.0",
       "workspace": "acr",
-      "overall": "fail"
+      "overall": "pass"
     },
     "apic-backstage": {
       "stages": {
@@ -450,7 +440,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:6a2d74e5feb447a31625e6ca69c258bcef278e431ecc16d358fdbdab8642e577"
+          "digest": "sha256:f4b65ffc06c8c4aaff73a99fa6e61b86282a2f558492814a2b5ad8561e1dca43"
         },
         "dpdy": {
           "status": "skip"
@@ -546,7 +536,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:fc59ffc908ffd109c9b3c7b04b34e35f7ee38e72832bd00f8114e54a9c201be1"
+          "digest": "sha256:c7a55720b089f6703fc8503b22058ed86816cc8f79d6055ffc206df365f41c44"
         },
         "dpdy": {
           "status": "skip"
@@ -568,7 +558,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:512bbeedee72d42e5e0135ec9ed5f31a7f2838803876495802253bb061377c93"
+          "digest": "sha256:70a636c3de1954f5670f22d49bc59996f4bcd906fda3ba0ac42fcc8b66be81a6"
         },
         "dpdy": {
           "status": "skip"
@@ -627,7 +617,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:cab7ae1f09cffce2276141aa0303eb328a516498559f785f9d709cf548ee9386"
+          "digest": "sha256:49b329a61bb98bd6ff19a8d7c3d7af40ed14844f64d67eb1fd3ef78b44ba1266"
         },
         "dpdy": {
           "status": "skip"
@@ -686,7 +676,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3611c08260b57246f3631b31c5d4a9f4dc0ebd31e410427bcab3fa41ef61fcf7"
+          "digest": "sha256:87655dcbba05513b77d65044cb52ce5f7c178f86f06adcc5c71803cf461738a5"
         },
         "dpdy": {
           "status": "skip"
@@ -708,7 +698,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f554c8dfc9239d9815a1eb490ca28a8a2a533615879e7b003bee1fa500cd6174"
+          "digest": "sha256:bc6b74047f6a282ea9565cd174cd938b7f4a9c312df409928f42ef7c733d10cc"
         },
         "dpdy": {
           "status": "skip"
@@ -1213,8 +1203,8 @@
   },
   "summary": {
     "total": 37,
-    "succeeded": 19,
-    "failed": 18
+    "succeeded": 20,
+    "failed": 17
   },
   "status": "partial"
 }
