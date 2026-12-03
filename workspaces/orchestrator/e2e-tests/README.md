@@ -74,6 +74,7 @@ disposable OpenShift cluster first, then run from the Overlays repo:
 ```bash
 LOGIC_OPERATOR_SOURCE=osl-rc-logic \
 LOGIC_OPERATOR_STARTING_CSV=logic-operator.v… \
+E2E_NIGHTLY_MODE=true \
 ORCHESTRATOR_STRICT_DATA_INDEX=true \
 E2E_KEEP_NAMESPACES=true \
 ./run-e2e.sh -w orchestrator --install-logic-candidate --workers=1
