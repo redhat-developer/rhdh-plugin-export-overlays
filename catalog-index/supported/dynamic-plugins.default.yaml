@@ -446,6 +446,14 @@ plugins:
         modules:
           github:
             webhookSecret: ${GITHUB_WEBHOOK_SECRET}
+  # Tag: bs_1.54.9__0.3.15, Build date: 2026-05-29T19:01:39Z
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-events-backend-module-gitlab@sha256:640eda484b80ade4f26114ae75de5e9adde664cb318ac772eee5f3d5a687b7fd
+    enabled: false
+    pluginConfig:
+      events:
+        modules:
+          gitlab:
+            webhookSecret: ${GITLAB_WEBHOOK_SECRET}
   # Tag: bs_1.54.9__0.12.22, Build date: 2026-06-03T21:17:35Z
   - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-kubernetes@sha256:0e32f337a6170f70c7a8a70213d80cdd2690014ae1e0271d8fb4658a0c32046d!backstage-plugin-kubernetes
     enabled: false
