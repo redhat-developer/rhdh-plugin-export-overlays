@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-scaffolder-backend-module-bitbucket-server"
   # Tag: bs_1.54.9__0.2.25
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-bitbucket-server:bs_1.54.9__0.2.25!backstage-plugin-scaffolder-backend-module-bitbucket-server"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-bitbucket-server@sha256:d0f9a13959184dc28b966531528e033d601f3073bd8b64ce440198911f511f4b!backstage-plugin-scaffolder-backend-module-bitbucket-server"
   version: 0.2.25
   backstage:
     role: backend-plugin-module

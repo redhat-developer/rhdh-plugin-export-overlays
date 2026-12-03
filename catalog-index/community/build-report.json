@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-74b7b91"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -44,36 +42,29 @@
       "stages": {
         "bootstrap": {
           "status": "pass",
-          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.54.7__1.28.1",
-          "bs_version_mismatch": true,
-          "reason": "Backstage version mismatch",
-          "expected_version": "1.57.1",
-          "found_version": "1.54.7"
+          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.57.1__1.30.0"
         },
         "image-metadata-fetch": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.54.7__1.28.1"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.57.1__1.30.0"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.54.7__1.28.1"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr:bs_1.57.1__1.30.0"
         },
         "validate": {
           "status": "fail",
           "errors": [
             "[unresolved-image] 'backstage-community-plugin-acr' was never resolved in the registry (plugin_builds/ has no digest)"
           ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-acr' was never resolved in the registry (plugin_builds/ has no digest)",
-          "warnings": [
-            "[backstage-version-mismatch] 'backstage-community-plugin-acr': Backstage version mismatch (workspace 1.54.7, expected 1.57.1)"
-          ]
+          "reason": "[unresolved-image] 'backstage-community-plugin-acr' was never resolved in the registry (plugin_builds/ has no digest)"
         }
       },
       "package": "@backstage-community/plugin-acr",
-      "version": "1.28.1",
+      "version": "1.30.0",
       "workspace": "acr",
       "overall": "fail"
     },
@@ -332,8 +323,8 @@
           "found_version": "1.54.9"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-azure:bs_1.54.9__0.2.25"
+          "status": "pass",
+          "digest": "sha256:c956b70ef145cf660392bd92ae611594cf73d4493e9cdeb03782ab4f0abf61c7"
         },
         "dpdy": {
           "status": "skip"
@@ -342,11 +333,7 @@
           "status": "pass"
         },
         "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-plugin-scaffolder-backend-module-azure' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-plugin-scaffolder-backend-module-azure' was never resolved in the registry (plugin_builds/ has no digest)",
+          "status": "pass",
           "warnings": [
             "[backstage-version-mismatch] 'backstage-plugin-scaffolder-backend-module-azure': Backstage version mismatch (workspace 1.54.9, expected 1.57.1)"
           ]
@@ -355,7 +342,7 @@
       "package": "@backstage/plugin-scaffolder-backend-module-azure",
       "version": "0.2.25",
       "workspace": "backstage",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-plugin-scaffolder-backend-module-bitbucket-cloud": {
       "stages": {
@@ -400,8 +387,8 @@
           "found_version": "1.54.9"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-bitbucket-server:bs_1.54.9__0.2.25"
+          "status": "pass",
+          "digest": "sha256:d0f9a13959184dc28b966531528e033d601f3073bd8b64ce440198911f511f4b"
         },
         "dpdy": {
           "status": "skip"
@@ -410,11 +397,7 @@
           "status": "pass"
         },
         "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-plugin-scaffolder-backend-module-bitbucket-server' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-plugin-scaffolder-backend-module-bitbucket-server' was never resolved in the registry (plugin_builds/ has no digest)",
+          "status": "pass",
           "warnings": [
             "[backstage-version-mismatch] 'backstage-plugin-scaffolder-backend-module-bitbucket-server': Backstage version mismatch (workspace 1.54.9, expected 1.57.1)"
           ]
@@ -423,7 +406,7 @@
       "package": "@backstage/plugin-scaffolder-backend-module-bitbucket-server",
       "version": "0.2.25",
       "workspace": "backstage",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-plugin-scaffolder-backend-module-gerrit": {
       "stages": {
@@ -436,22 +419,17 @@
           "found_version": "1.54.9"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-gerrit:bs_1.54.9__0.2.24"
+          "status": "pass",
+          "digest": "sha256:d44cc98713bd129963cd18283689c30c17e1406aae9169626010ca56b495605e"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-gerrit:bs_1.54.9__0.2.24"
+          "status": "pass"
         },
         "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-plugin-scaffolder-backend-module-gerrit' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-plugin-scaffolder-backend-module-gerrit' was never resolved in the registry (plugin_builds/ has no digest)",
+          "status": "pass",
           "warnings": [
             "[backstage-version-mismatch] 'backstage-plugin-scaffolder-backend-module-gerrit': Backstage version mismatch (workspace 1.54.9, expected 1.57.1)"
           ]
@@ -460,7 +438,7 @@
       "package": "@backstage/plugin-scaffolder-backend-module-gerrit",
       "version": "0.2.24",
       "workspace": "backstage",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-dynatrace": {
       "stages": {
@@ -594,14 +572,13 @@
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins:bs_1.57.1__0.37.0"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-jenkins",
       "version": "0.37.0",
       "workspace": "jenkins",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-jfrog-artifactory": {
       "stages": {
@@ -647,27 +624,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse:bs_1.57.1__0.29.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse:bs_1.57.1__0.29.0"
+          "status": "pass",
+          "digest": "sha256:cab7ae1f09cffce2276141aa0303eb328a516498559f785f9d709cf548ee9386"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
           "status": "pass"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-lighthouse' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-lighthouse' was never resolved in the registry (plugin_builds/ has no digest)"
         }
       },
       "package": "@backstage-community/plugin-lighthouse",
       "version": "0.29.0",
       "workspace": "lighthouse",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-nexus-repository-manager": {
       "stages": {
@@ -1039,8 +1009,7 @@
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-module-utils:bs_1.54.6__4.2.1"
+          "status": "pass"
         },
         "validate": {
           "status": "pass",
@@ -1052,7 +1021,7 @@
       "package": "@roadiehq/scaffolder-backend-module-utils",
       "version": "4.2.1",
       "workspace": "roadie-backstage-plugins",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-scaffolder-backend-module-servicenow": {
       "stages": {
@@ -1242,8 +1211,8 @@
   },
   "summary": {
     "total": 37,
-    "succeeded": 13,
-    "failed": 24
+    "succeeded": 19,
+    "failed": 18
   },
   "status": "partial"
 }
