@@ -116,14 +116,15 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: lts/*
 
       - name: Read Release Branch Pattern
         id: read-release-branch-pattern
         env:
           INPUT_RELEASE_BRANCH_PATTERN: ${{ inputs.release-branch-pattern }}
-          # redhat-developer/rhdh commit that provides scripts/lifecycle.ts.
-          LIFECYCLE_REF: 3763e7ebe6c57dcb380d8ca39de04d94b879a73f
+          # redhat-developer/rhdh ref for scripts/lifecycle.ts: main follows
+          # its fixes; set a commit SHA to pin it.
+          LIFECYCLE_REF: main
         shell: bash
         run: |
           RELEASE_BRANCH_PATTERN="${INPUT_RELEASE_BRANCH_PATTERN}"
