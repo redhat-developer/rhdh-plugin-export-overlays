@@ -156,67 +156,162 @@ test("canary deletes the pod when oc run fails", async () => {
   assert.equal(calls.at(-1)[0], "delete");
 });
 
-test("workflow-log timeout reports the workflow pod and namespace separately", async () => {
-  const { oc } = recordingOc({ get: () => "wf-pod-1" });
-  const report = await describeWorkflowLogTimeout({
+test("canary aborts stalled Loki requests and still times out and deletes the pod", async () => {
+  const { oc, calls } = recordingOc();
+  const signals = [];
+  await assert.rejects(
+    runLokiIngestionCanary(
+      canaryOptions({
+        oc,
+        requestTimeoutMs: 5,
+        // Never settles on its own; only the abort signal can end it.
+        query: (_query, _lookback, _limit, signal) => {
+          signals.push(signal);
+          return new Promise(() => {});
+        },
+      }),
+    ),
+    /last query error: Loki query timed out after 5ms/,
+  );
+  assert.equal(signals.length, 3);
+  assert.ok(signals.every((signal) => signal?.aborted));
+  assert.equal(calls.at(-1)[0], "delete");
+});
+
+const INSTANCE = "9f1c2d3e-instance";
+const POD_QUERY = `{kubernetes_namespace_name="orch", kubernetes_pod_name="wf-pod-1"}`;
+
+function timeoutOptions(overrides) {
+  return {
     namespace: "orch",
     workflow: "test-object-type-uiprops",
-    oc,
-    query: async (query) =>
-      query.includes("kubernetes_pod_name")
-        ? []
-        : [{ labels: {}, line: "other pod" }],
-  });
-  const [podLine, namespaceLine] = report.split("\n");
-  assert.match(podLine, /^Workflow pod wf-pod-1: Loki returned no lines/);
+    instanceId: INSTANCE,
+    oc: recordingOc({ get: () => "wf-pod-1" }).oc,
+    ...overrides,
+  };
+}
+
+test("workflow-log timeout reports the instance ID, the unfiltered pod and the namespace separately", async () => {
+  const queries = [];
+  const report = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      query: async (query) => {
+        queries.push(query);
+        if (query === `${POD_QUERY} |= "${INSTANCE}"`) {
+          return [{ labels: {}, line: `started ${INSTANCE}` }];
+        }
+        return query === POD_QUERY
+          ? [
+              { labels: {}, line: "a" },
+              { labels: {}, line: "b" },
+            ]
+          : [{ labels: {}, line: "other pod" }];
+      },
+    }),
+  );
+  assert.deepEqual(queries, [
+    `${POD_QUERY} |= "${INSTANCE}"`,
+    POD_QUERY,
+    `{kubernetes_namespace_name="orch"}`,
+  ]);
+  const [instanceLine, podLine, namespaceLine] = report.split("\n");
+  assert.match(
+    instanceLine,
+    /^Workflow pod wf-pod-1, instance 9f1c2d3e-instance: Loki returned 1 line\(s\) .* containing the instance ID$/,
+  );
+  assert.match(
+    podLine,
+    /^Workflow pod wf-pod-1, all logs: Loki returned 2 line\(s\)/,
+  );
   assert.match(namespaceLine, /^Namespace orch: Loki returned 1 line\(s\)/);
   assert.match(namespaceLine, /do not prove the workflow pod was ingested/);
 });
 
+test("workflow-log timeout does not count unrelated pod logs as the instance ID", async () => {
+  const report = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      // The pod and namespace have logs, but none mention the instance ID; a
+      // stray line without the ID must not count even if Loki returns it.
+      query: async () => [{ labels: {}, line: "unrelated workflow output" }],
+    }),
+  );
+  const [instanceLine, podLine, namespaceLine] = report.split("\n");
+  assert.equal(
+    instanceLine,
+    "Workflow pod wf-pod-1, instance 9f1c2d3e-instance: Loki returned no line containing the instance ID in the last 3600s",
+  );
+  assert.match(
+    podLine,
+    /^Workflow pod wf-pod-1, all logs: Loki returned 1 line\(s\)/,
+  );
+  assert.match(namespaceLine, /^Namespace orch: Loki returned 1 line\(s\)/);
+});
+
 test("workflow-log timeout reports query errors for each target", async () => {
-  const { oc } = recordingOc({ get: () => "wf-pod-1" });
-  const report = await describeWorkflowLogTimeout({
-    namespace: "orch",
-    workflow: "test-object-type-uiprops",
-    oc,
-    query: async (query) => {
-      throw new Error(
-        query.includes("kubernetes_pod_name")
-          ? "pod query 500"
-          : "ns query 502",
-      );
-    },
-  });
+  const report = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      query: async (query) => {
+        throw new Error(
+          query.includes("|=")
+            ? "instance query 500"
+            : query.includes("kubernetes_pod_name")
+              ? "pod query 500"
+              : "ns query 502",
+        );
+      },
+    }),
+  );
   assert.equal(
     report,
     [
-      "Workflow pod wf-pod-1: Loki query failed: pod query 500",
+      "Workflow pod wf-pod-1, instance 9f1c2d3e-instance: Loki query failed: instance query 500",
+      "Workflow pod wf-pod-1, all logs: Loki query failed: pod query 500",
       "Namespace orch: Loki query failed: ns query 502",
     ].join("\n"),
   );
 });
 
+test("workflow-log timeout diagnostics stop at their budget when Loki stalls", async () => {
+  const signals = [];
+  const started = Date.now();
+  const report = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      budgetMs: 20,
+      query: (_query, _lookback, _limit, signal) => {
+        signals.push(signal);
+        return new Promise(() => {});
+      },
+    }),
+  );
+  assert.ok(Date.now() - started < 5_000);
+  assert.ok(signals.length >= 1);
+  assert.ok(signals.every((signal) => signal?.aborted));
+  assert.match(
+    report,
+    /Loki ingestion diagnostics stopped after their 20ms budget; checks not listed above did not run$/,
+  );
+});
+
 test("workflow-log timeout reports a failed or empty workflow pod lookup", async () => {
   const query = async () => [];
-  const failed = await describeWorkflowLogTimeout({
-    namespace: "orch",
-    workflow: "wf",
-    query,
-    oc: () => {
-      throw new Error("oc unreachable");
-    },
-  });
+  const failed = await describeWorkflowLogTimeout(
+    timeoutOptions({
+      workflow: "wf",
+      query,
+      oc: () => {
+        throw new Error("oc unreachable");
+      },
+    }),
+  );
   assert.match(
     failed,
     /^Workflow pod \(app\.kubernetes\.io\/name=wf\) lookup failed: oc unreachable\n/,
   );
+  assert.match(failed, /\nNamespace orch: Loki returned no lines/);
 
-  const empty = await describeWorkflowLogTimeout({
-    namespace: "orch",
-    workflow: "wf",
-    query,
-    oc: () => "",
-  });
+  const empty = await describeWorkflowLogTimeout(
+    timeoutOptions({ workflow: "wf", query, oc: () => "" }),
+  );
   assert.match(empty, /^Workflow pod: no pod in orch matches/);
   assert.match(empty, /\nNamespace orch: Loki returned no lines/);
 });

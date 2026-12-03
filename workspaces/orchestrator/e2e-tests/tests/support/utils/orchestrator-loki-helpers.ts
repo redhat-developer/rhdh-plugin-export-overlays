@@ -39,6 +39,7 @@ const lokiHttpsDispatcher = new Agent({
 async function fetchLokiApi(
   probeUrl: string,
   token: string,
+  signal?: AbortSignal,
 ): Promise<{ status: number; body: string }> {
   if (!probeUrl.startsWith("https://")) {
     throw new Error(`Loki API probe requires https URL: ${probeUrl}`);
@@ -49,6 +50,7 @@ async function fetchLokiApi(
       dispatcher: lokiHttpsDispatcher,
       headers: { Authorization: `Bearer ${token}` },
       redirect: "manual",
+      signal,
     } as RequestInit & { dispatcher: Agent });
     return { status: response.status, body: await response.text() };
   } catch (error) {
@@ -342,9 +344,9 @@ async function countLokiLogLinesForInstance(
 
 /** LogQL query_range client for the ingestion canary and timeout diagnostics. */
 function lokiQueryClient(baseUrl: string, token: string): LokiQueryFn {
-  return async (query, lookbackSeconds, limit) => {
+  return async (query, lookbackSeconds, limit, signal) => {
     const probeUrl = lokiQueryRangeUrl(baseUrl, query, lookbackSeconds, limit);
-    const { status, body } = await fetchLokiApi(probeUrl, token);
+    const { status, body } = await fetchLokiApi(probeUrl, token, signal);
     if (status < 200 || status >= 300) {
       const detail = body.trim().slice(0, 200);
       throw new Error(
@@ -492,15 +494,19 @@ export async function waitForLokiWorkflowLogs(
       : lastError instanceof Error && lastError.message
         ? lastError.message
         : String(lastError);
+  const timeoutFailure = `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}.`;
+  // Bounded and never expected to reject; the catch keeps the timeout failure regardless.
   const ingestionStatus = await describeWorkflowLogTimeout({
     namespace,
     workflow,
+    instanceId,
     query: lokiQueryClient(baseUrl, token),
-    oc: (args) => runOc(args, 60_000),
-  });
-  throw new Error(
-    `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}.\n${ingestionStatus}`,
+    oc: (args) => runOc(args, 10_000),
+  }).catch(
+    (error: unknown) =>
+      `Loki ingestion diagnostics failed: ${error instanceof Error ? error.message : String(error)}`,
   );
+  throw new Error(`${timeoutFailure}\n${ingestionStatus}`);
 }
 
 /** Patches workflow *-props ConfigMaps so stdout includes process instance IDs for Loki. */
