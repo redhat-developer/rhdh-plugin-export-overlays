@@ -50,15 +50,35 @@ tag to a digest and read the exact Logic CSV and channel from the catalog.
 Set these keys under `pod_spec_options.envs`:
 
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_IIB`: `registry-proxy.engineering.redhat.com/rh-osbs/iib@sha256:<digest>`
-- `MULTISTAGE_PARAM_OVERRIDE_OSL_OCP_VERSION`: the OCP minor the candidate targets.
+- `MULTISTAGE_PARAM_OVERRIDE_OSL_OCP_VERSION`: optional; check that the claimed cluster matches the candidate's OCP minor.
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_STARTING_CSV`: exact `logic-operator.v...` from the catalog.
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_CHANNEL`: optional; defaults to `stable`.
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_OPERATOR_DIGEST`: optional; verifies the digest of the operator image in the installed CSV.
 
-The setup uses mounted registry credentials, never Gangway inputs. The shared
-overlays runner tests only Orchestrator and saves its reports as job artifacts.
+The Prow setup step prepares registry access, builds digest mirrors from the
+requested bundle's `relatedImages`, and waits for the workers to pick up the
+mirrors before creating the candidate CatalogSource. The Orchestrator runner
+then uses test-utils to install the
+candidate, approve only its initial InstallPlan, and verify the installed CSV
+before starting Playwright. Strict Data Index checks are enabled and namespaces
+are retained for Prow diagnostics.
+
 RC runs use the official overlays repository and the job's configured branch.
-Rehearsals without any candidate inputs exercise GA and do not validate the RC setup.
-RC runs reject overlays revisions without `ORCHESTRATOR_STRICT_DATA_INDEX`
-support. Land that change on both overlays branches before enabling the jobs.
-RC runs retain test namespaces for Prow's gather step.
+Rehearsals without candidate inputs exercise GA and do not validate RC setup.
+Both `main` and `release-2.1` must pin test-utils with the candidate installer and
+`E2E_KEEP_NAMESPACES` support before the release-side handoff is rolled out.
+
+To reproduce locally, prepare the candidate catalog and registry access on a
+disposable OpenShift cluster first, then run from the Overlays repo:
+
+```bash
+LOGIC_OPERATOR_SOURCE=osl-rc-logic \
+LOGIC_OPERATOR_STARTING_CSV=logic-operator.v… \
+E2E_NIGHTLY_MODE=true \
+ORCHESTRATOR_STRICT_DATA_INDEX=true \
+E2E_KEEP_NAMESPACES=true \
+./run-e2e.sh -w orchestrator --install-logic-candidate --workers=1
+```
+
+Set `LOGIC_OPERATOR_CHANNEL` if it is not `stable`, and optionally
+`LOGIC_OPERATOR_IMAGE_DIGEST` to verify the operator image.
