@@ -124,7 +124,7 @@ jobs:
           command: active-branches
           repository-url: ${{ github.server_url }}/${{ github.repository }}
 
-      - name: Read Release Branch Pattern
+      - name: Compute Release Branches
         id: read-release-branch-pattern
         env:
           INPUT_RELEASE_BRANCH_PATTERN: ${{ inputs.release-branch-pattern }}
