@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-af2dea7"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -157,36 +155,29 @@
       "stages": {
         "bootstrap": {
           "status": "pass",
-          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.54.5__0.32.0",
-          "bs_version_mismatch": true,
-          "reason": "Backstage version mismatch",
-          "expected_version": "1.57.1",
-          "found_version": "1.54.5"
+          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.57.1__0.36.0"
         },
         "image-metadata-fetch": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.54.5__0.32.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.57.1__0.36.0"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.54.5__0.32.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.57.1__0.36.0"
         },
         "validate": {
           "status": "fail",
           "errors": [
             "[unresolved-image] 'backstage-community-plugin-azure-devops-backend' was never resolved in the registry (plugin_builds/ has no digest)"
           ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-azure-devops-backend' was never resolved in the registry (plugin_builds/ has no digest)",
-          "warnings": [
-            "[backstage-version-mismatch] 'backstage-community-plugin-azure-devops-backend': Backstage version mismatch (workspace 1.54.5, expected 1.57.1)"
-          ]
+          "reason": "[unresolved-image] 'backstage-community-plugin-azure-devops-backend' was never resolved in the registry (plugin_builds/ has no digest)"
         }
       },
       "package": "@backstage-community/plugin-azure-devops-backend",
-      "version": "0.32.0",
+      "version": "0.36.0",
       "workspace": "azure-devops",
       "overall": "fail"
     },
@@ -194,36 +185,29 @@
       "stages": {
         "bootstrap": {
           "status": "pass",
-          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops:bs_1.54.5__0.34.0",
-          "bs_version_mismatch": true,
-          "reason": "Backstage version mismatch",
-          "expected_version": "1.57.1",
-          "found_version": "1.54.5"
+          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops:bs_1.57.1__0.38.1"
         },
         "image-metadata-fetch": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops:bs_1.54.5__0.34.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops:bs_1.57.1__0.38.1"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops:bs_1.54.5__0.34.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops:bs_1.57.1__0.38.1"
         },
         "validate": {
           "status": "fail",
           "errors": [
             "[unresolved-image] 'backstage-community-plugin-azure-devops' was never resolved in the registry (plugin_builds/ has no digest)"
           ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-azure-devops' was never resolved in the registry (plugin_builds/ has no digest)",
-          "warnings": [
-            "[backstage-version-mismatch] 'backstage-community-plugin-azure-devops': Backstage version mismatch (workspace 1.54.5, expected 1.57.1)"
-          ]
+          "reason": "[unresolved-image] 'backstage-community-plugin-azure-devops' was never resolved in the registry (plugin_builds/ has no digest)"
         }
       },
       "package": "@backstage-community/plugin-azure-devops",
-      "version": "0.34.0",
+      "version": "0.38.1",
       "workspace": "azure-devops",
       "overall": "fail"
     },
