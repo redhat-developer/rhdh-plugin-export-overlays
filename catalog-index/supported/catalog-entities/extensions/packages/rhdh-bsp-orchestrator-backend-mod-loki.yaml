@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-orchestrator-backend-module-loki"
   # Tag: bs_1.57.1__1.8.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki@sha256:81693db6cf5a9ddf0836565070bd3070b4be091d712bf09ef5ab96b74c8b17b2"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki@sha256:ef4d036f962ab9ed2aaa9948ff384861f431bcfaec2e12d53a22572bc2de2165"
   version: 1.8.0
   backstage:
     role: backend-plugin-module

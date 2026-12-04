@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-orchestrator-backend"
   # Tag: bs_1.57.1__8.16.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend@sha256:59d08b1c9946955fe674414c85e257f680eeeb7ee705764ab4ddd4914355b4e4"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend@sha256:bd8e728f30c7d7d3a65c0ae7a21741cf45288abeea5c1c74c3cd92284c1970ba"
   version: 8.16.0
   backstage:
     role: backend-plugin

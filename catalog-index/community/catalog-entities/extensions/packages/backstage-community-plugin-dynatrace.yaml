@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-dynatrace"
   # Tag: bs_1.57.1__10.26.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-dynatrace@sha256:8f781d9a921cec1c8c441356118a1fea67823d612cbc473da4d5dd0067c88339"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-dynatrace@sha256:129258fccd11494295f4c1dea5f52112a6c2f4566938356fb55250b76267cd4a"
   version: 10.26.0
   backstage:
     role: frontend-plugin

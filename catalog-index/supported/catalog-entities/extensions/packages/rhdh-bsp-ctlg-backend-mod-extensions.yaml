@@ -16,9 +16,9 @@ metadata:
   tags: []
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-catalog-backend-module-extensions"
-  # Tag: bs_1.57.1__1.2.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions@sha256:595fd8785a4a9fc759503b4219b4c21905dfaa59137cc4b25568f505d9773749"
-  version: 1.2.0
+  # Tag: bs_1.57.1__1.3.0
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions@sha256:7b45ab7367822c8e886ef987e843846519bf31b8f076c734073658449d5e4c90"
+  version: 1.3.0
   backstage:
     role: backend-plugin-module
     supportedVersions: 1.57.1
