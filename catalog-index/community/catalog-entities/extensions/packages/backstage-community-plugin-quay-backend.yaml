@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-quay-backend"
   # Tag: bs_1.54.9__1.18.1
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay-backend@sha256:d99b92056ffabdfab01feb7a52822800cd1cdfecde9c85497e54c45f8d710af1"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay-backend@sha256:3e66ca82c90272808645183dec49414e9e47130e9de106983955ef1b7fb7401c"
   version: 1.18.1
   backstage:
     role: backend-plugin

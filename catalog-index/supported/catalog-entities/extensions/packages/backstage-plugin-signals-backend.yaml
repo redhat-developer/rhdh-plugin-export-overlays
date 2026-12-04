@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-signals-backend"
   # Tag: bs_1.54.9__0.3.18
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-signals-backend@sha256:5538366ac88e5d93c6c2c09da8d23a27c42de90db71d4c55e9a76d958edefd38"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-signals-backend@sha256:c6acc52aedeab545dbce18f981e94cdbb7c0635bee8279b9c2700ee75cf16d74"
   version: 0.3.18
   backstage:
     role: backend-plugin
