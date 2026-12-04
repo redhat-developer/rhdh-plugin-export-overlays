@@ -116,7 +116,18 @@ async function applyAppConfigAndRestart(
       ? "backstage-developer-hub"
       : "redhat-developer-hub";
   // waitUntilReady() is true while the old pod still serves; gate on rollout completion.
-  await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=300s`;
+  try {
+    await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=180s`;
+  } catch {
+    // The replacement pod can get stuck for good (e.g. install-dynamic-plugins
+    // failed on a transient registry error and kubelet cannot recreate the init
+    // container: Init:CreateContainerError). Recreate the pod once.
+    console.warn(
+      `[github-auth] rollout of ${deployment} stalled; recreating the pod`,
+    );
+    await rhdh.scaleDownAndRestart();
+    await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=300s`;
+  }
   await rhdh.waitUntilReady();
 }
 
@@ -397,7 +408,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
     uiHelper,
     page,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
 
     await setGithubResolver("userIdMatchingUserEntityAnnotation", false);
 
@@ -418,7 +429,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
     uiHelper,
     page,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
 
     await setGithubResolver("usernameMatchingUserEntityName", false);
 
@@ -438,7 +449,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
     loginHelper,
     uiHelper,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
 
     await setGithubResolver("emailMatchingUserEntityProfileEmail", false);
 
@@ -458,7 +469,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
     loginHelper,
     uiHelper,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
 
     await setGithubResolver("emailLocalPartMatchingUserEntityName", false);
 
@@ -479,7 +490,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
     uiHelper,
     page,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
 
     // sessionDuration: 3days is set in app-config (retained across resolver updates).
     await setGithubResolver("userIdMatchingUserEntityAnnotation", false);
@@ -515,7 +526,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
     loginHelper,
     uiHelper,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
 
     await clearGithubSignInResolvers();
 
@@ -541,7 +552,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
       page,
       uiHelper,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await applySignInDiscoveryConfig({
         signInPage: null,
@@ -562,7 +573,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
       page,
       uiHelper,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await applySignInDiscoveryConfig({
         signInPage: null,
@@ -593,7 +604,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
       page,
       uiHelper,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await applySignInDiscoveryConfig({
         signInPage: null,
@@ -611,7 +622,7 @@ test.describe("GitHub auth and org ingestion", { tag: "@auth-tests" }, () => {
       page,
       uiHelper,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       // guest remains under auth.providers (auxiliary); signInPage pins GitHub only.
       await applySignInDiscoveryConfig({
