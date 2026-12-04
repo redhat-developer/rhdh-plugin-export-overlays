@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-github-actions"
   # Tag: bs_1.57.1__1.7.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-github-actions:bs_1.57.1__1.7.0"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-github-actions@sha256:fd55d9a02a6fb823366b36fa0d748a226fd4bab59bf775c34383611c2187c3d5"
   version: 1.7.0
   backstage:
     role: frontend-plugin

@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-jenkins-backend"
   # Tag: bs_1.57.1__0.34.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend@sha256:ca062f98e532a7f4a05d9c9a78a697030c32801f193c5f90d1ae59458ad7fb14"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-jenkins-backend@sha256:9601fdeb1e9519fb9bea0330dd74e286f69c8ad2439f86779ecb71af884a4e67"
   version: 0.34.0
   backstage:
     role: backend-plugin
