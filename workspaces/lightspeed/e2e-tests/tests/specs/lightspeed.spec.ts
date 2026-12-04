@@ -187,14 +187,17 @@ test.describe("Lightspeed UI", () => {
       await expect(dropdown).not.toBeEmpty();
 
       await dropdown.click();
-      await expect(page.locator("body")).toMatchAriaSnapshot(`
-        - menu:
-          - menuitem "gpt-4.1-mini"
-          - menuitem "gpt-4.1-nano"
-          - menuitem "gpt-4o-mini"
-          - menuitem "gpt-5.1"
-          - menuitem "meta-llama-31-8b-quantizedw4a16"
-        `);
+      // Assert only the models the suite depends on: the full list comes from
+      // the live OpenAI and vLLM providers and changes as models are retired.
+      await expect(
+        page.getByRole("menuitem", { name: "gpt-4o-mini", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("menuitem", {
+          name: "meta-llama-31-8b-quantizedw4a16",
+          exact: true,
+        }),
+      ).toBeVisible();
       await selectChatModel(page, "gpt-4o-mini");
     });
 
