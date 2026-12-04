@@ -112,34 +112,29 @@ jobs:
             echo "Workspace exclude patterns: ${EXCLUDE_WORKSPACES}"
             echo "EXCLUDE_WORKSPACES=${EXCLUDE_WORKSPACES}" >> $GITHUB_OUTPUT
 
-      # scripts/lifecycle.ts needs Node 22.18+ to run TypeScript directly.
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # Supported release branches from the shared RHDH lifecycle helper
+      # (RHIDP-19630). It drops versions whose last support phase has ended per
+      # the Red Hat Product Life Cycles API and keeps versions the API does not
+      # list yet (a brand-new release must stay updatable).
+      - name: Read supported release branches
+        id: lifecycle
+        if: inputs.release-branch-pattern == ''
+        uses: redhat-developer/rhdh/.github/actions/lifecycle@main
         with:
-          node-version: lts/*
+          command: active-branches
+          repository-url: ${{ github.server_url }}/${{ github.repository }}
 
       - name: Read Release Branch Pattern
         id: read-release-branch-pattern
         env:
           INPUT_RELEASE_BRANCH_PATTERN: ${{ inputs.release-branch-pattern }}
-          # redhat-developer/rhdh ref for scripts/lifecycle.ts: main follows
-          # its fixes; set a commit SHA to pin it.
-          LIFECYCLE_REF: main
+          ACTIVE_BRANCHES: ${{ steps.lifecycle.outputs.result }}
         shell: bash
         run: |
           RELEASE_BRANCH_PATTERN="${INPUT_RELEASE_BRANCH_PATTERN}"
           if [[ "${RELEASE_BRANCH_PATTERN}" == "" ]]
           then
-            # Supported release branches from the shared RHDH lifecycle helper,
-            # scripts/lifecycle.ts in redhat-developer/rhdh (RHIDP-19630). It
-            # drops versions whose last support phase has ended per the Red Hat
-            # Product Life Cycles API and keeps versions the API does not list
-            # yet (a brand-new release must stay updatable). The three newest
-            # are kept.
-            curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "${RUNNER_TEMP}/lifecycle.ts" \
-              "https://raw.githubusercontent.com/redhat-developer/rhdh/${LIFECYCLE_REF}/scripts/lifecycle.ts"
-            ACTIVE_BRANCHES="$(LIFECYCLE_REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
-              node "${RUNNER_TEMP}/lifecycle.ts" active-branches)"
+            # The three newest supported release branches.
             ACTIVE_VERSIONS="$(tr ' ' '\n' <<<"${ACTIVE_BRANCHES}" | sed -n 's/^release-//p' | tail -n 3 \
               | jq -Rsc 'split("\n") | map(select(length > 0))')"
             if [[ "$(echo "${ACTIVE_VERSIONS}" | jq 'length')" == "0" ]]
