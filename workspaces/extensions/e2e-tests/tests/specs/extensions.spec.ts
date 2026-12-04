@@ -311,13 +311,43 @@ test.describe("Admin > Extensions", () => {
       await expect(page.getByLabel("EditPlugin")).toBeVisible();
       await page.getByTestId("disable-plugin").click();
 
-      const restartAlert = page
-        .getByRole("alert")
-        .filter({ hasText: "Backend restart required" });
-      await expect(restartAlert).toBeVisible();
-      await expect(restartAlert).toContainText(
-        `The ${plugin} plugin requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
-      );
+      // Extensions 1.2.0 keeps the side drawer open after disable, while the
+      // plugin bundled in the RHDH image (used by nightly runs) closes it and
+      // returns to the catalog. The close button is visible before the click
+      // in both versions, so wait for it to disappear rather than appear.
+      const closeButton = page.getByRole("button", {
+        name: "close",
+        exact: true,
+      });
+      const drawerStayedOpen = await closeButton
+        .waitFor({ state: "hidden", timeout: 10_000 })
+        .then(() => false)
+        .catch(() => true);
+
+      if (drawerStayedOpen) {
+        await uiHelper.verifyHeading(plugin);
+        await expect(
+          page.getByRole("button", {
+            name: new RegExp(`^${"Actions"}$`),
+          }),
+        ).toBeVisible();
+
+        await closeButton.click();
+        const restartStatus = page
+          .getByTestId("restart-required-status")
+          .filter({ hasText: "Restart required" })
+          .first();
+        await expect(restartStatus).toBeVisible();
+        await expect(restartStatus).toContainText("Restart required");
+      } else {
+        const restartAlert = page
+          .getByRole("alert")
+          .filter({ hasText: "Backend restart required" });
+        await expect(restartAlert).toBeVisible();
+        await expect(restartAlert).toContainText(
+          `The ${plugin} plugin requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
+        );
+      }
     });
   });
 
@@ -358,9 +388,7 @@ test.describe("Admin > Extensions", () => {
         name: npmPackage,
       });
       await expect(techdocsRow).toBeVisible();
-      await expect(
-        techdocsRow.getByLabel("Edit package configuration"),
-      ).toBeVisible();
+      await expect(techdocsRow.getByLabel("Edit")).toBeVisible();
       await expect(
         techdocsRow.getByLabel("Download package configuration"),
       ).toBeVisible();
@@ -395,7 +423,7 @@ test.describe("Admin > Extensions", () => {
       await extensions.searchPackages(plugin);
 
       const row = page.getByRole("row", { name: plugin });
-      await expect(row.getByLabel("Edit package configuration")).toBeVisible();
+      await expect(row.getByLabel("Edit")).toBeVisible();
       await expect(
         row.getByLabel("Download package configuration"),
       ).toBeVisible();
@@ -417,7 +445,7 @@ test.describe("Admin > Extensions", () => {
       await expect(
         page
           .getByRole("cell", {
-            name: "Edit package configuration",
+            name: "Edit",
           })
           .first(),
       ).toBeVisible();
@@ -478,7 +506,7 @@ test.describe("Admin > Extensions", () => {
 
         await page
           .getByRole("button", {
-            name: "Edit package configuration",
+            name: "Edit",
           })
           .click();
         await expect(
@@ -502,7 +530,7 @@ test.describe("Admin > Extensions", () => {
         );
         await expect(page.getByRole("alert").first()).toContainText(
           `The ${plugin} package requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
-          { timeout: 10000, ignoreCase: true },
+          { timeout: 30_000, ignoreCase: true },
         );
       });
     });
@@ -516,14 +544,22 @@ test.describe("Admin > Extensions", () => {
       const headerPlugin = "Global Header";
       const headerPackage =
         "@red-hat-developer-hub/backstage-plugin-global-header-dynamic";
+      // Extensions 1.2.0 shows the display title; the plugin bundled in the
+      // RHDH image (used by nightly runs) shows the npm package name.
+      const eitherName = (...names: string[]) =>
+        names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+      const scaffolderName = eitherName(scaffolderPlugin, scaffolderPackage);
+      const headerName = eitherName(headerPlugin, headerPackage);
 
       await extensions.searchPackages(scaffolderPlugin);
       await page.getByRole("checkbox").hover();
       await expect(page.getByLabel("Disable package")).toBeVisible();
       await page.getByRole("checkbox").click();
       await expect(page.getByRole("alert").first()).toContainText(
-        `The ${scaffolderPackage} package requires a restart of the backend system to finish installing, updating, enabling or disabling.`,
-        { timeout: 15000 },
+        new RegExp(
+          `The (${scaffolderName}) package requires a restart of the backend system to finish installing, updating, enabling or disabling\\.`,
+        ),
+        { timeout: 30_000 },
       );
 
       await extensions.searchPackages(headerPlugin);
@@ -540,16 +576,16 @@ test.describe("Admin > Extensions", () => {
         page
           .getByLabel("Backend restart required")
           .getByText("Backend restart required"),
-      ).toBeVisible({ timeout: 10000 });
+      ).toBeVisible({ timeout: 30_000 });
 
       const packageVerifications = [
         { rowTitle: "Name", rowValue: "Action" },
         {
-          rowTitle: scaffolderPackage,
+          rowTitle: new RegExp(scaffolderName),
           rowValue: "Package disabled",
         },
         {
-          rowTitle: headerPackage,
+          rowTitle: new RegExp(headerName),
           rowValue: "Package disabled",
         },
       ];

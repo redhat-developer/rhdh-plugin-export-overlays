@@ -16,8 +16,10 @@ on:
       pr-number:
         value: ${{ jobs.prepare.outputs.pr-number }}
       published-exports:
+        description: Published exports list
         value: ${{ jobs.export.outputs.published-exports }}
       only-metadata-changed:
+        description: Whether only metadata files were modified
         value: ${{ jobs.detect-changes.outputs.only-metadata-changed }}
 
 jobs:
@@ -60,6 +62,10 @@ jobs:
             const prCommit = currentPullRequest.data.head.sha;
             core.setOutput('overlay-commit', prCommit);
             let workspace = '';
+            // e2e-tests/ never enters the published OCI artifacts, so a PR that only
+            // touches them (e.g. a repo-wide yarn bump rewriting e2e-tests/package.json)
+            // has nothing to publish and must not count against the one-workspace scope.
+            const workspacePath = /^workspaces\/([^\/]+)\/(?!e2e-tests(?:\/|$)).*/;
 
             // Try to extract workspace from branch name (e.g., workspaces/release-1.3__tech-radar)
             const matches = prBranch.match(/^workspaces\/release-.+__(.+)$/);
@@ -74,7 +80,7 @@ jobs:
                 per_page: 100,
               });
               const workspaces = [ ... new Set(prFiles
-                .map(f => f.filename.match(/^workspaces\/([^\/]+)\/.*/))
+                .map(f => f.filename.match(workspacePath))
                 .filter(match => match)
                 .map(match => match[1])
               )];
@@ -83,16 +89,56 @@ jobs:
               }
             }
             core.setOutput('workspace', workspace);
-            if (workspace === '') {
-              core.warning(`PR #${prNumber} does not touch exactly 1 workspace — skipping publish`);
-              return;
-            }
-
             const workflowRun = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner,
               repo: context.repo.repo,
               run_id: '${{ github.run_id }}',
             });
+            if (workspace === '') {
+              const prFilesForScope = await github.paginate(github.rest.pulls.listFiles, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: prNumber,
+                per_page: 100,
+              });
+              const workspaceCount = new Set(prFilesForScope
+                .map(f => f.filename.match(workspacePath))
+                .filter(match => match)
+                .map(match => match[1])
+              ).size;
+              if (workspaceCount > 0) {
+                // There is publishable content but the workflow acts on exactly
+                // one workspace: fail-closed with an explicit reason instead of
+                // leaving the required status silently absent (RHIDP-18915).
+                await github.rest.repos.createCommitStatus({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  sha: prCommit,
+                  description: `publish skipped: touches ${workspaceCount} workspaces; publish each separately`,
+                  state: 'failure',
+                  target_url: workflowRun.data.html_url,
+                  context: 'publish',
+                });
+                core.warning(`PR #${prNumber} touches ${workspaceCount} workspaces — publish status set to failure`);
+                return;
+              }
+              // No publishable workspace files (e.g. a versions.json node bump, or
+              // changes confined to workspaces/*/e2e-tests): there is nothing to
+              // publish, and the required `publish` status would otherwise never be
+              // created, blocking the PR forever (RHIDP-18915). Report success instead.
+              await github.rest.repos.createCommitStatus({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                sha: prCommit,
+                description: 'no workspaces changed; nothing to publish',
+                state: 'success',
+                target_url: workflowRun.data.html_url,
+                context: 'publish',
+              });
+              core.notice(`PR #${prNumber} touches no workspaces; publish status set to success`);
+              return;
+            }
+
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -583,46 +629,10 @@ jobs:
               });
             }
 
-            if (publishSuccess) {
-              const [repoOwner, repoName] = core.getInput('overlay_repo').split('/');
-              let testsExist = false;
-              try {
-                await github.rest.repos.getContent({
-                  owner: repoOwner,
-                  repo: repoName,
-                  path: `${core.getInput('workspace')}/e2e-tests/package.json`,
-                  ref: core.getInput('overlay_branch'),
-                });
-                testsExist = true;
-              } catch (error) {
-                if (error.status === 404) {
-                  body += '\n\nNo E2E tests available for this workspace.';
-                } else {
-                  core.warning(`Could not check for E2E tests: ${error.message}`);
-                  body += '\n\nCould not check E2E availability; no test requested.';
-                }
-              }
-
-              if (testsExist) {
-                const historyUrl = `https://prow.ci.openshift.org/pr-history?org=${encodeURIComponent(context.repo.owner)}&repo=${encodeURIComponent(context.repo.repo)}&pr=${prNumber}`;
-                try {
-                  const pr = await github.rest.pulls.get({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    pull_number: prNumber,
-                  });
-                  if (pr.data.labels.some(label => label.name === 'needs-ok-to-test')) {
-                    body += '\n\n#### E2E tests\nNeeds `/ok-to-test`. A trusted member can run `/test e2e-ocp-helm`.';
-                  } else {
-                    body += '\n\n#### E2E tests\nRequesting E2E tests from Prow.\n/test e2e-ocp-helm';
-                  }
-                  body += `\n\n[PR test history](${historyUrl})`;
-                } catch (error) {
-                  core.warning(`Could not check PR labels: ${error.message}`);
-                  body += `\n\nCould not check PR test approval; no test requested. A trusted member can run \`/test e2e-ocp-helm\`. [PR test history](${historyUrl})`;
-                }
-              }
-            } else {
+            // The E2E request itself is decided by the smoke tests in
+            // pr-actions.yaml; say so here so a failed or skipped publish does
+            // not read as though tests were silently dropped.
+            if (!publishSuccess) {
               body += '\n\nE2E tests not requested: publish failed or skipped.';
             }
 

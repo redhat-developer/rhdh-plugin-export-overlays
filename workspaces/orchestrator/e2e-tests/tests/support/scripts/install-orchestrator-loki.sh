@@ -24,6 +24,8 @@
 #   LOKI_RUSTFS_USE_PVC         Use PVC for RustFS data (default: false = emptyDir, ROSA-friendly)
 #   LOKI_RUSTFS_ROLLOUT_TIMEOUT RustFS deployment wait (default: 600)
 #   LOKI_DISCOVER_ONLY          If true/1, skip install and fail when route is missing
+#   LOKI_COLLECTOR_POD_SELECTOR Collector pod label selector (default: app.kubernetes.io/component=collector)
+#   LOKI_COLLECTOR_WAIT_TIMEOUT Collector pod Ready wait (default: 300)
 #
 set -euo pipefail
 
@@ -37,6 +39,8 @@ OPERATOR_WAIT_TIMEOUT="${LOKI_OPERATOR_WAIT_TIMEOUT:-1800}"
 LOKI_SIZE="${LOKI_SIZE:-1x.demo}"
 LOKI_SECRET_NAME="${LOKI_SECRET_NAME:-logging-loki-s3}"
 LOKI_OPERATORS_NS="${LOKI_OPERATORS_NS:-openshift-operators-redhat}"
+COLLECTOR_POD_SELECTOR="${LOKI_COLLECTOR_POD_SELECTOR:-app.kubernetes.io/component=collector}"
+COLLECTOR_WAIT_TIMEOUT="${LOKI_COLLECTOR_WAIT_TIMEOUT:-300}"
 
 RUSTFS_NAME="${LOKI_RUSTFS_NAME:-rustfs}"
 RUSTFS_BUCKET="${LOKI_RUSTFS_BUCKET:-logging-loki}"
@@ -658,10 +662,12 @@ wait_for_cluster_log_forwarder_ready() {
   local elapsed=0 interval=15 clf="collector"
 
   if ! oc get crd clusterlogforwarders.observability.openshift.io &>/dev/null; then
-    return 0
+    log "ERROR: ClusterLogForwarder CRD not installed; cannot collect workflow logs"
+    return 1
   fi
   if ! oc get clusterlogforwarder "${clf}" -n "${LOKI_NS}" &>/dev/null; then
-    return 0
+    log "ERROR: ClusterLogForwarder ${clf} not found in ${LOKI_NS}"
+    return 1
   fi
 
   log "Waiting for ClusterLogForwarder ${clf} to become Ready (timeout ${WAIT_TIMEOUT}s)..."
@@ -676,20 +682,51 @@ wait_for_cluster_log_forwarder_ready() {
     log "ClusterLogForwarder not Ready yet (${elapsed}s/${WAIT_TIMEOUT}s)..."
   done
 
-  log "WARNING: ClusterLogForwarder ${clf} Ready condition not reached"
+  log "ERROR: ClusterLogForwarder ${clf} Ready condition not reached after ${WAIT_TIMEOUT}s"
   oc get clusterlogforwarder "${clf}" -n "${LOKI_NS}" -o yaml >&2 || true
-  return 0
+  return 1
+}
+
+# The cluster-logging operator labels the collector DaemonSet pods it creates for
+# a ClusterLogForwarder with app.kubernetes.io/component=collector.
+wait_for_collector_pods_ready() {
+  local selector="${COLLECTOR_POD_SELECTOR}" elapsed=0 interval=10 pods=""
+
+  log "Waiting for collector pods (${selector}) in ${LOKI_NS} (timeout ${COLLECTOR_WAIT_TIMEOUT}s)..."
+  while [[ "${elapsed}" -lt "${COLLECTOR_WAIT_TIMEOUT}" ]]; do
+    pods="$(oc get pods -n "${LOKI_NS}" -l "${selector}" -o name 2>/dev/null || true)"
+    if [[ -n "${pods}" ]]; then
+      break
+    fi
+    sleep "${interval}"
+    elapsed=$((elapsed + interval))
+  done
+
+  if [[ -z "${pods}" ]]; then
+    log "ERROR: No collector pods matching ${selector} in ${LOKI_NS} after ${COLLECTOR_WAIT_TIMEOUT}s"
+    oc get daemonset,pods -n "${LOKI_NS}" >&2 || true
+    return 1
+  fi
+
+  if ! oc wait --for=condition=Ready pod -l "${selector}" -n "${LOKI_NS}" \
+    --timeout="${COLLECTOR_WAIT_TIMEOUT}s" >&2; then
+    log "ERROR: Collector pods matching ${selector} in ${LOKI_NS} did not become Ready"
+    oc get pods -n "${LOKI_NS}" -l "${selector}" -o wide >&2 || true
+    return 1
+  fi
+  log "Collector pods are Ready"
 }
 
 ensure_log_collection() {
   apply_cluster_log_forwarder
   wait_for_cluster_log_forwarder_ready
+  wait_for_collector_pods_ready
 }
 
 apply_cluster_log_forwarder() {
   if ! oc get crd clusterlogforwarders.observability.openshift.io &>/dev/null; then
-    log "ClusterLogForwarder CRD not installed; skipping collector (Loki query API still available)"
-    return 0
+    log "ERROR: ClusterLogForwarder CRD not installed; cannot set up the log collector"
+    return 1
   fi
 
   ensure_collector_service_account
@@ -756,9 +793,9 @@ wait_for_lokistack_ready() {
     log "LokiStack not Ready yet (${elapsed}s/${WAIT_TIMEOUT}s)..."
   done
   diagnose_lokistack_scheduling
-  log "WARNING: LokiStack Ready condition not reached; continuing to wait for route"
+  log "ERROR: LokiStack logging-loki Ready condition not reached after ${WAIT_TIMEOUT}s"
   oc get lokistack logging-loki -n "${LOKI_NS}" -o yaml >&2 || true
-  return 0
+  return 1
 }
 
 install_openshift_logging() {
