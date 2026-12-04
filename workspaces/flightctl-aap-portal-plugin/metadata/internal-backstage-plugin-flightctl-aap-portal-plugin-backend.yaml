@@ -1,0 +1,27 @@
+apiVersion: extensions.backstage.io/v1alpha1
+kind: Package
+metadata:
+  name: internal-backstage-plugin-flightctl-aap-portal-plugin-backend
+  namespace: rhdh
+  title: Authenticated Flight Control API routes for the Ansible Automation Portal.
+  links:
+    - title: Source Code
+      url: https://github.com/flightctl/flightctl-aap-portal-plugin/tree/43f3f1a1fc94ec5e792a6d95dc05699c78909659/plugins/flightctl-aap-portal-plugin-backend
+  annotations:
+    backstage.io/source-location: url:https://github.com/flightctl/flightctl-aap-portal-plugin/tree/43f3f1a1fc94ec5e792a6d95dc05699c78909659/plugins/flightctl-aap-portal-plugin-backend
+spec:
+  packageName: "@internal/backstage-plugin-flightctl-aap-portal-plugin-backend"
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/internal-backstage-plugin-flightctl-aap-portal-plugin-backend:next__0.1.0-alpha.0
+  version: 0.1.0-alpha.0
+  backstage:
+    role: backend-plugin
+    supportedVersions: 1.54.9
+  author: Red Hat
+  support: dev-preview
+  lifecycle: active
+  appConfigExamples:
+    - title: Flightctl API connection
+      content:
+        flightctlAapPortalPlugin:
+          api:
+            baseUrl: ${FLIGHTCTL_API_BASE_URL}
