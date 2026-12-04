@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-833443c"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -48,7 +46,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e8cb37830959dc24be339220b2baf939a72a2660845d4cb64b257604e173515a"
+          "digest": "sha256:e05b915f4708e6eeb440f28ae66807e2d093954430ad607ac9d65833ff30642f"
         },
         "dpdy": {
           "status": "skip"
@@ -442,7 +440,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:129258fccd11494295f4c1dea5f52112a6c2f4566938356fb55250b76267cd4a"
+          "digest": "sha256:127356af70105c37196e7bafa6982d99320cc5a5aacd0b03c20104b8894a281e"
         },
         "dpdy": {
           "status": "skip"
@@ -538,7 +536,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3b8a7a1978c4b7429d32f142af825a5598872d6bf7d59d069356fe9412fc0178"
+          "digest": "sha256:b9d432bf544b74174b9577482bb48475ad4dedd0c58e52ed754553b4a8d58a9a"
         },
         "dpdy": {
           "status": "skip"
@@ -560,7 +558,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b55981cc7adbfdd6d0e1ec3ae75ebc29c8de8ff398bfc45ccd6554b9914a08c7"
+          "digest": "sha256:659a0a99d7a2e0f96596ba2327b0eb4283dc7fb3069ca0ce523b212507b4b070"
         },
         "dpdy": {
           "status": "skip"
@@ -619,7 +617,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:cf13a00c13cad932a971c773725a78dc2b4045e64dbc7cf2f11b28e869178b0e"
+          "digest": "sha256:9c25f5db86e02bbb6339aaea265c8b4fb4e0ffe98ca9b9e3a9e8051520f41f55"
         },
         "dpdy": {
           "status": "skip"
@@ -678,7 +676,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b41eef2a51828d0e63005f6d49e27cc64b54f0eaedede43f04877eb7c825e273"
+          "digest": "sha256:b7316c04863634018ed23d7bd0e4b5081dd5a59269f7f85163092a85810d79c4"
         },
         "dpdy": {
           "status": "skip"
@@ -700,7 +698,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:814392b49b9439d1a90eb2b20524f261fe38c880f62df67553a7a3c1e9bd1c7f"
+          "digest": "sha256:fd190727652ba15377fbd8fe5967a88924b7649ac573cdb23153fd7712153530"
         },
         "dpdy": {
           "status": "skip"
@@ -721,28 +719,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay-backend:bs_1.57.1__1.20.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay-backend:bs_1.57.1__1.20.0"
+          "status": "pass",
+          "digest": "sha256:0fea2af31d1d79c86a83989330eb378178a31a79a5b5bc7410db6199eadac5c1"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay-backend:bs_1.57.1__1.20.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-quay-backend' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-quay-backend' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-quay-backend",
       "version": "1.20.0",
       "workspace": "quay",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-quay": {
       "stages": {
@@ -751,28 +741,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay:bs_1.57.1__1.40.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay:bs_1.57.1__1.40.0"
+          "status": "pass",
+          "digest": "sha256:0f0e61397241cffa5122c14b94755735a8e16d44d3ca405616c2fac0f01e05f3"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-quay:bs_1.57.1__1.40.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-quay' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-quay' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-quay",
       "version": "1.40.0",
       "workspace": "quay",
-      "overall": "fail"
+      "overall": "pass"
     },
     "backstage-community-plugin-scaffolder-backend-module-quay": {
       "stages": {
@@ -781,28 +763,20 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-quay:bs_1.57.1__2.24.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-quay:bs_1.57.1__2.24.0"
+          "status": "pass",
+          "digest": "sha256:260ad0976dcc7da4cc3fc0dc33ff9163edbc5cf0acdfef4bc75a37f03b4d22b7"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-quay:bs_1.57.1__2.24.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-quay' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-quay' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-scaffolder-backend-module-quay",
       "version": "2.24.0",
       "workspace": "quay",
-      "overall": "fail"
+      "overall": "pass"
     },
     "roadiehq-backstage-plugin-argo-cd-backend": {
       "stages": {
@@ -1184,8 +1158,8 @@
   },
   "summary": {
     "total": 37,
-    "succeeded": 20,
-    "failed": 17
+    "succeeded": 23,
+    "failed": 14
   },
   "status": "partial"
 }
