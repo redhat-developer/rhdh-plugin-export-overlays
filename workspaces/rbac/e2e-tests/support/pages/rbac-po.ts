@@ -239,6 +239,33 @@ export class RbacPO {
     allCellsIdentifier: RegExp[] | string[],
   ): Promise<void> {
     await this.uiHelper.verifyColumnHeading(allGridColumnsText);
+    // Column headings render even while the table has no rows, and
+    // verifyCellsInTable counts cells once without retrying. material-table can
+    // lag the data prop, so wait for real rows first. Role overview cards each
+    // have their own Refresh action; use the one in this table's card (the
+    // innermost element holding both). The roles list has none, so skip it there.
+    const refresh = this.page
+      .locator("div")
+      .filter({
+        has: this.page
+          .locator("tr>th")
+          .getByText(allGridColumnsText[0], { exact: true }),
+      })
+      .filter({ has: this.page.getByRole("button", { name: "Refresh" }) })
+      .last()
+      .getByRole("button", { name: "Refresh" });
+    for (const id of allCellsIdentifier) {
+      const cell = this.page
+        .locator('td[class*="MuiTableCell-root"]')
+        .filter({ hasText: id })
+        .first();
+      await expect(async () => {
+        if (!(await cell.isVisible()) && (await refresh.isVisible())) {
+          await refresh.click();
+        }
+        await expect(cell).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
+    }
     await this.uiHelper.verifyCellsInTable(allCellsIdentifier);
   }
 
