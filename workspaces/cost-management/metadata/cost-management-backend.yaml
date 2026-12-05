@@ -22,10 +22,10 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/plugin-cost-management-backend"
   dynamicArtifact: oci://quay.io/redhat-resource-optimization/dynamic-plugins:2.4.2!red-hat-developer-hub-plugin-cost-management-backend
-  version: 2.4.2
+  version: 2.5.0
   backstage:
     role: backend-plugin
-    supportedVersions: 1.54.9
+    supportedVersions: 1.57.1
   author: Red Hat
   support: tech-preview
   lifecycle: active
