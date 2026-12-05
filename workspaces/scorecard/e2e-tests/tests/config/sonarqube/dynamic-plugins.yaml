@@ -35,9 +35,11 @@ plugins:
         metricProviders:
           sonarqube:
             qualityGate:
+              # Pull every minute so a failed pull (stored as an error value)
+              # is replaced within the test's wait window.
               schedule: &sonarqubeSchedule
                 frequency:
-                  minutes: 10
+                  minutes: 1
                 timeout:
                   minutes: 5
                 initialDelay:
