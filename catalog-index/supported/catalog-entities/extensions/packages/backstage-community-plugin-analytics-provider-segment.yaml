@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-analytics-provider-segment"
   # Tag: bs_1.57.1__2.2.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-analytics-provider-segment@sha256:0ae44080122303a73888af8cb788bf38580a1c7a2ab744ebd6c58fd8cb3ba946"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-analytics-provider-segment@sha256:3c240f6737f951cdf3bd1f37d2e3316629d245754e4d5d4e5bcebe53f0b16511"
   version: 2.2.0
   backstage:
     role: frontend-plugin-module
