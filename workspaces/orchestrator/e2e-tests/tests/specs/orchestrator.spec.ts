@@ -52,7 +52,7 @@ test.describe("Orchestrator", () => {
           throw err;
         }
         process.env.SONATAFLOW_DATA_INDEX_URL = `http://sonataflow-platform-data-index-service.${project}.svc.cluster.local`;
-        await configureOrchestratorLoki();
+        await configureOrchestratorLoki(project);
         try {
           await prepareRhdhHelmRedeploy(project);
           await rhdh.deploy({ timeout: 1_800_000 });
