@@ -25,6 +25,10 @@ on:
       - '.github/workflows/update-plugins-repo-refs.yaml'
       - '.github/workflows/auto-publish-pr.yaml'
       - '.github/workflows/validate-catalog-scripts.yaml'
+      # The smoke-comment tests drive the inline github-script bodies in
+      # pr-actions.yaml, so an edit that only touches that workflow has to run
+      # them too — otherwise its comment and E2E-request logic is never gated.
+      - '.github/workflows/pr-actions.yaml'
   workflow_dispatch:
 
 concurrency:

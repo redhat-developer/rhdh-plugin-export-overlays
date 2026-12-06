@@ -163,7 +163,7 @@ jobs:
       single-branch: "main" # we want to update only the main branch
       verbose: false
       debug: false
-      allow-workspace-addition: true
+      allow-workspace-addition: false
     permissions:
       contents: write
       pull-requests: write
