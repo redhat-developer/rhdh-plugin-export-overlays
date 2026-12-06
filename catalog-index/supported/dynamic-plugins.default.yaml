@@ -7,7 +7,7 @@
 # To update this file, trigger a rebuld of the index image from 
 # https://gitlab.cee.redhat.com/rhidp/rhdh-plugin-catalog/-/blob/main/build/ci/update-index.sh
 plugins:
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-analytics-provider-segment@sha256:3c240f6737f951cdf3bd1f37d2e3316629d245754e4d5d4e5bcebe53f0b16511
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-analytics-provider-segment@sha256:d09a0f54b44ab47cae9c049ed98459b009349c2a808720c9900c9c2ac033b3ff
     enabled: true
     pluginConfig:
       backend:
@@ -76,7 +76,7 @@ plugins:
     enabled: true
   - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-app-integrations@sha256:80ae6ddbd8dcc40eef2daf0583a180b73410c85ee8612971500cee693ba91ceb
     enabled: true
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions@sha256:ef02a154e7b0a9cab955d907d9ab9cd7fdee8840fa170c7325b011c5a80707d9
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions@sha256:02150da97dc86c58ea8d5f2d085dbeb3449fc3665d73b9ed114896aab5072c82
     enabled: true
     pluginConfig:
       extensions:
@@ -104,9 +104,9 @@ plugins:
   # Tag: bs_1.54.6__3.1.0, Build date: 2026-06-03T21:16:21Z
   - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-global-header@sha256:a05c1b392c4b73857966ba31c46526712673d02f6f03c26c1a436a4fef6be435
     enabled: true
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-extensions@sha256:f2dc30425e5d02baac38b8287a8dad514e933bd49ec3609d933301eab698f033
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-extensions@sha256:7ea7bdb9c7ac51f15877f4ade9fc05828b22a71cfe218a1ba1ea86fbe238445f
     enabled: true
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-extensions-backend@sha256:d3e89e1c73900580df9bfc6db88ebb2ef774c26e06a0a1cf3a4a952b3f219266
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-extensions-backend@sha256:7e06485f12250a04f20d997a273583ecd8065713c9c5b1432d03ea5ee59f363d
     enabled: true
     pluginConfig:
       extensions:
@@ -265,7 +265,7 @@ plugins:
               signIn:
                 resolvers:
                   - resolver: emailMatchingUserEntityProfileEmail
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-auth-backend-module-keycloak-provider@sha256:7e03dbc09845c8266c9abb68d264a9421781280c0a440f3b88159aa93a947a27
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-auth-backend-module-keycloak-provider@sha256:226f3441edf3b4e7c10e31ef45aa593c264340054f65dee8db785d42e785f462
     enabled: false
     pluginConfig:
       auth:
@@ -280,7 +280,7 @@ plugins:
               signIn:
                 resolvers:
                   - resolver: preferredUsernameMatchingUserEntityName
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-auth-backend-module-pingfederate-provider@sha256:1c0170f94dd85514cdc432951c507f39ada2c7741ed9b95c7249474ccfe271de
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-auth-backend-module-pingfederate-provider@sha256:68644719423fe40902906c806ee8ecaad5420bafff0153632384f824bba4aca7
     enabled: false
     pluginConfig:
       auth:
@@ -293,7 +293,7 @@ plugins:
               signIn:
                 resolvers:
                   - resolver: subClaimMatchingPingIdentityUserId
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-keycloak@sha256:d29bbba89239d7696011fc5690381746a56c52f51393c85667996d058b98aa54
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-keycloak@sha256:a23a66ef7f54f9324f2a00cc0f5c8348e1e61eb388678afde48311962415f0ee
     enabled: false
     pluginConfig:
       catalog:
@@ -312,15 +312,15 @@ plugins:
                   seconds: 15
                 timeout:
                   minutes: 50
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-scaffolder-relation-processor@sha256:09403b816eb812c3af01c94d5f318541afbbd29b9fdd046c724da8596a407507
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-scaffolder-relation-processor@sha256:e72bbea1a7c8edd4da2d9a916f1e3c5d947f8a99ce44feecdd7bea9c5d1bfa7b
     enabled: false
   - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-rbac:bs_1.54.7__2.3.7
     enabled: false
   - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-kubernetes:bs_1.54.5__2.21.0
     enabled: false
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar@sha256:f16aa23a96ab365a467ef4936c176b14f0ec62b4a764204fdecb5c3c42a7f89c
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar@sha256:d1004701419233a701bda8ee9100d6be6fabf5c1238875a37502a5e619f04ea5
     enabled: false
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar-backend@sha256:39cb514d552c61e01f885834eb3b1670e13c7113eed228835a92dd30cf6d3cc8
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar-backend@sha256:b0c190a459e5a69ca3405d651ea9d1e7cc38ae1ef484fe1f2ae2e87e4dc22c89
     enabled: false
     pluginConfig:
       techRadar:
@@ -542,15 +542,15 @@ plugins:
           # mcpServers:
           #  - name: <mcp server name>
           #    token: ${MCP_TOKEN}
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator@sha256:e7ab41de775bbcad5308f29ddc49be79d14c80c43c698f4348656ebc61300132
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator@sha256:71e83ab4eb30d25ccc85648d26e6fde5a87c25a6069cca40d695949ef3603c08
     enabled: false
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend@sha256:c8d94a4fa647a5bc10f9d4e956c2ce417e1cb1076e4705f03aac55dda1a7468e
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend@sha256:a4eb750a9b11c67255434910faeeb50cd16b1bd9c550246b31c3f66fc080fbbb
     enabled: false
     pluginConfig:
       orchestrator:
         dataIndexService:
           url: http://sonataflow-platform-data-index-service
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki@sha256:0c9b1dc249e5a885f97e70664efdc331e21ba316a91cefc10190d662296a8c3b
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki@sha256:fec58cc86c50aca1ebe9a68861ef294f329fbf66bb6145761a8ead05ffca80d1
     enabled: false
     pluginConfig:
       orchestrator:
@@ -558,7 +558,7 @@ plugins:
           loki:
             baseUrl: ${LOKI_BASE_URL}
             token: ${AUTH_TOKEN}
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets@sha256:f8ed2af18c796f672360539ba19a097173e50b0d8f6f1f1261f9c6b9d630917b
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets@sha256:df0daa80c4bea836d41025ec3a75019b2c431f452416fded28803c59299c4ee6
     enabled: false
     pluginConfig:
       dynamicPlugins:
@@ -566,7 +566,7 @@ plugins:
           # OFS loads BackstagePlugin from Legacy after NFS graduation (PluginRoot is NFS).
           red-hat-developer-hub.backstage-plugin-orchestrator-form-widgets:
             pluginModule: Legacy
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator@sha256:a63cacf7fddf486804ce2179247776cbf06e0343c8ecea2f7977424d26eb8ae7
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator@sha256:93873b02be940678bb42e21c63a4b3e8ca3ecfb813787ab29f8b131ab226eded
     enabled: false
     pluginConfig:
       orchestrator:

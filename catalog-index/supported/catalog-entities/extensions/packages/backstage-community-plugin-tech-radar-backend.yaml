@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-tech-radar-backend"
   # Tag: bs_1.57.1__1.24.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar-backend@sha256:39cb514d552c61e01f885834eb3b1670e13c7113eed228835a92dd30cf6d3cc8"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tech-radar-backend@sha256:b0c190a459e5a69ca3405d651ea9d1e7cc38ae1ef484fe1f2ae2e87e4dc22c89"
   version: 1.24.0
   backstage:
     role: backend-plugin

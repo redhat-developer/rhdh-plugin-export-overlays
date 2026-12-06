@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-24f6e3b"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -11,7 +9,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:ad8d366af114bb4d6c3ad5a4ec191c878aeed3016ca1880049549c37151ed6e6"
+          "digest": "sha256:8bf2af1ef41f1f34e932901174c66e1d1bd670fc0935e4dc55616f8542695476"
         },
         "dpdy": {
           "status": "skip"
@@ -33,7 +31,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3f6c5b2ff8b41034a27755a2b7675be6d88b8be10c16cc331b57e33cf1add879"
+          "digest": "sha256:46536be34fbe6c861796329d907ebddcd3e0a9cb41526e99eefbdcd573cb2b65"
         },
         "dpdy": {
           "status": "skip"
@@ -161,7 +159,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f9d05bd295a3d1875c3078357b79c38a28aee2277e0c80f0919d1d96c82c9800"
+          "digest": "sha256:786bf9bb38a66cd9b9f96a70292d32309c214f260a2c311f4e349ca5e6e77261"
         },
         "dpdy": {
           "status": "skip"
@@ -183,7 +181,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:1b5f0650b9597d2738d53d03dc4bda62401fd700f94da9225c77453388615dce"
+          "digest": "sha256:53d8200a2441f83f17bd9a8f766f52f47368cb4681a8ad9f7f5c50711783e504"
         },
         "dpdy": {
           "status": "skip"
@@ -397,7 +395,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:8f59260b4f66522312804adcaf15cd8a11fb2b32cb73406365497623a9ecc62d"
+          "digest": "sha256:741eb06f90cff2400410eaba83273412d4401666466b5083a683430407db2eec"
         },
         "dpdy": {
           "status": "skip"
@@ -419,7 +417,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e251590eda9f7ac38ed0fcaaa26affcb59a6132f8a4d3de07cb21b590cb51970"
+          "digest": "sha256:6d61f36a08c7bc7467496f2fd87aba3e5a362e08f2e665911c1f6096125a1772"
         },
         "dpdy": {
           "status": "skip"
@@ -441,7 +439,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:98c9b5d772cbcb9a118e7f215f5e9dd49da74399414b3d8c9c9bd40a2952b600"
+          "digest": "sha256:394b81562022c56879620ec93529a4b97fa9219f16d35026ffd05d71ddc42ab2"
         },
         "dpdy": {
           "status": "skip"
@@ -463,7 +461,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:129fbbaeee29e29603b1043e0b61d1c04a539e465571816de9fb91631621eb8b"
+          "digest": "sha256:4e49d856a8967614c9ae693e16969193bcc61ac9f0a16a0ab392eceb40ae2f17"
         },
         "dpdy": {
           "status": "skip"
@@ -485,7 +483,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:2ef70b990e19f0ac0b050a2484c40189f999611456a329c7cafb1125ad7db333"
+          "digest": "sha256:dc511dfd2ac3e374cf7d6d7e1451e3be2fa4a99faac578dc1619bbfb10667b98"
         },
         "dpdy": {
           "status": "skip"
@@ -507,7 +505,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:ec07dce97702ae9ca92e96dad2df985bddc0fae5d37e3635a56fab5b9f5061c5"
+          "digest": "sha256:f62bc676067335bbf54f2094858a50206359b2e80327194bec8e148192825fca"
         },
         "dpdy": {
           "status": "skip"
@@ -529,7 +527,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:9908fc07162e824e46e8832019512d29cd4661c894b10e7586fe8c0b17b590a8"
+          "digest": "sha256:e6c5346e44657de3657d9631392769b1e1961e912886a6f9c2df5d81bb7f1727"
         },
         "dpdy": {
           "status": "skip"
@@ -588,7 +586,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:106fccd3f6678595885795b0ca0c1921ff8e58461921232f88a6c93ea27ee062"
+          "digest": "sha256:f2d23b32b59fee6db9a89d6f91357cd0ff79549e121657d6517a01dacf3e2573"
         },
         "dpdy": {
           "status": "skip"
@@ -610,7 +608,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:5d9185b8d81231364b3f59a13571f9eea78958b035b59458792946b68fcb95ea"
+          "digest": "sha256:bade4765503a192e152194bbd6a6720164e31e7f9be27b8eff77623119e0edf3"
         },
         "dpdy": {
           "status": "skip"
@@ -632,7 +630,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:b64bd6caee998dc080af4d075dce6cb7e9bede654821ccc469515e44a12cd6f1"
+          "digest": "sha256:ec96e80055d9282ca7a5fd6e4d01113d5c7a65fa47f225d867a1fd265dc006f0"
         },
         "dpdy": {
           "status": "skip"
@@ -654,7 +652,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:31a47a19336d91e03c0f0aeebfdf97124463994a34eb5c92170b85d7088fd1c2"
+          "digest": "sha256:3ae6f798ce943cf246bed8a0610a78668553764fb90345a0736c4cbb1b88a2f6"
         },
         "dpdy": {
           "status": "skip"
@@ -676,7 +674,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:7b56850f163a7591de187c5d28e0a1d12ebdaed6a7d50fa9d6e992a617d2c811"
+          "digest": "sha256:255ffec51ff733392e5143d4d7a7b9d10cf56d497a1362d6714f321fa6f3d971"
         },
         "dpdy": {
           "status": "skip"
@@ -964,7 +962,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:87209274c173dc1f522149b940b64e4256aa6f9d24a8a7303ee2b9e78060b093"
+          "digest": "sha256:da3bb97b5d8cff7bf0fa28f0420c65309e47c9da39c0dd3509fe96de2f958194"
         },
         "dpdy": {
           "status": "skip"
@@ -986,7 +984,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:6b805f4008e0a807504c0580b04d4c34f34a07defe7ad1429efe46d925dec1f9"
+          "digest": "sha256:efbe59f6995e1343dfcb1c84216dd2283d20175a792cc987ee7223801ea92aec"
         },
         "dpdy": {
           "status": "skip"
@@ -1007,34 +1005,26 @@
           "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton:bs_1.57.1__4.2.0"
         },
         "image-metadata-fetch": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton:bs_1.57.1__4.2.0"
+          "status": "pass",
+          "digest": "sha256:f9b495dbc8312b6a8481c45fe659f33154c79f272dbfd0f3b77592057c67d0de"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
-          "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton:bs_1.57.1__4.2.0"
-        },
-        "validate": {
-          "status": "fail",
-          "errors": [
-            "[unresolved-image] 'backstage-community-plugin-tekton' was never resolved in the registry (plugin_builds/ has no digest)"
-          ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-tekton' was never resolved in the registry (plugin_builds/ has no digest)"
+          "status": "pass"
         }
       },
       "package": "@backstage-community/plugin-tekton",
       "version": "4.2.0",
       "workspace": "tekton",
-      "overall": "fail"
+      "overall": "pass"
     }
   },
   "summary": {
     "total": 37,
-    "succeeded": 31,
-    "failed": 6
+    "succeeded": 32,
+    "failed": 5
   },
   "status": "partial"
 }
