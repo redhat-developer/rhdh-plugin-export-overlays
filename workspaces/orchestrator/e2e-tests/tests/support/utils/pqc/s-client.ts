@@ -1,8 +1,13 @@
 // Runs `openssl s_client` inside the RHDH pod to inspect the TLS 1.3 handshake
-// with the Kafka broker. Workspace-local because the published
-// @red-hat-developer-hub/e2e-test-utils package does not expose PQC helpers.
+// with the Kafka broker. This is a copy of the helper that lands in
+// @red-hat-developer-hub/e2e-test-utils/pqc (PR #205): the pinned release 2.2.9
+// has no ./pqc export, so the workspace keeps the same implementation locally
+// and switches to the import once 2.2.10 is published. Keep the two files in
+// step so that swap is only an import change.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+
+import { type DeploymentMethod } from "@red-hat-developer-hub/e2e-test-utils/rhdh";
 
 import { type TlsGroup } from "./constants.js";
 
@@ -32,34 +37,48 @@ function ocBin(): string {
 }
 
 /** Hub only — not postgresql, which also carries instance=redhat-developer-hub. */
-function rhdhPodLabelSelector(): string {
-  return process.env.INSTALLATION_METHOD === "operator"
-    ? "rhdh.redhat.com/app=backstage-developer-hub"
-    : "app.kubernetes.io/name=developer-hub";
-}
+const HUB_POD_SELECTORS: Record<DeploymentMethod, string> = {
+  helm: "app.kubernetes.io/name=developer-hub",
+  operator: "rhdh.redhat.com/app=backstage-developer-hub",
+};
 
-export function getRhdhPodName(namespace: string): string {
-  const labelSelector = rhdhPodLabelSelector();
-  const podName = execFileSync(
-    ocBin(),
-    [
-      "get",
-      "pod",
-      "-n",
-      namespace,
-      "-l",
-      labelSelector,
-      "-o",
-      "jsonpath={.items[0].metadata.name}",
-    ],
-    { encoding: "utf-8" },
-  ).trim();
-  if (!podName) {
-    throw new Error(
-      `No RHDH pod found in ${namespace} with selector ${labelSelector}`,
-    );
+/**
+ * Resolve the hub pod. `method` is the effective install method from
+ * `RHDHDeployment.deploymentConfig.method`, which wins over INSTALLATION_METHOD.
+ * When neither is known, both selectors are tried so an operator install is not
+ * silently searched with the Helm-only label.
+ */
+export function getRhdhPodName(
+  namespace: string,
+  method?: DeploymentMethod,
+): string {
+  const selectors = method
+    ? [HUB_POD_SELECTORS[method]]
+    : [HUB_POD_SELECTORS.helm, HUB_POD_SELECTORS.operator];
+
+  for (const labelSelector of selectors) {
+    const podName = execFileSync(
+      ocBin(),
+      [
+        "get",
+        "pod",
+        "-n",
+        namespace,
+        "-l",
+        labelSelector,
+        "-o",
+        "jsonpath={.items[0].metadata.name}",
+      ],
+      { encoding: "utf-8" },
+    ).trim();
+    if (podName) {
+      return podName;
+    }
   }
-  return podName;
+
+  throw new Error(
+    `No RHDH hub pod found in ${namespace} (tried selectors: ${selectors.join(", ")})`,
+  );
 }
 
 function firstMatch(raw: string, pattern: RegExp): string | undefined {
@@ -73,6 +92,10 @@ function firstMatch(raw: string, pattern: RegExp): string | undefined {
   return undefined;
 }
 
+/** Anything s_client actually printed, so it can be told apart from oc/exec noise. */
+const OPENSSL_OUTPUT_MARKER =
+  /CONNECTED|s_client|Protocol:|Certificate chain|SSL routines|handshake/iu;
+
 export function parseOpensslSClientOutput(raw: string): OpensslSClientResult {
   const protocol = firstMatch(raw, /^Protocol\s*:\s*([^\r\n]+)$/iu);
   const negotiatedGroup = firstMatch(
@@ -85,11 +108,13 @@ export function parseOpensslSClientOutput(raw: string): OpensslSClientResult {
     /^Verify return code:\s*([^\r\n]+)$/iu,
   );
 
+  // A completed handshake always reports a protocol; without it nothing connected.
   const hasHandshakeError =
     /ssl(v3)?\s+alert/iu.test(raw) ||
     /handshake failure/iu.test(raw) ||
     /no suitable (key share|signature algorithm|shared cipher)/iu.test(raw) ||
-    /:error:[0-9A-F]+:SSL routines:/iu.test(raw);
+    /:error:[0-9A-F]+:SSL routines:/iu.test(raw) ||
+    !protocol;
 
   return {
     raw,
@@ -111,14 +136,21 @@ export function resolvedKeyExchangeGroup(
 /**
  * Run openssl s_client inside the RHDH hub container against the given in-cluster
  * Service (east-west TLS terminated by the peer's OpenSSL, not by a Route).
+ *
+ * Only genuine s_client output is parsed. A failure to reach the pod, run the
+ * command, or start openssl throws instead of returning a clean-looking result,
+ * so a caller checking `!hasHandshakeError` cannot record a handshake that never
+ * happened.
  */
 export function runOpensslSClientFromRhdhPod(options: {
   namespace: string;
   host: string;
   port: number;
   group: TlsGroup;
+  /** Effective install method, e.g. `rhdh.deploymentConfig.method`. */
+  method?: DeploymentMethod;
 }): OpensslSClientResult {
-  const { namespace, host, group, port } = options;
+  const { namespace, host, group, port, method } = options;
 
   const remoteCmd = [
     "echo | openssl s_client",
@@ -127,9 +159,10 @@ export function runOpensslSClientFromRhdhPod(options: {
     `-groups ${group}`,
   ].join(" ");
 
+  let raw: string;
   try {
-    const podName = getRhdhPodName(namespace);
-    const raw = execFileSync(
+    const podName = getRhdhPodName(namespace, method);
+    raw = execFileSync(
       ocBin(),
       ["exec", "-n", namespace, podName, "--", "sh", "-c", remoteCmd],
       {
@@ -137,10 +170,21 @@ export function runOpensslSClientFromRhdhPod(options: {
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
-    return parseOpensslSClientOutput(raw);
   } catch (error) {
+    // openssl can exit non-zero while still printing real handshake output:
+    // that is a handshake failure, not an infrastructure failure.
     const err = error as { stdout?: string; stderr?: string; message?: string };
-    const fromOc = `${err.stdout ?? ""}\n${err.stderr ?? ""}`.trim();
-    return parseOpensslSClientOutput(fromOc || (err.message ?? String(error)));
+    const stdout = (err.stdout ?? "").trim();
+    if (OPENSSL_OUTPUT_MARKER.test(stdout)) {
+      return parseOpensslSClientOutput(stdout);
+    }
+
+    const detail = (err.stderr ?? "").trim() || err.message || String(error);
+    throw new Error(
+      `Could not run openssl s_client from the RHDH pod in ${namespace} against ${host}:${port} — ${detail}`,
+      { cause: error },
+    );
   }
+
+  return parseOpensslSClientOutput(raw);
 }
