@@ -1,0 +1,30 @@
+# Software Catalog entities for this repository's plugin delivery tooling.
+# Extensions Catalog Plugin and Package records are maintained separately.
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: rhdh-plugin-delivery
+  title: Plugin Delivery
+  description: Packaging, export, publication, and testing tooling for dynamic plugins.
+  links:
+    - url: https://github.com/redhat-developer/rhdh-plugin-export-overlays
+      title: Plugin overlays and catalog index
+      icon: github
+spec:
+  owner: group:default/rhdh-plugin-team
+  domain: developer-hub
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: rhdh-plugin-export-overlays
+  title: RHDH Plugin Export Overlays
+  description: Builds dynamic plugin OCI artifacts and generates the Extensions Catalog index.
+  annotations:
+    github.com/project-slug: redhat-developer/rhdh-plugin-export-overlays
+    backstage.io/source-location: url:https://github.com/redhat-developer/rhdh-plugin-export-overlays/
+spec:
+  type: build-tooling
+  lifecycle: production
+  owner: group:default/rhdh-plugin-team
+  system: rhdh-plugin-delivery
