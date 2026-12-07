@@ -81,12 +81,20 @@ export function getRhdhPodName(
   );
 }
 
-function firstMatch(raw: string, pattern: RegExp): string | undefined {
+/**
+ * Value after a fixed `label:` line. Prefix matching keeps the scan linear:
+ * the label is known, so there is nothing to backtrack over.
+ */
+function firstLabelValue(raw: string, label: string): string | undefined {
+  const needle = label.toLowerCase();
   for (const line of raw.split("\n")) {
     const trimmed = line.trim();
-    const match = pattern.exec(trimmed);
-    if (match?.[1]) {
-      return match[1].trim();
+    if (!trimmed.toLowerCase().startsWith(needle)) {
+      continue;
+    }
+    const value = trimmed.slice(label.length).trim();
+    if (value) {
+      return value;
     }
   }
   return undefined;
@@ -97,16 +105,11 @@ const OPENSSL_OUTPUT_MARKER =
   /CONNECTED|s_client|Protocol:|Certificate chain|SSL routines|handshake/iu;
 
 export function parseOpensslSClientOutput(raw: string): OpensslSClientResult {
-  const protocol = firstMatch(raw, /^Protocol\s*:\s*([^\r\n]+)$/iu);
-  const negotiatedGroup = firstMatch(
-    raw,
-    /^Negotiated TLS1\.3 group:\s*([^\r\n]+)$/iu,
-  );
-  const peerTempKey = firstMatch(raw, /^Peer Temp Key:\s*([^,\r\n]+)/iu);
-  const verifyReturnCode = firstMatch(
-    raw,
-    /^Verify return code:\s*([^\r\n]+)$/iu,
-  );
+  const protocol = firstLabelValue(raw, "Protocol:");
+  const negotiatedGroup = firstLabelValue(raw, "Negotiated TLS1.3 group:");
+  // "Peer Temp Key: X25519, 253 bits" — only the algorithm name is useful.
+  const peerTempKey = firstLabelValue(raw, "Peer Temp Key:")?.split(",")[0];
+  const verifyReturnCode = firstLabelValue(raw, "Verify return code:");
 
   // A completed handshake always reports a protocol; without it nothing connected.
   const hasHandshakeError =
@@ -152,23 +155,30 @@ export function runOpensslSClientFromRhdhPod(options: {
 }): OpensslSClientResult {
   const { namespace, host, group, port, method } = options;
 
-  const remoteCmd = [
-    "echo | openssl s_client",
-    `-connect "${host}:${port}"`,
-    `-servername "${host}"`,
-    `-groups ${group}`,
-  ].join(" ");
-
   let raw: string;
   try {
     const podName = getRhdhPodName(namespace, method);
+    // openssl is started directly, without a shell in the container, so the
+    // connection target cannot be reinterpreted as shell syntax. Empty stdin
+    // makes s_client stop once the handshake is printed.
     raw = execFileSync(
       ocBin(),
-      ["exec", "-n", namespace, podName, "--", "sh", "-c", remoteCmd],
-      {
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "pipe"],
-      },
+      [
+        "exec",
+        "-n",
+        namespace,
+        podName,
+        "--",
+        "openssl",
+        "s_client",
+        "-connect",
+        `${host}:${port}`,
+        "-servername",
+        host,
+        "-groups",
+        group,
+      ],
+      { encoding: "utf-8", input: "" },
     );
   } catch (error) {
     // openssl can exit non-zero while still printing real handshake output:

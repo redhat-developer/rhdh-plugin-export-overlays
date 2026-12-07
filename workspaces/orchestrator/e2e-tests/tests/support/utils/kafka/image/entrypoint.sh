@@ -6,7 +6,7 @@ echo "[kafka-ubi10] Starting Kafka on UBI 10.2 (OpenSSL $(openssl version))..."
 cd /opt/kafka
 
 # Generate self-signed TLS keystore/truststore if not present
-if [ ! -f /certs/server.keystore.jks ]; then
+if [[ ! -f /certs/server.keystore.jks ]]; then
   echo "[kafka-ubi10] Generating TLS keystore and truststore (TLSv1.3)..."
   keytool -genkeypair -alias localhost -keyalg RSA -keysize 2048 -validity 365 \
     -keystore /certs/server.keystore.jks -storepass changeit -keypass changeit \
@@ -45,7 +45,7 @@ EOF
 fi
 
 # Format KRaft storage if metadata log dir is empty
-if [ ! -f "${KAFKA_LOG_DIRS}/meta.properties" ]; then
+if [[ ! -f "${KAFKA_LOG_DIRS}/meta.properties" ]]; then
   echo "[kafka-ubi10] Formatting KRaft storage..."
   CLUSTER_ID="${KAFKA_CLUSTER_ID:-$(bin/kafka-storage.sh random-uuid)}"
   bin/kafka-storage.sh format -t "${CLUSTER_ID}" -c config/kraft/server.properties --ignore-formatted

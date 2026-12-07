@@ -46,6 +46,14 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isReady(pod: Pod): boolean {
+  return (
+    pod.status?.conditions?.some(
+      (c) => c.type === "Ready" && c.status === "True",
+    ) ?? false
+  );
+}
+
 /**
  * Kafka UBI 10.2 helper for Post-Quantum (PQC) TLS 1.3 e2e testing.
  */
@@ -83,68 +91,22 @@ export class KafkaDeployment {
   async waitUntilReady(timeout = 300, pollIntervalMs = 5_000): Promise<void> {
     const { namespace, releaseName } = this.deploymentConfig;
     const labelSelector = `app.kubernetes.io/name=kafka-pq,app.kubernetes.io/instance=${releaseName}`;
-    const startTime = Date.now();
+    const deadline = Date.now() + timeout * 1000;
 
     console.warn(`[KafkaDeployment] Waiting for Kafka pods in ${namespace}...`);
 
-    while (Date.now() - startTime < timeout * 1000) {
-      let pods: Pod[];
-      try {
-        pods = JSON.parse(
-          runCli("oc", [
-            "get",
-            "pods",
-            "-n",
-            namespace,
-            "-l",
-            labelSelector,
-            "-o",
-            "json",
-          ]).trim() || "{}",
-        ).items as Pod[];
-      } catch (err) {
-        console.warn(`[KafkaDeployment] oc get pods failed, retrying: ${err}`);
-        await sleep(pollIntervalMs);
-        continue;
-      }
-
+    while (Date.now() < deadline) {
+      const pods = this._listPods(namespace, labelSelector);
       if (pods.length === 0) {
         await sleep(pollIntervalMs);
         continue;
       }
 
       for (const pod of pods) {
-        const failure = this._checkPodFailure(pod);
-        if (failure) {
-          const podName = pod.metadata?.name ?? "unknown";
-          console.error(
-            `[KafkaDeployment] Pod ${podName} failed: ${failure.reason}`,
-          );
-          try {
-            console.error(
-              runCli("oc", [
-                "logs",
-                podName,
-                "-n",
-                namespace,
-                ...(failure.container ? ["-c", failure.container] : []),
-                "--tail=100",
-              ]),
-            );
-          } catch {
-            // Ignore log fetch errors
-          }
-          throw new Error(`Pod ${podName} failed: ${failure.reason}`);
-        }
+        this._failOnPodError(pod, namespace);
       }
 
-      if (
-        pods.every((pod) =>
-          pod.status?.conditions?.some(
-            (c) => c.type === "Ready" && c.status === "True",
-          ),
-        )
-      ) {
+      if (pods.every((pod) => isReady(pod))) {
         console.warn(
           `[KafkaDeployment] All ${pods.length} pod(s) ready in ${namespace}`,
         );
@@ -157,6 +119,61 @@ export class KafkaDeployment {
     console.error(
       `[KafkaDeployment] Timed out after ${timeout}s waiting for Kafka pods`,
     );
+    this._dumpTimeoutDiagnostics(namespace, labelSelector);
+    throw new Error(
+      `[KafkaDeployment] Timed out waiting for Kafka pods in ${namespace}`,
+    );
+  }
+
+  /** Empty when the lookup itself failed: the caller keeps polling. */
+  private _listPods(namespace: string, labelSelector: string): Pod[] {
+    try {
+      const out = runCli("oc", [
+        "get",
+        "pods",
+        "-n",
+        namespace,
+        "-l",
+        labelSelector,
+        "-o",
+        "json",
+      ]);
+      return (JSON.parse(out || "{}").items ?? []) as Pod[];
+    } catch (err) {
+      console.warn(`[KafkaDeployment] oc get pods failed, retrying: ${err}`);
+      return [];
+    }
+  }
+
+  private _failOnPodError(pod: Pod, namespace: string): void {
+    const failure = this._checkPodFailure(pod);
+    if (!failure) {
+      return;
+    }
+
+    const podName = pod.metadata?.name ?? "unknown";
+    console.error(`[KafkaDeployment] Pod ${podName} failed: ${failure.reason}`);
+    try {
+      console.error(
+        runCli("oc", [
+          "logs",
+          podName,
+          "-n",
+          namespace,
+          ...(failure.container ? ["-c", failure.container] : []),
+          "--tail=100",
+        ]),
+      );
+    } catch {
+      // Ignore log fetch errors
+    }
+    throw new Error(`Pod ${podName} failed: ${failure.reason}`);
+  }
+
+  private _dumpTimeoutDiagnostics(
+    namespace: string,
+    labelSelector: string,
+  ): void {
     try {
       console.error(
         runCli("oc", [
@@ -184,12 +201,9 @@ export class KafkaDeployment {
     } catch {
       // Ignore diagnostics errors
     }
-    throw new Error(
-      `[KafkaDeployment] Timed out waiting for Kafka pods in ${namespace}`,
-    );
   }
 
-  async teardown(): Promise<void> {
+  teardown(): void {
     const { namespace, releaseName } = this.deploymentConfig;
     console.warn(
       `[KafkaDeployment] Tearing down Kafka ${releaseName} in ${namespace}...`,
