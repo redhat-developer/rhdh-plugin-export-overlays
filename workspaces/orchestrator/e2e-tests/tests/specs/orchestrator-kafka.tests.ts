@@ -55,7 +55,7 @@ export function registerOrchestratorKafkaTests(): void {
       );
     });
 
-    test("Verify RHDH establishes Post-Quantum (PQC) TLS 1.3 handshake with Kafka broker", async ({
+    test("Verify RHDH establishes Post-Quantum (PQC) TLS 1.3 handshake with Kafka broker", ({
       rhdh,
     }) => {
       const namespace = rhdh.deploymentConfig.namespace;
