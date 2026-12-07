@@ -7,6 +7,16 @@ export const ORCHESTRATOR_COMPONENTS = {
     page.getByRole("link", { name: workflowName }),
   runButton: (page: Page): Locator =>
     page.getByRole("button", { name: "Run", exact: true }),
+  /**
+   * Run submit matched on visible text. While a freshly deployed workflow is
+   * still being indexed the plugin keeps the button disabled and gives it the
+   * accessible name "Unavailable workflow", so a role/name lookup finds
+   * nothing and the failure reads as a missing element.
+   */
+  runSubmitButton: (page: Page): Locator =>
+    page.locator("button").filter({ hasText: /^Run$/u }),
+  workflowUnavailable: (page: Page): Locator =>
+    page.getByText(/workflow is currently down or in an error state/iu),
   breadcrumbNav: (page: Page): Locator =>
     page.getByRole("navigation", { name: /breadcrumb/i }),
   templateLink: (page: Page, name: string | RegExp): Locator =>
