@@ -55,7 +55,14 @@ done
 echo "==> Checking Kafka tarball (${TARBALL})..."
 if [[ ! -f "${TARBALL}" ]]; then
   echo "==> Downloading Kafka ${KAFKA_VERSION} from Apache archive..."
-  curl -C - -L --retry 5 --retry-delay 3 "${DOWNLOAD_URL}" -o "${TARBALL}"
+  # -L follows redirects, so pin the protocol: a redirect cannot downgrade to
+  # http, and -f makes an HTTP error fail the script instead of writing a
+  # truncated tarball.
+  curl -f -C - -L \
+    --proto '=https' \
+    --tlsv1.2 \
+    --retry 5 --retry-delay 3 \
+    "${DOWNLOAD_URL}" -o "${TARBALL}"
 else
   echo "==> Tarball already present: ${TARBALL}"
 fi
