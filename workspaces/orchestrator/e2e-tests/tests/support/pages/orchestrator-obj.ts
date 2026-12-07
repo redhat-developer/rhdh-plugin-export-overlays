@@ -46,6 +46,9 @@ export const ORCHESTRATOR_COMPONENTS = {
     page.getByText(
       "An event was sent to trigger this workflow. It will appear once the run starts.",
     ),
+  /** Alert the plugin raises when its Kafka client cannot reach the broker. */
+  kafkaClientError: (page: Page): Locator =>
+    page.getByText(/Error with Kafka client with connection Options/iu),
   runningStatus: (page: Page): Locator =>
     page.getByText("Running", { exact: true }),
   /** Event-started instance without ownership — proves Run as Event produced a run id. */

@@ -21,14 +21,6 @@ const ensureDataIndexOrSkip = createDataIndexGuard();
 
 const KAFKA_RBAC_ROLE = "role:default/kafkaRunAsEventTest";
 
-// Nightly-only gate disabled so the Kafka/PQC lane also runs in PR checks.
-// function kafkaE2eEnabled(): boolean {
-//   return (
-//     process.env.E2E_NIGHTLY_MODE === "true" ||
-//     process.env.E2E_NIGHTLY_MODE === "1"
-//   );
-// }
-
 function kafkaRbacPolicies(): PolicySpec[] {
   return [
     ...globalWorkflowPolicies("allow", "allow"),
@@ -48,10 +40,6 @@ function kafkaRbacPolicies(): PolicySpec[] {
 export function registerOrchestratorKafkaTests(): void {
   test.describe("Kafka Run as Event", () => {
     test.describe.configure({ timeout: 3_600_000 });
-    // test.skip(
-    //   !kafkaE2eEnabled(),
-    //   "Kafka Run as Event e2e runs on nightlies only (E2E_NIGHTLY_MODE)",
-    // );
 
     test.beforeAll(async ({ rhdh }, testInfo) => {
       await test.runOnce(

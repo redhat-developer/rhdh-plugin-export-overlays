@@ -2,42 +2,44 @@
 
 Playwright suite for the Orchestrator overlays workspace. Default `yarn test` deploys SonataFlow workflows (greeting, failswitch, etc.) and runs the core UI/API tests.
 
-## Kafka Run as Event (nightlies only)
+## Kafka Run as Event (PQC TLS lane)
 
-L4b coverage for cloud-event workflow execution ([RHIDP-16050](https://redhat.atlassian.net/browse/RHIDP-16050)). Enabled when `E2E_NIGHTLY_MODE` is set (nightly CI); skipped in default PR e2e:
+L4b coverage for cloud-event workflow execution ([RHIDP-16050](https://redhat.atlassian.net/browse/RHIDP-16050)). The lane runs in the PR e2e check and in the nightly lanes:
 
-1. Installs a small Streams for Apache Kafka cluster (1 broker + 1 controller, RF=1) in the e2e namespace
-2. Patches RHDH `app-config-rhdh` with `orchestrator.kafka` and restarts RHDH (scale 0→1)
-3. Deploys `lock-flow` from [orchestrator-demo `08_kafka_events/callback-flow`](https://github.com/rhdhorchestrator/orchestrator-demo/tree/main/08_kafka_events/callback-flow)
-4. Asserts UI **Run as Event** produces a live run (**Running** or **Completed**)
+1. Deploys the PQC-capable Kafka peer built from `tests/support/utils/kafka/image/` (single KRaft broker, TLS 1.3 listener on 9093, plaintext listener on 9092), pinned by manifest digest in `tests/support/utils/kafka/constants.ts`
+2. Patches RHDH `app-config-rhdh` with `orchestrator.kafka` pointing at the TLS bootstrap and restarts RHDH (scale 0→1)
+3. Deploys `lock-flow` from [orchestrator-demo `08_kafka_events/callback-flow`](https://github.com/rhdhorchestrator/orchestrator-demo/tree/main/08_kafka_events/callback-flow), with its bootstrap patched to the plaintext port
+4. Runs `openssl s_client` from inside the RHDH pod and asserts the handshake reaches TLS 1.3 with the hybrid `X25519MLKEM768` group
+5. Asserts UI **Run as Event** produces a live run (**Running** or **Completed**)
 
-### How to run locally (simulate nightly)
+### How to run locally
 
 ```bash
 # After the usual e2e cluster/auth prerequisites (oc login, Keycloak env, etc.)
-yarn test:kafka
-# equivalent: E2E_NIGHTLY_MODE=true yarn test
+yarn test
 ```
+
+`yarn test:kafka` is the same lane with `E2E_NIGHTLY_MODE` set, which changes how
+the other workspaces resolve their plugin refs.
 
 ### Capacity / runtime
 
-- Expect **~15–40 minutes** extra for Kafka operator + cluster Ready + workflow deploy + RHDH restart on a clean job
-- Prefer at least moderate worker capacity; default 3+3 Kafka is intentionally **not** used (QE-sized 1+1)
+- Expect **~15–40 minutes** extra for the Kafka peer to become Ready, the lock-flow deploy, and the RHDH restart on a clean job
+- The Kafka peer is a single KRaft broker (1 pod, 2Gi limit), not a 3+3 Streams cluster
 - Release-event / `LOCK_ID` console-producer path stays **manual** (not automated here)
 
 ### Prerequisites for the Kafka suite
 
-- Cluster-admin (or enough rights for OperatorHub Subscription + Kafka CRs)
+- Rights to create Deployments and Services in the e2e namespace (the peer is a plain Deployment, not an operator install)
 - Same base orchestrator e2e substrate as the main suite (OSL / SonataFlow / RHDH via `orchestrator.spec.ts`)
 
 ### Optional env knobs
 
 | Var                             | Role                                                                                                                                     |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `E2E_NIGHTLY_MODE=true`         | Enable Kafka Run as Event suite (set automatically in nightly CI)                                                                        |
+| `E2E_NIGHTLY_MODE=true`         | Resolve plugin refs from released OCI images rather than workspace metadata. It no longer gates the Kafka lane                           |
 | `SKIP_ORCHESTRATOR_DEPLOY=true` | Skip SonataFlow/Loki/RHDH redeploy (local/dev on an already-live substrate). Requires `RHDH_BASE_URL` (errors if unset). Not used in CI. |
 | `DEMO_WORKFLOW_REPO_REF`        | Pin `orchestrator-demo` clone (branch/tag/SHA) for lock-flow and token-propagation; unset uses default-branch tip                        |
-| `KAFKA_CLUSTER_NAME`            | Kafka CR name (default `my-cluster`). RHDH brokers and lock-flow props are patched to the same bootstrap                                 |
 
 ## OSL release-candidate smoke test
 

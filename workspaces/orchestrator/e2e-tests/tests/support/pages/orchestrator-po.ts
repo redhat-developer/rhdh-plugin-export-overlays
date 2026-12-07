@@ -9,6 +9,10 @@ import { ORCHESTRATOR_COMPONENTS } from "./orchestrator-obj.js";
 const workflowsTable = (page: Page) =>
   page.locator("#root div").filter({ hasText: "Workflows" }).nth(2);
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class OrchestratorPO {
   constructor(
     private readonly page: Page,
@@ -210,13 +214,37 @@ export class OrchestratorPO {
     });
   }
 
-  async runLockFlowAsEvent(): Promise<void> {
+  async runLockFlowAsEvent(
+    attempts = 3,
+    attemptTimeoutMs = 120_000,
+  ): Promise<void> {
     await this.openLockFlowWorkflowFromSidebar();
     await this.runWorkflowInDetailsPage();
-    await this.clickRunAsEvent();
-    // Keep assertion budget under the 600s test timeout so failures surface as
-    // locator errors instead of generic "Test timeout exceeded".
-    await this.verifyEventTriggeredOrRunVisible(300_000);
+
+    // The broker is a fresh deployment in this namespace, so a restart or a
+    // slow backend reconnect shows up as a missing run status rather than an
+    // error. Retry the event a few times before reporting a locator failure.
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      await this.clickRunAsEvent();
+      try {
+        await this.verifyEventTriggeredOrRunVisible(attemptTimeoutMs);
+        return;
+      } catch (err) {
+        const brokerError =
+          (
+            await ORCHESTRATOR_COMPONENTS.kafkaClientError(this.page)
+              .first()
+              .textContent()
+          )?.trim() ?? "no Kafka client error reported";
+        console.warn(
+          `[Run as Event] attempt ${attempt}/${attempts} produced no run status: ${brokerError}`,
+        );
+        if (attempt === attempts) {
+          throw err;
+        }
+        await sleep(30_000);
+      }
+    }
   }
 
   async runGreetingWorkflow(
