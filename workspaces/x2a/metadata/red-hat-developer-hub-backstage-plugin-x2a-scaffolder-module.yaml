@@ -14,11 +14,11 @@ metadata:
   tags: []
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-x2a-scaffolder-module"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-x2a-scaffolder-module:bs_1.54.9__2.1.0!red-hat-developer-hub-backstage-plugin-x2a-scaffolder-module
-  version: 2.1.0
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-x2a-scaffolder-module:bs_1.57.1__2.1.1!red-hat-developer-hub-backstage-plugin-x2a-scaffolder-module
+  version: 2.1.1
   backstage:
     role: backend-plugin-module
-    supportedVersions: 1.54.9
+    supportedVersions: 1.57.1
   author: Red Hat
   support: community
   lifecycle: active
