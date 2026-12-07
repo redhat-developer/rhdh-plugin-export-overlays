@@ -45,15 +45,17 @@ Trigger `periodic-ci-redhat-developer-rhdh-plugin-export-overlays-<branch>-e2e-o
 for `main` or `release-2.1` using the [Gangway REST API](https://docs.ci.openshift.org/docs/how-tos/triggering-prowjobs-via-rest/).
 These periodics do not run on a schedule. The Helm nightlies are unchanged.
 
-Select the Logic IIB for the OCP minor in the job's `cluster_claim`. Resolve its
+Join the [Serverless Logic release announcement group](https://groups.google.com/a/redhat.com/g/serverless-logic-team/about)
+to receive candidate IIB announcements. Select the Logic IIB for the OCP minor
+in the job's `cluster_claim`. Resolve its
 tag to a digest and read the exact Logic CSV and channel from the catalog.
 Set these keys under `pod_spec_options.envs`:
 
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_IIB`: `registry-proxy.engineering.redhat.com/rh-osbs/iib@sha256:<digest>`
-- `MULTISTAGE_PARAM_OVERRIDE_OSL_OCP_VERSION`: optional; check that the claimed cluster matches the candidate's OCP minor.
+- `MULTISTAGE_PARAM_OVERRIDE_OSL_OCP_VERSION`: required if the catalog has no `com.redhat.index.delivery.version` label. The label and any supplied override must match the claimed cluster's OCP minor.
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_STARTING_CSV`: exact `logic-operator.v...` from the catalog.
 - `MULTISTAGE_PARAM_OVERRIDE_OSL_CHANNEL`: optional; defaults to `stable`.
-- `MULTISTAGE_PARAM_OVERRIDE_OSL_OPERATOR_DIGEST`: optional; verifies the digest of the operator image in the installed CSV.
+- `MULTISTAGE_PARAM_OVERRIDE_OSL_OPERATOR_DIGEST`: optional; verifies the digest of the Logic `manager` container in the installed CSV.
 
 The Prow setup step prepares registry access, builds digest mirrors from the
 requested bundle's `relatedImages`, and waits for the workers to pick up the
@@ -81,4 +83,4 @@ E2E_KEEP_NAMESPACES=true \
 ```
 
 Set `LOGIC_OPERATOR_CHANNEL` if it is not `stable`, and optionally
-`LOGIC_OPERATOR_IMAGE_DIGEST` to verify the operator image.
+`LOGIC_OPERATOR_IMAGE_DIGEST` to verify the Logic `manager` image.
