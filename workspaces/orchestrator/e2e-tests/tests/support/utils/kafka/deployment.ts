@@ -310,6 +310,10 @@ spec:
               containerPort: 9093
             - name: controller
               containerPort: 9094
+          # Both probes use bash's /dev/tcp redirection, which is addressed as
+          # /dev/tcp/<host>/<port>. Written with a colon the path is an ordinary
+          # file and the probe always fails, so kubelet restarts Kafka while the
+          # suite is still using the broker.
           readinessProbe:
             exec:
               command:
@@ -325,11 +329,11 @@ spec:
               command:
                 - bash
                 - -c
-                - "echo >/dev/tcp/127.0.0.1:9094"
-            initialDelaySeconds: 120
+                - "echo >/dev/tcp/127.0.0.1/9094"
+            initialDelaySeconds: 60
             periodSeconds: 30
             timeoutSeconds: 5
-            failureThreshold: 3
+            failureThreshold: 5
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
