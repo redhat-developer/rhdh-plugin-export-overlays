@@ -57,6 +57,7 @@ jobs:
 
   prepareSmokeTests:
     name: Prepare Smoke Tests
+    runs-on: ubuntu-latest
     needs:
       - publish
     # The auto path is always a publish: no /smoketest re-run branch here.
