@@ -175,9 +175,26 @@ export class OrchestratorPO {
     await expect(runButton).toBeDisabled();
   }
 
-  async runWorkflowInDetailsPage(): Promise<void> {
-    const runButton = ORCHESTRATOR_COMPONENTS.runButton(this.page);
-    await expect(runButton).toBeVisible();
+  async runWorkflowInDetailsPage(readyTimeoutMs = 180_000): Promise<void> {
+    const runButton = ORCHESTRATOR_COMPONENTS.runSubmitButton(
+      this.page,
+    ).first();
+    await expect(runButton).toBeVisible({ timeout: 60_000 });
+    try {
+      await expect(runButton).toBeEnabled({ timeout: readyTimeoutMs });
+    } catch (err) {
+      const status =
+        (
+          await ORCHESTRATOR_COMPONENTS.workflowUnavailable(this.page)
+            .first()
+            .textContent()
+            .catch(() => null)
+        )?.trim() ?? "the run button stayed disabled";
+      throw new Error(
+        `Workflow never became runnable before ${readyTimeoutMs}ms: ${status}`,
+        { cause: err },
+      );
+    }
     await runButton.click();
   }
 
@@ -216,7 +233,7 @@ export class OrchestratorPO {
 
   async runLockFlowAsEvent(
     attempts = 3,
-    attemptTimeoutMs = 120_000,
+    attemptTimeoutMs = 90_000,
   ): Promise<void> {
     await this.openLockFlowWorkflowFromSidebar();
     await this.runWorkflowInDetailsPage();
@@ -242,7 +259,7 @@ export class OrchestratorPO {
         if (attempt === attempts) {
           throw err;
         }
-        await sleep(30_000);
+        await sleep(20_000);
       }
     }
   }
