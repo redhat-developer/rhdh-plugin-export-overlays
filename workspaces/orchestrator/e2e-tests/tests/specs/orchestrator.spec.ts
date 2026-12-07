@@ -16,9 +16,9 @@ function skipOrchestratorDeploy(): boolean {
 
 // Layer 4b: SonataFlow / OSL + published OCI artifact.
 test.describe("Orchestrator", () => {
+  test.describe.configure({ timeout: 3_600_000 });
+
   test.beforeAll(async ({ rhdh }, testInfo) => {
-    // SonataFlow + OpenShift Logging install + RHDH deploy can exceed 40 minutes in CI.
-    test.setTimeout(60 * 60 * 1000);
     await test.runOnce(
       `orchestrator-setup-${testInfo.project.name}`,
       async () => {
@@ -55,7 +55,12 @@ test.describe("Orchestrator", () => {
         await configureOrchestratorLoki(project);
         try {
           await prepareRhdhHelmRedeploy(project);
-          await rhdh.deploy({ timeout: 1_800_000 });
+          // RHDHDeployment.deploy() calls test.setTimeout(timeout), which replaces
+          // the beforeAll hook budget (Playwright bounds hooks with the project
+          // timeout). A fresh cluster needs serverless/logic operator installs,
+          // Knative reconcile, workflow deploys and Loki config before this call,
+          // so 1.8M ms left too little headroom and the hook timed out.
+          await rhdh.deploy({ timeout: 3_000_000 });
         } catch (err) {
           logOrchestratorDeployFailureDiagnostics(project);
           throw err;
