@@ -218,6 +218,7 @@ export class KafkaDeployment {
       imageRepository:
         options.imageRepository ?? DEFAULT_KAFKA_CONFIG.imageRepository,
       imageTag: options.imageTag ?? DEFAULT_KAFKA_CONFIG.imageTag,
+      imageDigest: options.imageDigest ?? DEFAULT_KAFKA_CONFIG.imageDigest,
       plainPort: options.plainPort ?? DEFAULT_KAFKA_CONFIG.plainPort,
       tlsPort: options.tlsPort ?? DEFAULT_KAFKA_CONFIG.tlsPort,
       controllerPort:
@@ -250,6 +251,9 @@ export class KafkaDeployment {
 
   private _applyManifests(): void {
     const cfg = this.deploymentConfig;
+    const image = cfg.imageDigest
+      ? `${cfg.imageRepository}@${cfg.imageDigest}`
+      : `${cfg.imageRepository}:${cfg.imageTag}`;
     const manifest = `
 apiVersion: v1
 kind: Service
@@ -297,7 +301,7 @@ spec:
     spec:
       containers:
         - name: kafka
-          image: ${cfg.imageRepository}:${cfg.imageTag}
+          image: ${image}
           imagePullPolicy: IfNotPresent
           ports:
             - name: plain
@@ -306,6 +310,26 @@ spec:
               containerPort: 9093
             - name: controller
               containerPort: 9094
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "echo >/dev/tcp/127.0.0.1/9093 || echo >/dev/tcp/127.0.0.1/9092"
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "echo >/dev/tcp/127.0.0.1:9094"
+            initialDelaySeconds: 120
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

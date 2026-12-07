@@ -5,6 +5,7 @@ export interface KafkaDeploymentOptions {
   releaseName?: string;
   imageRepository?: string;
   imageTag?: string;
+  imageDigest?: string;
   plainPort?: number;
   tlsPort?: number;
   controllerPort?: number;
@@ -15,6 +16,7 @@ export interface KafkaDeploymentConfig {
   releaseName: string;
   imageRepository: string;
   imageTag: string;
+  imageDigest: string;
   plainPort: number;
   tlsPort: number;
   controllerPort: number;
