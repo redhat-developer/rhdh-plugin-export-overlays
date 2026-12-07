@@ -232,7 +232,9 @@ export class OrchestratorPO {
     await this.page.getByLabel("Language").click();
     await this.page.getByRole("option", { name: language }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    await this.page.getByRole("button", { name: "Run" }).click();
+    // exact: the submit button is "Run", and the Kafka/event-enabled UI also
+    // renders a "Run as Event" button that a substring match would hit.
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(
       this.page.getByText(`${status}`, { exact: true }).first(),
     ).toBeVisible({ timeout: 600_000 });
@@ -247,7 +249,7 @@ export class OrchestratorPO {
     await this.page.getByLabel("Language").click();
     await this.page.getByRole("option", { name: language }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    await this.page.getByRole("button", { name: "Run" }).click();
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(
       this.page.getByText(`${status}`, { exact: true }).first(),
     ).toBeVisible({ timeout: 600_000 });
@@ -263,7 +265,7 @@ export class OrchestratorPO {
     await this.page.getByLabel(/switch/i).click();
     await this.page.getByRole("option", { name: input }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    await this.page.getByRole("button", { name: "Run" }).click();
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
     switch (input) {
       case "OK":
         await this.validateCurrentWorkflowStatus("Completed");
@@ -275,6 +277,16 @@ export class OrchestratorPO {
         await this.validateCurrentWorkflowStatus("Running");
         break;
     }
+  }
+
+  async reRunFailSwitchWorkflow(input = "OK"): Promise<void> {
+    await expect(this.page.getByText("Run again")).toBeVisible();
+    await this.page.getByText("Run again").click();
+    await this.page.getByLabel(/switch/i).click();
+    await this.page.getByRole("option", { name: input }).click();
+    await this.page.getByRole("button", { name: "Next" }).click();
+    // exact: with Kafka configured the run dialog also renders "Run as Event".
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
   }
 
   async validateCurrentWorkflowStatus(
@@ -548,7 +560,11 @@ export class OrchestratorPO {
       this.page,
     );
     const startOver = ORCHESTRATOR_COMPONENTS.startOverButton(this.page);
-    return viewInCatalog.or(openWorkflowRun).or(startOver);
+    // `.or()` is strict: a completed run can render two artifacts at once
+    // ("View in catalog" and "Open workflow run"), which makes the bare
+    // locator ambiguous rather than absent. Pin to the first match so the
+    // assertion still means "at least one completion artifact is visible".
+    return viewInCatalog.or(openWorkflowRun).or(startOver).first();
   }
 
   async openWorkflowsTabIfVisible(): Promise<boolean> {

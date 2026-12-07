@@ -458,9 +458,15 @@ export async function waitForLokiWorkflowLogs(
 ): Promise<void> {
   const token = await resolveOpenShiftAuthToken();
   const clusterUrl = await resolveLokiUrlFromCluster();
+  const envUrl = process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
+  // The Loki API probe only speaks https. When the substrate was deployed
+  // earlier (SKIP_ORCHESTRATOR_DEPLOY=true) LOKI_BASE_URL defaults to the
+  // in-cluster http gateway, which is not probeable, so prefer an https
+  // candidate and keep the env value only as a last resort.
   const baseUrl =
-    process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ||
-    clusterUrl?.replace(/\/+$/, "");
+    (envUrl.startsWith("https://") ? envUrl : undefined) ||
+    clusterUrl?.replace(/\/+$/, "") ||
+    envUrl;
   if (!baseUrl) {
     throw new Error(
       "waitForLokiWorkflowLogs: LOKI_BASE_URL is not configured (run configureOrchestratorLoki first)",
