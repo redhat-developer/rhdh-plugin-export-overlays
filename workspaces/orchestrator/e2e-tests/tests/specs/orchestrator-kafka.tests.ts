@@ -80,6 +80,7 @@ export function registerOrchestratorKafkaTests(): void {
         host,
         port,
         group,
+        method: rhdh.deploymentConfig.method,
       });
       const negotiated = resolvedKeyExchangeGroup(tlsInfo);
 
