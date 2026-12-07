@@ -1,7 +1,5 @@
 {
-  "metadata": {
-    "catalog-index-image": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index:2.2-bs_1.57.1-e84b2e4"
-  },
+  "metadata": {},
   "plugins": {
     "backstage-community-plugin-3scale-backend": {
       "stages": {
@@ -11,7 +9,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:8bf2af1ef41f1f34e932901174c66e1d1bd670fc0935e4dc55616f8542695476"
+          "digest": "sha256:1acdf07c650a9f0267318f5fd37829473676ba20dc2e029edc47c03bff914457"
         },
         "dpdy": {
           "status": "skip"
@@ -33,7 +31,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:46536be34fbe6c861796329d907ebddcd3e0a9cb41526e99eefbdcd573cb2b65"
+          "digest": "sha256:d0debc0dec267292a3bae923feeec13444a57c26a81ed58a06cfe08c2afb83f7"
         },
         "dpdy": {
           "status": "skip"
@@ -161,7 +159,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:786bf9bb38a66cd9b9f96a70292d32309c214f260a2c311f4e349ca5e6e77261"
+          "digest": "sha256:9686264e851e031fa27cd91abd0364e5e13a7b6e9ead16105c066b9471d3bd61"
         },
         "dpdy": {
           "status": "skip"
@@ -183,7 +181,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:53d8200a2441f83f17bd9a8f766f52f47368cb4681a8ad9f7f5c50711783e504"
+          "digest": "sha256:1f1d1fa16fadc1c475c9700194a34a82632ebbb465bc8968bcf10d9b59f7752f"
         },
         "dpdy": {
           "status": "skip"
@@ -397,7 +395,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:741eb06f90cff2400410eaba83273412d4401666466b5083a683430407db2eec"
+          "digest": "sha256:12327c4e9631e2542b501fa0b9e270bfa750d101bddd238969bea835458a0c70"
         },
         "dpdy": {
           "status": "skip"
@@ -419,7 +417,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:6d61f36a08c7bc7467496f2fd87aba3e5a362e08f2e665911c1f6096125a1772"
+          "digest": "sha256:3776ed90072aa2534067056f820ba19460cf02ff55cec660f4d4933d76d7ae50"
         },
         "dpdy": {
           "status": "skip"
@@ -441,7 +439,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:394b81562022c56879620ec93529a4b97fa9219f16d35026ffd05d71ddc42ab2"
+          "digest": "sha256:5387b407c64d1e67897626b05cabcd38d1cefc2f9bfa1fe70ec4adafa3c4d645"
         },
         "dpdy": {
           "status": "skip"
@@ -463,7 +461,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:4e49d856a8967614c9ae693e16969193bcc61ac9f0a16a0ab392eceb40ae2f17"
+          "digest": "sha256:98a01c93aafed222107c09a8f7cbf91b0a4e9337372209402187dbb71c332be9"
         },
         "dpdy": {
           "status": "skip"
@@ -485,7 +483,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:dc511dfd2ac3e374cf7d6d7e1451e3be2fa4a99faac578dc1619bbfb10667b98"
+          "digest": "sha256:d4f9b808a00db2fec2166f97289f083875a8c23ab5679b1743e3a50e515b4fa5"
         },
         "dpdy": {
           "status": "skip"
@@ -507,7 +505,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f62bc676067335bbf54f2094858a50206359b2e80327194bec8e148192825fca"
+          "digest": "sha256:d34bf0243a99d297c88d02159a0535a354957dffdf4d8a43cfc53f1773632103"
         },
         "dpdy": {
           "status": "skip"
@@ -529,7 +527,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:e6c5346e44657de3657d9631392769b1e1961e912886a6f9c2df5d81bb7f1727"
+          "digest": "sha256:6ee0e37e5fbbe7432a0eda61e2fd3da097638019e694d3356a788fb5a06b49f4"
         },
         "dpdy": {
           "status": "skip"
@@ -588,7 +586,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f2d23b32b59fee6db9a89d6f91357cd0ff79549e121657d6517a01dacf3e2573"
+          "digest": "sha256:b6502604c2e3eaea5a1ccfc3cea4152edfc49208a235b66255e90b61335413e6"
         },
         "dpdy": {
           "status": "skip"
@@ -610,7 +608,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:bade4765503a192e152194bbd6a6720164e31e7f9be27b8eff77623119e0edf3"
+          "digest": "sha256:7f86bcfc675e0876ee6731560d1e0c18bf0281037a42385faf2ff56050e54921"
         },
         "dpdy": {
           "status": "skip"
@@ -632,7 +630,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:ec96e80055d9282ca7a5fd6e4d01113d5c7a65fa47f225d867a1fd265dc006f0"
+          "digest": "sha256:748baf6383cf3b6493b7541bd825b8724a25988e9517216752485eb2224052cb"
         },
         "dpdy": {
           "status": "skip"
@@ -654,7 +652,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:3ae6f798ce943cf246bed8a0610a78668553764fb90345a0736c4cbb1b88a2f6"
+          "digest": "sha256:71d3361e0e162fb6c1636f4d3f12449b8b8c38ad21998e4e7ee80ee349123fef"
         },
         "dpdy": {
           "status": "skip"
@@ -676,7 +674,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:255ffec51ff733392e5143d4d7a7b9d10cf56d497a1362d6714f321fa6f3d971"
+          "digest": "sha256:7330f5f423e88c638bb86995486f9090511772ce555b323e41465c2a8631d0ae"
         },
         "dpdy": {
           "status": "skip"
@@ -886,74 +884,60 @@
       "stages": {
         "bootstrap": {
           "status": "pass",
-          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:bs_1.54.5__2.17.0",
-          "bs_version_mismatch": true,
-          "reason": "Backstage version mismatch",
-          "expected_version": "1.57.1",
-          "found_version": "1.54.5"
+          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:bs_1.57.1__2.18.0"
         },
         "image-metadata-fetch": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:bs_1.54.5__2.17.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:bs_1.57.1__2.18.0"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:bs_1.54.5__2.17.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-servicenow:bs_1.57.1__2.18.0"
         },
         "validate": {
           "status": "fail",
           "errors": [
             "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-servicenow' was never resolved in the registry (plugin_builds/ has no digest)"
           ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-servicenow' was never resolved in the registry (plugin_builds/ has no digest)",
-          "warnings": [
-            "[backstage-version-mismatch] 'backstage-community-plugin-scaffolder-backend-module-servicenow': Backstage version mismatch (workspace 1.54.5, expected 1.57.1)"
-          ]
+          "reason": "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-servicenow' was never resolved in the registry (plugin_builds/ has no digest)"
         }
       },
       "package": "@backstage-community/plugin-scaffolder-backend-module-servicenow",
-      "version": "2.17.0",
-      "workspace": "scaffolder-backend-module-servicenow",
+      "version": "2.18.0",
+      "workspace": "scaffolder",
       "overall": "fail"
     },
     "backstage-community-plugin-scaffolder-backend-module-sonarqube": {
       "stages": {
         "bootstrap": {
           "status": "pass",
-          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube:bs_1.54.5__2.17.0",
-          "bs_version_mismatch": true,
-          "reason": "Backstage version mismatch",
-          "expected_version": "1.57.1",
-          "found_version": "1.54.5"
+          "oci_ref": "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube:bs_1.57.1__2.18.0"
         },
         "image-metadata-fetch": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube:bs_1.54.5__2.17.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube:bs_1.57.1__2.18.0"
         },
         "dpdy": {
           "status": "skip"
         },
         "catalog-index": {
           "status": "fail",
-          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube:bs_1.54.5__2.17.0"
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube:bs_1.57.1__2.18.0"
         },
         "validate": {
           "status": "fail",
           "errors": [
             "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-sonarqube' was never resolved in the registry (plugin_builds/ has no digest)"
           ],
-          "reason": "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-sonarqube' was never resolved in the registry (plugin_builds/ has no digest)",
-          "warnings": [
-            "[backstage-version-mismatch] 'backstage-community-plugin-scaffolder-backend-module-sonarqube': Backstage version mismatch (workspace 1.54.5, expected 1.57.1)"
-          ]
+          "reason": "[unresolved-image] 'backstage-community-plugin-scaffolder-backend-module-sonarqube' was never resolved in the registry (plugin_builds/ has no digest)"
         }
       },
       "package": "@backstage-community/plugin-scaffolder-backend-module-sonarqube",
-      "version": "2.17.0",
-      "workspace": "scaffolder-backend-module-sonarqube",
+      "version": "2.18.0",
+      "workspace": "scaffolder",
       "overall": "fail"
     },
     "backstage-community-plugin-sonarqube-backend": {
@@ -964,7 +948,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:da3bb97b5d8cff7bf0fa28f0420c65309e47c9da39c0dd3509fe96de2f958194"
+          "digest": "sha256:af6d616d1c95795edc0eb27f32944dc1335a6c031a8d2c2ea12aa0c96c3ca02f"
         },
         "dpdy": {
           "status": "skip"
@@ -986,7 +970,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:efbe59f6995e1343dfcb1c84216dd2283d20175a792cc987ee7223801ea92aec"
+          "digest": "sha256:6923052108276f828bd1356694e1b52f191c370efe42fd6e70e30fe0b1a8ae19"
         },
         "dpdy": {
           "status": "skip"
@@ -1008,7 +992,7 @@
         },
         "image-metadata-fetch": {
           "status": "pass",
-          "digest": "sha256:f9b495dbc8312b6a8481c45fe659f33154c79f272dbfd0f3b77592057c67d0de"
+          "digest": "sha256:1908d27a8ca39e14b23ac4ef917efd4abdf69245dc3e1eafb18d9ab3e3a5fbcd"
         },
         "dpdy": {
           "status": "skip"

@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-catalog-backend-module-keycloak"
   # Tag: bs_1.57.1__3.25.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-keycloak@sha256:a23a66ef7f54f9324f2a00cc0f5c8348e1e61eb388678afde48311962415f0ee"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-keycloak@sha256:f2c22b57d2144e95e0fb12d8539df37148c7ddf5a86486afeb239adddeb02b0c"
   version: 3.25.0
   backstage:
     role: backend-plugin-module
