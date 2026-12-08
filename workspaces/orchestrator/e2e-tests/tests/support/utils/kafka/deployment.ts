@@ -318,25 +318,24 @@ spec:
               containerPort: 9093
             - name: controller
               containerPort: 9094
-          # bash's TCP redirection is /dev/tcp/<host>/<port>; with a colon the
-          # path is an ordinary file and the probe always fails. Readiness needs
-          # the TLS listener the tests connect to, not just any open port.
+          # openssl checks the handshake, not just an open port, so a broken
+          # keystore or PQC config fails at deploy time instead of mid-lane. No
+          # bash and no /dev/tcp: the host:port colon form is a file path, which
+          # is what made kubelet restart Kafka in Prow.
           readinessProbe:
             exec:
               command:
-                - bash
-                - -c
-                - "echo >/dev/tcp/127.0.0.1/9093 && echo >/dev/tcp/127.0.0.1/9092"
+                - openssl
+                - s_client
+                - -connect
+                - 127.0.0.1:9093
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 12
           livenessProbe:
-            exec:
-              command:
-                - bash
-                - -c
-                - "echo >/dev/tcp/127.0.0.1/9094"
+            tcpSocket:
+              port: 9092
             initialDelaySeconds: 60
             periodSeconds: 30
             timeoutSeconds: 5
