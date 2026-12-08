@@ -7,10 +7,8 @@ export default defineConfig({
   projects: [
     {
       name: "orchestrator",
-      // Playwright bounds beforeAll/afterAll hooks with the project timeout,
-      // not the test.describe.configure() timeout. The orchestrator beforeAll
-      // installs SonataFlow, configures Loki and redeploys RHDH, which needs
-      // far more than the 90s base default.
+      // Hooks are bounded by the project timeout, not test.describe.configure():
+      // this beforeAll installs SonataFlow, configures Loki and redeploys RHDH.
       timeout: 60 * 60 * 1000,
     },
   ],

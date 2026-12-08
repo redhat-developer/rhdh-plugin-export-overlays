@@ -122,11 +122,9 @@ function podLogSelector(namespace: string, podName: string): string {
 }
 
 /**
- * Queries for the canary marker, narrowest stream first. Logging releases differ
- * in which labels the collector writes, and a pod-scoped miss can only ever mean
- * the pod filter did not match, so the namespace and the application tenant are
- * tried as fallbacks. The marker is unique to the canary pod, so any hit proves
- * its new logs reached Loki.
+ * Narrowest stream first. Logging releases differ in which labels the collector
+ * writes, so namespace and application-tenant streams are fallbacks for a pod
+ * filter that did not match.
  */
 export function canaryMarkerQueries(
   namespace: string,
@@ -194,11 +192,9 @@ export type LokiIngestionCanaryOptions = {
 };
 
 /**
- * Proves Loki ingests new logs from `namespace`: starts a short-lived pod that
- * prints a unique marker, then polls Loki until it returns that exact marker.
- * Older logs from other pods prove nothing about new ingestion. Each attempt
- * starts its own pod and deletes it whether the attempt passes or fails, so a
- * collector that is still settling gets a second chance before the lane fails.
+ * Proves Loki ingests new logs from `namespace`: a short-lived pod prints a
+ * unique marker and Loki is polled until it returns that exact marker. Each
+ * attempt gets its own pod, so a collector still settling gets a second chance.
  */
 export async function runLokiIngestionCanary(
   options: LokiIngestionCanaryOptions,

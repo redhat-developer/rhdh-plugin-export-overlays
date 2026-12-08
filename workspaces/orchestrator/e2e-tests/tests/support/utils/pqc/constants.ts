@@ -1,6 +1,5 @@
-// Post-Quantum TLS constants for the orchestrator Kafka tests. Mirrors
-// @red-hat-developer-hub/e2e-test-utils/pqc (PR #205); 2.2.9 has no ./pqc
-// export yet, so the workspace keeps its own copy until the release lands.
+// Mirrors @red-hat-developer-hub/e2e-test-utils/pqc (PR #205), which 2.2.9 does
+// not export yet.
 export const TLS_GROUPS = {
   classical: "X25519",
   hybrid: "X25519MLKEM768",

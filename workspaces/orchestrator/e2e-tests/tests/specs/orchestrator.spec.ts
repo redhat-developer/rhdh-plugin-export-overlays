@@ -55,11 +55,9 @@ test.describe("Orchestrator", () => {
         await configureOrchestratorLoki(project);
         try {
           await prepareRhdhHelmRedeploy(project);
-          // RHDHDeployment.deploy() calls test.setTimeout(timeout), which replaces
-          // the beforeAll hook budget (Playwright bounds hooks with the project
-          // timeout). A fresh cluster needs serverless/logic operator installs,
-          // Knative reconcile, workflow deploys and Loki config before this call,
-          // so 1.8M ms left too little headroom and the hook timed out.
+          // deploy() replaces the hook budget with its own timeout, which a
+          // fresh cluster needs: operators, Knative and workflow deploys run
+          // before RHDH comes up.
           await rhdh.deploy({ timeout: 3_000_000 });
         } catch (err) {
           logOrchestratorDeployFailureDiagnostics(project);

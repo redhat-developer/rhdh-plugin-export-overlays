@@ -1,9 +1,7 @@
 // Runs `openssl s_client` inside the RHDH pod to inspect the TLS 1.3 handshake
-// with the Kafka broker. This is a copy of the helper that lands in
-// @red-hat-developer-hub/e2e-test-utils/pqc (PR #205): the pinned release 2.2.9
-// has no ./pqc export, so the workspace keeps the same implementation locally
-// and switches to the import once 2.2.10 is published. Keep the two files in
-// step so that swap is only an import change.
+// with the Kafka broker. Local copy of the helper landing in
+// @red-hat-developer-hub/e2e-test-utils/pqc (PR #205): 2.2.9 has no ./pqc
+// export, so the swap later is only an import change.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
