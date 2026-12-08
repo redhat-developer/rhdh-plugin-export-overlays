@@ -288,11 +288,15 @@ jobs:
       - parse
       - prepare
       - publish
+    # publish.outputs.workspace is empty when the publish workflow found
+    # nothing to publish (e.g. only workspaces/*/e2e-tests changed): it then
+    # succeeds without uploading published-exports, which this job downloads.
     if: >-
       always() &&
       needs.prepare.outputs.workspace != '' &&
       ((needs.parse.outputs.command-name == 'publish' &&
         needs.publish.result == 'success' &&
+        needs.publish.outputs.workspace != '' &&
         needs.publish.outputs.only-metadata-changed != 'true') ||
        needs.parse.outputs.command-name == 'smoketest')
     runs-on: ubuntu-latest
