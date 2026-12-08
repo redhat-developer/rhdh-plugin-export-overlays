@@ -37,6 +37,9 @@ jobs:
       - name: Delete head branches of PRs closed as stale
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # no checkout in this job: gh resolves the repo from git, which fails
+          # with "not a git repository" unless the repo is named explicitly
+          GH_REPO: redhat-developer/rhdh-plugin-export-overlays
         run: |
           set -eu
           # window covers the previous run too in case the cron was skipped; idempotent either way
