@@ -227,11 +227,20 @@ export class OrchestratorPO {
     });
   }
 
-  async runLockFlowAsEvent(
+  /**
+   * Run as Event, retried when no run status appears. The retry waits for the
+   * peer pod to be Ready again rather than for the plugin's Kafka alert to
+   * clear: the alert stays in the DOM after the broker is back.
+   */
+  async runLockFlowAsEvent({
     attempts = 3,
     attemptTimeoutMs = 90_000,
-    recoveryTimeoutMs = 120_000,
-  ): Promise<void> {
+    waitForBrokerReady = () => Promise.resolve(),
+  }: {
+    attempts?: number;
+    attemptTimeoutMs?: number;
+    waitForBrokerReady?: () => Promise<void>;
+  } = {}): Promise<void> {
     await this.openLockFlowWorkflowFromSidebar();
     await this.runWorkflowInDetailsPage();
 
@@ -255,29 +264,9 @@ export class OrchestratorPO {
         if (attempt === attempts) {
           throw err;
         }
-        try {
-          await this.waitForKafkaClientRecovery(recoveryTimeoutMs);
-        } catch (recoveryError) {
-          console.warn(
-            `[Run as Event] Kafka client not recovered within ${recoveryTimeoutMs}ms, retrying anyway: ${
-              recoveryError instanceof Error
-                ? recoveryError.message
-                : String(recoveryError)
-            }`,
-          );
-        }
+        await waitForBrokerReady();
       }
     }
-  }
-
-  /**
-   * The plugin renders an alert while its Kafka connection is down, so waiting
-   * for that alert to clear is the broker-reachable signal for the next retry.
-   */
-  private async waitForKafkaClientRecovery(timeoutMs: number): Promise<void> {
-    await expect(
-      ORCHESTRATOR_COMPONENTS.kafkaClientError(this.page),
-    ).toHaveCount(0, { timeout: timeoutMs });
   }
 
   async runGreetingWorkflow(

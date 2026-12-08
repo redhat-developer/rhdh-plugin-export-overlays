@@ -51,6 +51,47 @@ function isReady(pod: Pod): boolean {
   );
 }
 
+/**
+ * Between Run as Event retries. The plugin leaves its Kafka alert in the DOM
+ * after the broker returns, so a UI locator cannot tell a reconnect from a
+ * stale alert; pod readiness can.
+ */
+export async function waitForKafkaPeerReady(
+  namespace: string,
+  timeoutMs = 120_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    try {
+      const out = runCli("oc", [
+        "get",
+        "pods",
+        "-n",
+        namespace,
+        "-l",
+        "app.kubernetes.io/name=kafka-pq",
+        "-o",
+        "json",
+      ]);
+      const pods = (JSON.parse(out || "{}").items ?? []) as Pod[];
+      if (pods.length > 0 && pods.every(isReady)) {
+        console.warn(
+          `[KafkaDeployment] Kafka peer is reachable again in ${namespace}`,
+        );
+        return;
+      }
+    } catch (err) {
+      console.warn(`[KafkaDeployment] peer check failed, retrying: ${err}`);
+    }
+    await sleep(5_000);
+  }
+
+  throw new Error(
+    `[KafkaDeployment] Kafka peer in ${namespace} is not ready within ${timeoutMs}ms`,
+  );
+}
+
 export class KafkaDeployment {
   public deploymentConfig: KafkaDeploymentConfig;
   public bootstrapUrl = "";
