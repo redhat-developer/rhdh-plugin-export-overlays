@@ -228,16 +228,18 @@ export function scorecardHelpers(page: Page, uiHelper: UIhelper) {
       const icon = section.locator(`[data-testid="${expectedIconTestId}"]`);
       // The card shows the value stored by the provider's last pull and does
       // not refetch it. Reload between attempts so a failed pull that a later
-      // scheduled pull replaced is picked up.
+      // scheduled pull replaced is picked up. Per-attempt card/progressbar
+      // waits stay short (30s) so the 210s toPass budget can cover several
+      // reload cycles after ensureSignedIn, not one long first paint.
       let attempt = 0;
       await expect(async () => {
         if (attempt++ > 0) {
           await page.reload();
           await ensureSignedIn(page, section);
         }
-        await expect(section).toBeVisible({ timeout: 60_000 });
+        await expect(section).toBeVisible({ timeout: 30_000 });
         await expect(section.getByRole("progressbar")).toHaveCount(0, {
-          timeout: 60_000,
+          timeout: 30_000,
         });
         await expect(icon).toBeVisible({ timeout: 15_000 });
       }).toPass({ timeout: 210_000, intervals: [5_000] });
