@@ -8,16 +8,27 @@ import {
   ROLES_PAGE_COMPONENTS,
   SEARCH_COMPONENTS,
 } from "./rbac-obj";
-import { UIhelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
+import {
+  LoginHelper,
+  UIhelper,
+} from "@red-hat-developer-hub/e2e-test-utils/helpers";
+import { RbacUser } from "../constants/users-and-groups";
+import { loginAs, SIGN_IN_HEADING } from "../utils/login";
 type PermissionPolicyType = "anyOf" | "not";
 
 export class RbacPO {
   private readonly page: Page;
   private readonly uiHelper: UIhelper;
+  private readonly user?: RbacUser;
 
-  constructor(page: Page, uiHelper: UIhelper) {
+  /**
+   * `user` is the account the page is signed in as. When given, a reload that
+   * lands on the sign-in page signs that user in again instead of failing.
+   */
+  constructor(page: Page, uiHelper: UIhelper, user?: RbacUser) {
     this.page = page;
     this.uiHelper = uiHelper;
+    this.user = user;
   }
 
   public async go(): Promise<void> {
@@ -83,8 +94,11 @@ export class RbacPO {
       );
       const returned = onRbacSubpage && (await this.returnViaHeaderTypeLink());
       if (!returned) {
+        // The `<nav>` container has no visible box of its own; check a link.
         const sidebarVisible = await this.page
-          .getByLabel("sidebar nav")
+          .getByRole("navigation", { name: "sidebar nav" })
+          .getByRole("link")
+          .first()
           .isVisible()
           .catch(() => false);
         if (sidebarVisible) {
@@ -92,6 +106,14 @@ export class RbacPO {
         } else {
           await this.go();
           await this.uiHelper.waitForLoad();
+          const signedOut = await this.page
+            .getByRole("heading", { name: SIGN_IN_HEADING })
+            .isVisible()
+            .catch(() => false);
+          if (signedOut && this.user) {
+            await loginAs(new LoginHelper(this.page), this.user);
+            await this.openRbacFromSidebar();
+          }
         }
       }
     }

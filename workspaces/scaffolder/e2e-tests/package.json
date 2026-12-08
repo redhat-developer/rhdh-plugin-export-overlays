@@ -7,11 +7,11 @@
     "node": ">=24",
     "yarn": ">=3"
   },
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "description": "E2E tests for scaffolder-backend-module-kubernetes",
   "scripts": {
     "test": "playwright test",
-    "test:secrets": "rhdh-e2e-secrets exec --profile ../../../e2e-secrets.profile.json --workspace scaffolder-backend-module-kubernetes -- playwright test",
+    "test:secrets": "rhdh-e2e-secrets exec --profile ../../../e2e-secrets.profile.json --workspace scaffolder -- playwright test",
     "report": "playwright show-report",
     "test:ui": "playwright test --ui",
     "test:headed": "playwright test --headed",

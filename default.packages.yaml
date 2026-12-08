@@ -94,6 +94,8 @@ packages:
     support: "generally-available"
   - package: '@backstage/plugin-events-backend-module-github'
     support: "tech-preview"
+  - package: '@backstage/plugin-events-backend-module-gitlab'
+    support: "tech-preview"
   - package: '@backstage/plugin-kubernetes'
     support: "generally-available"
   - package: '@backstage/plugin-kubernetes-backend'
@@ -132,7 +134,7 @@ packages:
     support: "generally-available"
   - package: '@red-hat-developer-hub/backstage-plugin-scaffolder-backend-module-orchestrator'
     support: "generally-available"
-  - package: '@roadiehq/scaffolder-backend-module-http-request'
+  - package: '@backstage-community/plugin-scaffolder-backend-module-http-request'
     support: "generally-available"
 
   - package: '@red-hat-developer-hub/backstage-plugin-scorecard'
