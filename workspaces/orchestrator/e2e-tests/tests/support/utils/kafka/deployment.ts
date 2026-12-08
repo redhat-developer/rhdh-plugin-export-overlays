@@ -327,13 +327,14 @@ spec:
           # Both probes use bash's /dev/tcp redirection, which is addressed as
           # /dev/tcp/<host>/<port>. Written with a colon the path is an ordinary
           # file and the probe always fails, so kubelet restarts Kafka while the
-          # suite is still using the broker.
+          # suite is still using the broker. Readiness requires the TLS listener
+          # the tests connect to, not just any open port.
           readinessProbe:
             exec:
               command:
                 - bash
                 - -c
-                - "echo >/dev/tcp/127.0.0.1/9093 || echo >/dev/tcp/127.0.0.1/9092"
+                - "echo >/dev/tcp/127.0.0.1/9093 && echo >/dev/tcp/127.0.0.1/9092"
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 5

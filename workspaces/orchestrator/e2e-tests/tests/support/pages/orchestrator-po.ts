@@ -9,10 +9,6 @@ import { ORCHESTRATOR_COMPONENTS } from "./orchestrator-obj.js";
 const workflowsTable = (page: Page) =>
   page.locator("#root div").filter({ hasText: "Workflows" }).nth(2);
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export class OrchestratorPO {
   constructor(
     private readonly page: Page,
@@ -234,6 +230,7 @@ export class OrchestratorPO {
   async runLockFlowAsEvent(
     attempts = 3,
     attemptTimeoutMs = 90_000,
+    recoveryTimeoutMs = 120_000,
   ): Promise<void> {
     await this.openLockFlowWorkflowFromSidebar();
     await this.runWorkflowInDetailsPage();
@@ -259,9 +256,34 @@ export class OrchestratorPO {
         if (attempt === attempts) {
           throw err;
         }
-        await sleep(20_000);
+        try {
+          await this.waitForKafkaClientRecovery(recoveryTimeoutMs);
+        } catch (recoveryError) {
+          // The broker is still unreachable, but the retry itself is bounded by
+          // attemptTimeoutMs, so keep going and let the last attempt decide.
+          console.warn(
+            `[Run as Event] Kafka client not recovered within ${recoveryTimeoutMs}ms, retrying anyway: ${
+              recoveryError instanceof Error
+                ? recoveryError.message
+                : String(recoveryError)
+            }`,
+          );
+        }
       }
     }
+  }
+
+  /**
+   * Readiness condition for a retry: the orchestrator plugin keeps a live
+   * connection to the broker and renders an alert while it is down, so waiting
+   * for that alert to disappear is the broker-reachable signal. Polling it beats
+   * a fixed delay, which retries into the same failure or waits longer than the
+   * broker needed.
+   */
+  private async waitForKafkaClientRecovery(timeoutMs: number): Promise<void> {
+    await expect(
+      ORCHESTRATOR_COMPONENTS.kafkaClientError(this.page),
+    ).toHaveCount(0, { timeout: timeoutMs });
   }
 
   async runGreetingWorkflow(
