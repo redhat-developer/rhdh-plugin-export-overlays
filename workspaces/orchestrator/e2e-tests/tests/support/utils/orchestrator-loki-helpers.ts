@@ -491,10 +491,8 @@ export async function waitForLokiWorkflowLogs(
   const token = await resolveOpenShiftAuthToken();
   const clusterUrl = await resolveLokiUrlFromCluster();
   const envUrl = process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
-  // The Loki API probe only speaks https. When the substrate was deployed
-  // earlier (SKIP_ORCHESTRATOR_DEPLOY=true) LOKI_BASE_URL defaults to the
-  // in-cluster http gateway, which is not probeable, so prefer an https
-  // candidate and keep the env value only as a last resort.
+  // The probe only speaks https, while LOKI_BASE_URL defaults to the in-cluster
+  // http gateway, so prefer a cluster-derived https candidate.
   const baseUrl =
     (envUrl.startsWith("https://") ? envUrl : undefined) ||
     clusterUrl?.replace(/\/+$/, "") ||

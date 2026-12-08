@@ -235,9 +235,8 @@ export class OrchestratorPO {
     await this.openLockFlowWorkflowFromSidebar();
     await this.runWorkflowInDetailsPage();
 
-    // The broker is a fresh deployment in this namespace, so a restart or a
-    // slow backend reconnect shows up as a missing run status rather than an
-    // error. Retry the event a few times before reporting a locator failure.
+    // The broker is a fresh deployment, so a reconnect delay shows up as a
+    // missing run status rather than an error.
     for (let attempt = 1; attempt <= attempts; attempt++) {
       await this.clickRunAsEvent();
       try {
@@ -259,8 +258,6 @@ export class OrchestratorPO {
         try {
           await this.waitForKafkaClientRecovery(recoveryTimeoutMs);
         } catch (recoveryError) {
-          // The broker is still unreachable, but the retry itself is bounded by
-          // attemptTimeoutMs, so keep going and let the last attempt decide.
           console.warn(
             `[Run as Event] Kafka client not recovered within ${recoveryTimeoutMs}ms, retrying anyway: ${
               recoveryError instanceof Error
@@ -274,11 +271,8 @@ export class OrchestratorPO {
   }
 
   /**
-   * Readiness condition for a retry: the orchestrator plugin keeps a live
-   * connection to the broker and renders an alert while it is down, so waiting
-   * for that alert to disappear is the broker-reachable signal. Polling it beats
-   * a fixed delay, which retries into the same failure or waits longer than the
-   * broker needed.
+   * The plugin renders an alert while its Kafka connection is down, so waiting
+   * for that alert to clear is the broker-reachable signal for the next retry.
    */
   private async waitForKafkaClientRecovery(timeoutMs: number): Promise<void> {
     await expect(
@@ -299,8 +293,7 @@ export class OrchestratorPO {
     await this.page.getByLabel("Language").click();
     await this.page.getByRole("option", { name: language }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    // exact: the submit button is "Run", and the Kafka/event-enabled UI also
-    // renders a "Run as Event" button that a substring match would hit.
+    // exact: with Kafka configured the dialog also renders "Run as Event".
     await this.page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(
       this.page.getByText(`${status}`, { exact: true }).first(),
@@ -352,7 +345,6 @@ export class OrchestratorPO {
     await this.page.getByLabel(/switch/i).click();
     await this.page.getByRole("option", { name: input }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    // exact: with Kafka configured the run dialog also renders "Run as Event".
     await this.page.getByRole("button", { name: "Run", exact: true }).click();
   }
 
@@ -627,10 +619,8 @@ export class OrchestratorPO {
       this.page,
     );
     const startOver = ORCHESTRATOR_COMPONENTS.startOverButton(this.page);
-    // `.or()` is strict: a completed run can render two artifacts at once
-    // ("View in catalog" and "Open workflow run"), which makes the bare
-    // locator ambiguous rather than absent. Pin to the first match so the
-    // assertion still means "at least one completion artifact is visible".
+    // `.or()` is strict, and a completed run can render two of these at once,
+    // so pin the first match.
     return viewInCatalog.or(openWorkflowRun).or(startOver).first();
   }
 

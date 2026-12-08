@@ -10,7 +10,7 @@ L4b coverage for cloud-event workflow execution ([RHIDP-16050](https://redhat.at
 2. Patches RHDH `app-config-rhdh` with `orchestrator.kafka` pointing at the TLS bootstrap and restarts RHDH (scale 0→1)
 3. Deploys `lock-flow` from [orchestrator-demo `08_kafka_events/callback-flow`](https://github.com/rhdhorchestrator/orchestrator-demo/tree/main/08_kafka_events/callback-flow), with its bootstrap patched to the plaintext port
 4. Runs `openssl s_client` from inside the RHDH pod and asserts the handshake reaches TLS 1.3 with the hybrid `X25519MLKEM768` group
-5. Asserts UI **Run as Event** produces a live run (**Running** or **Completed**). The Run submit is waited for until the workflow is indexed: while SonataFlow's data index is still catching up the plugin renders the button disabled as "Unavailable workflow", and the attempt is retried with the plugin's Kafka client error logged each time
+5. Asserts UI **Run as Event** produces a live run (**Running** or **Completed**). The Run submit is waited for until the workflow is indexed — while SonataFlow's data index is catching up the plugin renders it as "Unavailable workflow" — and the attempt is retried with the Kafka client error logged each time
 
 ### How to run locally
 

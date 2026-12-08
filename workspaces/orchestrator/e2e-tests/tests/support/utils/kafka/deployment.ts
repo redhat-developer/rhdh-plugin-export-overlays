@@ -1,8 +1,5 @@
-// Deploys the TLS 1.3 / PQC-capable Kafka broker used by the orchestrator
-// "Run as Event" tests. Talks to the cluster through oc/kubectl directly
-// instead of the utils KubernetesClientHelper/zx helpers. Workspace-local
-// because the published @red-hat-developer-hub/e2e-test-utils package does not
-// expose Kafka helpers.
+// Deploys the TLS 1.3 / PQC-capable Kafka peer for the orchestrator lane using
+// oc/kubectl directly: e2e-test-utils has no Kafka helpers.
 import { execFileSync } from "node:child_process";
 
 import { DEFAULT_KAFKA_CONFIG } from "./constants.js";
@@ -54,9 +51,6 @@ function isReady(pod: Pod): boolean {
   );
 }
 
-/**
- * Kafka UBI 10.2 helper for Post-Quantum (PQC) TLS 1.3 e2e testing.
- */
 export class KafkaDeployment {
   public deploymentConfig: KafkaDeploymentConfig;
   public bootstrapUrl = "";
@@ -324,11 +318,9 @@ spec:
               containerPort: 9093
             - name: controller
               containerPort: 9094
-          # Both probes use bash's /dev/tcp redirection, which is addressed as
-          # /dev/tcp/<host>/<port>. Written with a colon the path is an ordinary
-          # file and the probe always fails, so kubelet restarts Kafka while the
-          # suite is still using the broker. Readiness requires the TLS listener
-          # the tests connect to, not just any open port.
+          # bash's TCP redirection is /dev/tcp/<host>/<port>; with a colon the
+          # path is an ordinary file and the probe always fails. Readiness needs
+          # the TLS listener the tests connect to, not just any open port.
           readinessProbe:
             exec:
               command:

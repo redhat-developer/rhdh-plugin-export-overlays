@@ -17,8 +17,7 @@ What the image provides:
   endpoint the handshake test probes), `CONTROLLER` 9094.
 
 Readiness and liveness probes are defined in the Deployment manifest in
-`../deployment.ts` and check those listeners directly, so the image needs no
-probe scripts of its own.
+`../deployment.ts`, so the image needs no probe scripts of its own.
 
 ## Build and publish
 
@@ -28,10 +27,9 @@ probe scripts of its own.
 
 The Kafka tarball is downloaded on demand and must not be committed.
 
-`build-image.sh` prints the image ID, which is the manifest digest. Pin it in
-`../constants.ts` (`imageDigest`) so the CI lane cannot drift to a rebuilt tag:
-a `:latest` tag can be repushed at any time and the failure then looks like a
-flaky test rather than a changed image.
+`build-image.sh` prints the image ID, which is the manifest digest. Pin it as
+`imageDigest` in `../constants.ts`: a `:latest` tag can be repushed, and the
+failure then looks like a flaky test rather than a changed image.
 
 ## Current reference
 

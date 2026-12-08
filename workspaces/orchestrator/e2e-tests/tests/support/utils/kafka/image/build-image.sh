@@ -1,17 +1,11 @@
 #!/usr/bin/env bash
 #
-# Build the Kafka + OpenSSL 3.5.x / Java 25 image used by the orchestrator
-# PQC TLS lane, and optionally push it to a registry.
+# Build the Kafka + OpenSSL 3.5.x / Java 25 image used by the orchestrator PQC
+# TLS lane, and optionally push it to a registry.
 #
-# Usage:
 #   ./build-image.sh [--push] [--tag <image>] [--platform <platform>]
 #
-# Examples:
-#   ./build-image.sh
-#   ./build-image.sh --push --tag quay.io/redhat-developer/rhdh-e2e-kafka-pq:1.0
-#
-# The Kafka tarball is downloaded into this directory if it is not present and
-# is not committed; keep it out of git.
+# The Kafka tarball is downloaded into this directory if missing; keep it out of git.
 #
 set -euo pipefail
 
@@ -55,9 +49,8 @@ done
 echo "==> Checking Kafka tarball (${TARBALL})..."
 if [[ ! -f "${TARBALL}" ]]; then
   echo "==> Downloading Kafka ${KAFKA_VERSION} from Apache archive..."
-  # -L follows redirects, so pin the protocol: a redirect cannot downgrade to
-  # http, and -f makes an HTTP error fail the script instead of writing a
-  # truncated tarball.
+  # -f fails on an HTTP error instead of writing a truncated tarball, and
+  # --proto pins https so a redirect cannot downgrade.
   curl -f -C - -L \
     --proto '=https' \
     --tlsv1.2 \

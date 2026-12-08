@@ -1,6 +1,4 @@
-// Kafka deployment types for the orchestrator workspace. Workspace-local
-// because the published @red-hat-developer-hub/e2e-test-utils package does not
-// expose Kafka helpers.
+// Kafka deployment types for the orchestrator workspace.
 export interface KafkaDeploymentOptions {
   releaseName?: string;
   imageRepository?: string;

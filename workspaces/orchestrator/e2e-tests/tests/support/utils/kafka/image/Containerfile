@@ -1,6 +1,5 @@
-# Kafka on UBI 10.2 with OpenSSL 3.5.x for the Post-Quantum (PQ) TLS e2e lane.
-# UBI 10.2 ships OpenSSL 3.5.x natively (ML-KEM capable), and Java 25 provides
-# the X25519MLKEM768 JSSE key agreement used by the Kafka TLS listener.
+# Kafka on UBI 10.2 for the PQC TLS lane: OpenSSL 3.5.x and Java 25 both support
+# X25519MLKEM768, which the stock Kafka images do not.
 
 FROM registry.access.redhat.com/ubi10/ubi:10.2 AS build
 
