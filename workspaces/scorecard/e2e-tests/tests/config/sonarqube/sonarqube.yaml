@@ -76,7 +76,7 @@ spec:
               type: RuntimeDefault
           resources:
             # Three JVMs at up to 512m heap each plus off-heap memory; 2Gi was
-            # OOMKilled while serving the scorecard's first metric pull.
+            # OOMKilled while the compute engine processed a report.
             requests:
               memory: 2Gi
               cpu: 200m
