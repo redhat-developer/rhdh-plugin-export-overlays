@@ -1,0 +1,14 @@
+diff --git a/plugins/catalog-backend-module-extensions/package.json b/plugins/catalog-backend-module-extensions/package.json
+index e0df6f058..5355b8cda 100644
+--- a/plugins/catalog-backend-module-extensions/package.json
++++ b/plugins/catalog-backend-module-extensions/package.json
+@@ -52,7 +52,8 @@
+     "@backstage/backend-test-utils": "^1.12.0",
+     "@backstage/cli": "^0.36.8",
+     "@types/glob": "^8.1.0",
+-    "@types/js-yaml": "^4.0.9"
++    "@types/js-yaml": "^4.0.9",
++    "@types/semver": "^7.5.0"
+   },
+   "files": [
+     "dist"
