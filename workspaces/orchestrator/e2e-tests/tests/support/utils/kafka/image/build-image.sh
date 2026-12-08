@@ -68,13 +68,21 @@ docker buildx build \
   -f Containerfile \
   .
 
-echo "==> Image ID (manifest digest to pin in kafka/constants.ts):"
+echo "==> Local image ID (not the digest the registry resolves):"
 docker image inspect "${TAG}" --format '{{.Id}}'
 
 if [[ "${DO_PUSH}" == "true" ]]; then
   echo "==> Pushing ${TAG}..."
-  docker push "${TAG}"
-  echo "==> Pushed: ${TAG}"
+  push_out="$(docker push "${TAG}")"
+  printf '%s\n' "${push_out}"
+  # `docker push` reports the manifest digest the registry serves. That is the
+  # value to pin, not the local image ID, which differs.
+  digest="$(printf '%s\n' "${push_out}" \
+    | sed -n 's/.*digest: \(sha256:[a-f0-9]*\).*/\1/p' | tail -1)"
+  if [[ -n "${digest}" ]]; then
+    echo "==> Manifest digest to pin in kafka/constants.ts: ${digest}"
+  fi
 else
-  echo "==> Not pushed. Pass --push to publish the image."
+  echo "==> Not pushed. Pass --push to publish the image: the digest to pin only"
+  echo "    exists once the registry has the manifest."
 fi

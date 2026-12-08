@@ -27,9 +27,10 @@ Readiness and liveness probes are defined in the Deployment manifest in
 
 The Kafka tarball is downloaded on demand and must not be committed.
 
-`build-image.sh` prints the image ID, which is the manifest digest. Pin it as
+`build-image.sh --push` prints the manifest digest the registry serves. Pin it as
 `imageDigest` in `../constants.ts`: a `:latest` tag can be repushed, and the
-failure then looks like a flaky test rather than a changed image.
+failure then looks like a flaky test rather than a changed image. The local image
+ID printed by the build is not that digest, so pull the value from the push output.
 
 ## Current reference
 

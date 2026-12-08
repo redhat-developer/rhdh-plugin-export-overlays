@@ -6,7 +6,7 @@ export const DEFAULT_KAFKA_CONFIG = {
   imageRepository: "quay.io/aandriienko/kafka-ubi10.2",
   imageTag: "latest",
   imageDigest:
-    "sha256:e34e1ef00e93f3a1f755eb28c10c8adf28eda32a2fce319cc3654bf6104b429c",
+    "sha256:31bf498ed18b77a50dba0a93917353ab2e06c23677afbbdbb4b2b68348af4494",
   plainPort: 9092,
   tlsPort: 9093,
   controllerPort: 9094,
