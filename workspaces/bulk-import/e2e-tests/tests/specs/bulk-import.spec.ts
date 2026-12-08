@@ -119,13 +119,18 @@ spec:
       await expect(
         page.getByText("Source control tool", { exact: true }),
       ).toBeVisible();
-      await page
+      // The accordion collapse animates the layout after aria-expanded flips;
+      // re-hover until the icon has settled and the MUI tooltip opens.
+      const approvalHelpIcon = page
         .getByLabel("Importing requires approval.")
-        .getByTestId("HelpOutlineIcon")
-        .hover();
-      await expect(
-        page.getByRole("tooltip", { name: "Importing requires approval." }),
-      ).toBeVisible();
+        .getByTestId("HelpOutlineIcon");
+      const approvalTooltip = page.getByRole("tooltip", {
+        name: "Importing requires approval.",
+      });
+      await expect(async () => {
+        await approvalHelpIcon.hover();
+        await expect(approvalTooltip).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
       await bulkImport.expectGithubProviderChecked();
       await selectGitLabAndRejectLogin(page);
       await bulkImport.selectGithubProvider();
