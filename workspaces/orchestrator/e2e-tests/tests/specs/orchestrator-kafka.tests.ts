@@ -15,6 +15,7 @@ import {
   globalWorkflowPolicies,
   type PolicySpec,
 } from "../support/utils/test-helpers.js";
+import { waitForKafkaPeerReady } from "../support/utils/kafka/deployment.js";
 import { createDataIndexGuard } from "../support/utils/orchestrator-workflow-helpers.js";
 
 const ensureDataIndexOrSkip = createDataIndexGuard();
@@ -55,7 +56,10 @@ export function registerOrchestratorKafkaTests(): void {
       );
     });
 
-    test("Verify RHDH establishes Post-Quantum (PQC) TLS 1.3 handshake with Kafka broker", ({
+    // Hub pod -> broker over a dedicated openssl socket. This proves the peer
+    // can negotiate the hybrid group; the plugin's own Kafka connection is a
+    // separate socket and is only covered by the Run as Event test below.
+    test("Kafka peer negotiates a Post-Quantum (PQC) TLS 1.3 handshake with the hub pod", ({
       rhdh,
     }) => {
       const namespace = rhdh.deploymentConfig.namespace;
@@ -84,10 +88,14 @@ export function registerOrchestratorKafkaTests(): void {
       expect(negotiated?.toLowerCase()).toBe(group.toLowerCase());
     });
 
+    // The bootstrap is the SSL listener (9093), so this also proves the plugin's
+    // TLS connection reaches the broker; the key exchange group Java picked on
+    // that socket is not asserted here.
     // Assertions live in OrchestratorPO.runLockFlowAsEvent / verifyEventTriggeredOrRunVisible.
     // eslint-disable-next-line playwright/expect-expect
     test("Run lock-flow as Event and verify trigger", async ({
       page,
+      rhdh,
       loginHelper,
       uiHelper,
     }, testInfo) => {
@@ -105,7 +113,10 @@ export function registerOrchestratorKafkaTests(): void {
         kafkaRbacPolicies(),
       );
       try {
-        await orchestratorPo.runLockFlowAsEvent();
+        await orchestratorPo.runLockFlowAsEvent({
+          waitForBrokerReady: () =>
+            waitForKafkaPeerReady(rhdh.deploymentConfig.namespace),
+        });
       } finally {
         await deleteRoleAndPolicies(apiToken, KAFKA_RBAC_ROLE);
       }
