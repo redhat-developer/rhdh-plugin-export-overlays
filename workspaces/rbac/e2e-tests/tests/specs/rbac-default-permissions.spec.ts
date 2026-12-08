@@ -64,7 +64,7 @@ test.describe("Check default RBAC permissions", () => {
   }) => {
     await loginAs(loginHelper, RBAC_DESCRIPTIVE_USERS.rbacAdmin);
 
-    rbacPO = new RbacPO(page, uiHelper);
+    rbacPO = new RbacPO(page, uiHelper, RBAC_DESCRIPTIVE_USERS.rbacAdmin);
 
     await rbacPO.navigateToRBACPage();
     await uiHelper.waitForLoad();

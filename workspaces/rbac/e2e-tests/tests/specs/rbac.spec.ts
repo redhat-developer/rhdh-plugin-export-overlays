@@ -45,7 +45,7 @@ test.describe("RBAC plugin", () => {
     uiHelper: UIhelper;
     loginHelper: LoginHelper;
   }) {
-    rbacPO = new RbacPO(page, uiHelper);
+    rbacPO = new RbacPO(page, uiHelper, RBAC_DESCRIPTIVE_USERS.rbacAdmin);
     await loginAs(loginHelper, RBAC_DESCRIPTIVE_USERS.rbacAdmin);
     await rbacPO.navigateToRBACPage();
   }
