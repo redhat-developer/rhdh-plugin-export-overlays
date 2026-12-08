@@ -7,62 +7,46 @@ import {
   prepareSelfHostedGitLabParentGroup,
   runGitLabCleanupSafely,
 } from "../../support/gitlab/common-test-setup.js";
-import {
-  deleteGitLabDiscoverySharedState,
-  readGitLabDiscoverySharedState,
-  requireGitLabDiscoverySharedState,
-  writeGitLabDiscoverySharedState,
-} from "../../support/gitlab/discovery-test-setup.js";
 
 /** Static token from tests/config/gitlab-discovery/app-config-rhdh.yaml */
 const CATALOG_TOKEN = "gitlab-discovery-e2e-token";
 
 test.describe("gitlab discovery UI tests", () => {
   let entityName: string;
-  let playwrightProjectName: string;
+  let projectId: number | undefined;
   let rhdhUrl: string;
 
-  test.beforeAll(async ({ rhdh }, testInfo) => {
-    playwrightProjectName = testInfo.project.name;
+  test.beforeAll(async ({ rhdh }) => {
     const testPrefix = bootstrapSelfHostedGitLabApiClient();
     // Stale-resource cleanup and project creation run before deploy() raises
     // the timeout, so give them room of their own.
     test.setTimeout(600_000);
 
-    // runOnce + shared state: a restarted worker (e.g. on a retry) reuses the
-    // project the first worker created instead of creating a second one.
-    await test.runOnce(
-      `gitlab-discovery-setup-${playwrightProjectName}`,
-      async () => {
-        const parent = await prepareSelfHostedGitLabParentGroup();
-        const name = `${testPrefix}-discovery`;
-        const createdProjectId = await GitLabApiHelper.createProject(
-          parent.parentGroupId,
-          name,
-        );
-        await GitLabApiHelper.createFile(
-          createdProjectId,
-          "catalog-info.yaml",
-          `apiVersion: backstage.io/v1alpha1
+    // Not under test.runOnce: when a test fails, Playwright runs afterAll in
+    // the failing worker before restarting it, so the project is already
+    // deleted by the time the retry's worker gets here. Each worker creates
+    // its own; the provider rescans the group every minute, so one created
+    // after deploy() is still discovered.
+    const parent = await prepareSelfHostedGitLabParentGroup();
+    entityName = `${testPrefix}-discovery`;
+    projectId = await GitLabApiHelper.createProject(
+      parent.parentGroupId,
+      entityName,
+    );
+    await GitLabApiHelper.createFile(
+      projectId,
+      "catalog-info.yaml",
+      `apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: ${name}
+  name: ${entityName}
   description: My Description
 spec:
   type: website
   lifecycle: experimental
   owner: guests`,
-          `Add catalog-info.yaml for ${name}`,
-        );
-        writeGitLabDiscoverySharedState(playwrightProjectName, {
-          entityName: name,
-          projectId: createdProjectId,
-        });
-      },
+      `Add catalog-info.yaml for ${entityName}`,
     );
-    entityName = requireGitLabDiscoverySharedState(
-      playwrightProjectName,
-    ).entityName;
 
     await rhdh.configure({
       auth: "guest",
@@ -81,13 +65,11 @@ spec:
   });
 
   test.afterAll(async () => {
-    const state = readGitLabDiscoverySharedState(playwrightProjectName);
     await runGitLabCleanupSafely(async () => {
-      if (state?.projectId) {
-        await GitLabApiHelper.deleteProject(state.projectId, true);
+      if (projectId) {
+        await GitLabApiHelper.deleteProject(projectId, true);
       }
     });
-    deleteGitLabDiscoverySharedState(playwrightProjectName);
     await GitLabApiHelper.dispose();
     await CatalogApiHelper.dispose();
   });
