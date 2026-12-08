@@ -1,0 +1,24 @@
+diff --git a/plugins/orchestrator-form-widgets/package.json b/plugins/orchestrator-form-widgets/package.json
+index bc51218..fe5fe70 100644
+--- a/plugins/orchestrator-form-widgets/package.json
++++ b/plugins/orchestrator-form-widgets/package.json
+@@ -68,6 +68,7 @@
+     "@backstage/core-plugin-api": "^1.13.0",
+     "@backstage/frontend-plugin-api": "^1.0.0",
+     "@backstage/types": "^1.2.2",
++    "@mui/icons-material": "^5.17.1",
+     "@red-hat-developer-hub/backstage-plugin-orchestrator-common": "workspace:^",
+     "@red-hat-developer-hub/backstage-plugin-orchestrator-form-api": "workspace:^",
+     "@red-hat-developer-hub/backstage-plugin-orchestrator-form-react": "workspace:^",
+diff --git a/yarn.lock b/yarn.lock
+index 7cc885e..6dd8b11 100644
+--- a/yarn.lock
++++ b/yarn.lock
+@@ -9946,6 +9946,7 @@ __metadata:
+     "@backstage/core-plugin-api": "npm:^1.13.0"
+     "@backstage/frontend-plugin-api": "npm:^1.0.0"
+     "@backstage/types": "npm:^1.2.2"
++    "@mui/icons-material": "npm:^5.17.1"
+     "@red-hat-developer-hub/backstage-plugin-orchestrator-common": "workspace:^"
+     "@red-hat-developer-hub/backstage-plugin-orchestrator-form-api": "workspace:^"
+     "@red-hat-developer-hub/backstage-plugin-orchestrator-form-react": "workspace:^"
