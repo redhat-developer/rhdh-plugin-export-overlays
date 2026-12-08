@@ -55,7 +55,12 @@ export function getRhdhPodName(
     : [HUB_POD_SELECTORS.helm, HUB_POD_SELECTORS.operator];
 
   for (const labelSelector of selectors) {
-    const podName = execFileSync(
+    // `{.items[*]}` instead of `{.items[0]}`: when the selector matches nothing,
+    // oc prints nothing and exits 0, so the loop can try the next selector.
+    // Indexing the empty list makes oc exit 1 and the lookup throws before the
+    // operator selector is reached. A genuine oc failure still throws here, so
+    // the real cause is not reported as "no hub pod found".
+    const [podName] = execFileSync(
       ocBin(),
       [
         "get",
@@ -65,10 +70,12 @@ export function getRhdhPodName(
         "-l",
         labelSelector,
         "-o",
-        "jsonpath={.items[0].metadata.name}",
+        "jsonpath={.items[*].metadata.name}",
       ],
       { encoding: "utf-8" },
-    ).trim();
+    )
+      .split(/\s+/)
+      .filter(Boolean);
     if (podName) {
       return podName;
     }
