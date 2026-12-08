@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-scaffolder-backend-module-kubernetes"
   # Tag: bs_1.54.9__2.21.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-kubernetes@sha256:098fc2087a141b179436df5d62bd83f487fc2b55c89c36a4443b2297a9124f86"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-kubernetes@sha256:90e62ef52cfbfcb3e82446cc48b164f694f57ca76f8111394be743c5d102e599"
   version: 2.21.0
   backstage:
     role: backend-plugin-module

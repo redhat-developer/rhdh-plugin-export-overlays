@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-scaffolder-backend-module-quay"
   # Tag: bs_1.54.9__2.22.1
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-quay@sha256:c1fd318646471f6fdb3c35f2435555fce0b3e8c54d9c8723df5f47eba39b3337"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-quay@sha256:21c812da07a5a15b4b99336c7766259600a8ccca01e284718f56ca9187942558"
   version: 2.22.1
   backstage:
     role: backend-plugin-module

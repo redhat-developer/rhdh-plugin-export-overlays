@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-scorecard"
   # Tag: bs_1.54.9__4.5.2
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard@sha256:2a0c4c1640216b2a836f142cf8529ee4163b8d0ff19463ed16aa1572d204400b"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard@sha256:dd4aefe7530893358094d95f0bdcedaebda0f3d3d9785777497c7d8def0c143c"
   version: 4.5.2
   backstage:
     role: frontend-plugin

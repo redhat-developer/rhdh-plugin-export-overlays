@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-techdocs"
   # Tag: bs_1.54.9__1.18.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-techdocs@sha256:ff09af195401c5afd05d3597a5b5b7482139a8fd97fc317fee3d4f8861eee4ff"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-techdocs@sha256:e69a92fa4a0b19d333b2a7da6e05db14d03736ddadbd84b5b8264eb40332426c"
   version: 1.18.0
   backstage:
     role: frontend-plugin

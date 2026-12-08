@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-scaffolder-backend-module-sonarqube"
   # Tag: bs_1.54.9__2.17.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube@sha256:d0729e9b9e9bc4f5ff97d79639ff72ed7b5317a108fad4b55ec636c886a240d9"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-sonarqube@sha256:8a32ed9a31e78b590ee55942a9484e3e6972c1b58688306dedc7ae0611909638"
   version: 2.17.0
   backstage:
     role: backend-plugin-module
