@@ -45,8 +45,11 @@ test.describe("Test Kubernetes Actions plugin", () => {
         63,
       );
     const templateTitle = "Create a kubernetes namespace";
-    // NFS app uses the scaffolder's default heading ("Create").
-    await uiHelper.verifyHeading("Create");
+    // Assert on the template card itself so a missing template (e.g. a broken
+    // catalog location) is reported as such, not as a missing page heading.
+    await expect(
+      page.getByRole("heading", { name: templateTitle }).first(),
+    ).toBeVisible({ timeout: 30_000 });
     // Wait for the specific template card title to be visible (more specific than article,
     // avoids matching sidebar navigation which also contains template names)
     await expect(async () => {
