@@ -67,23 +67,25 @@ test("parses Loki query_range streams into log lines", () => {
 test("canary passes once Loki returns the exact marker and deletes the pod", async () => {
   const { oc, calls } = recordingOc();
   const queries = [];
-  let attempt = 0;
   await runLokiIngestionCanary(
     canaryOptions({
       oc,
+      attempts: 1,
       query: async (query) => {
         queries.push(query);
-        attempt++;
-        return attempt < 2 ? [] : [{ labels: {}, line: MARKER }];
+        return queries.length > 1 ? [{ labels: {}, line: MARKER }] : [];
       },
     }),
   );
 
-  assert.equal(attempt, 2);
-  assert.equal(
-    queries[0],
-    `{kubernetes_namespace_name="orch", kubernetes_pod_name="${POD}"} |= "${MARKER}"`,
+  assert.deepEqual(
+    queries.map((query) => query.split(" |= ")[0]),
+    [
+      `{kubernetes_namespace_name="orch", kubernetes_pod_name="${POD}"}`,
+      `{kubernetes_namespace_name="orch"}`,
+    ],
   );
+  assert.ok(queries.every((query) => query.endsWith(`|= "${MARKER}"`)));
   const run = calls.find((args) => args[0] === "run");
   assert.ok(run.includes(POD));
   assert.ok(run.includes(`--env=LOKI_CANARY_MARKER=${MARKER}`));
@@ -91,6 +93,56 @@ test("canary passes once Loki returns the exact marker and deletes the pod", asy
     "delete",
     "pod",
     POD,
+    "-n",
+    "orch",
+    "--ignore-not-found",
+    "--wait=false",
+  ]);
+});
+
+test("canary retries with a new pod when an attempt finds no marker", async () => {
+  const { calls } = recordingOc();
+  const logMessages = [];
+  let runs = 0;
+  let marker = "";
+
+  await runLokiIngestionCanary({
+    namespace: "orch",
+    timeoutMs: 20_000,
+    pollMs: 10_000,
+    log: (message) => logMessages.push(message),
+    ...fakeClock(),
+    oc: (args) => {
+      calls.push(args);
+      if (args[0] === "run") {
+        runs += 1;
+        marker = args
+          .find((arg) => arg.startsWith("--env=LOKI_CANARY_MARKER="))
+          .replace("--env=LOKI_CANARY_MARKER=", "");
+      }
+      return "";
+    },
+    // Only the second pod's logs reach Loki.
+    query: async () => (runs > 1 ? [{ labels: {}, line: marker }] : []),
+  });
+
+  const podNames = calls
+    .filter((args) => args[0] === "run")
+    .map((args) => args[1]);
+  assert.equal(podNames.length, 2);
+  assert.notEqual(podNames[0], podNames[1]);
+  assert.ok(
+    logMessages.some((message) => /attempt 1 failed; retrying/.test(message)),
+  );
+  assert.ok(
+    logMessages.some((message) =>
+      message.includes(`Loki returned canary marker ${marker}`),
+    ),
+  );
+  assert.deepEqual(calls.at(-1), [
+    "delete",
+    "pod",
+    podNames[1],
     "-n",
     "orch",
     "--ignore-not-found",
@@ -163,6 +215,7 @@ test("canary aborts stalled Loki requests and still times out and deletes the po
     runLokiIngestionCanary(
       canaryOptions({
         oc,
+        attempts: 1,
         requestTimeoutMs: 5,
         // Never settles on its own; only the abort signal can end it.
         query: (_query, _lookback, _limit, signal) => {
@@ -173,7 +226,8 @@ test("canary aborts stalled Loki requests and still times out and deletes the po
     ),
     /last query error: Loki query timed out after 5ms/,
   );
-  assert.equal(signals.length, 3);
+  // Three polls x three selector candidates.
+  assert.equal(signals.length, 9);
   assert.ok(signals.every((signal) => signal?.aborted));
   assert.equal(calls.at(-1)[0], "delete");
 });

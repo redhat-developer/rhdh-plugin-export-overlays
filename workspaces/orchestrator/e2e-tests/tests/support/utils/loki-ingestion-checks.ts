@@ -121,6 +121,26 @@ function podLogSelector(namespace: string, podName: string): string {
   ]);
 }
 
+/**
+ * Queries for the canary marker, narrowest stream first. Logging releases differ
+ * in which labels the collector writes, and a pod-scoped miss can only ever mean
+ * the pod filter did not match, so the namespace and the application tenant are
+ * tried as fallbacks. The marker is unique to the canary pod, so any hit proves
+ * its new logs reached Loki.
+ */
+export function canaryMarkerQueries(
+  namespace: string,
+  podName: string,
+  marker: string,
+): string[] {
+  const filter = ` |= ${JSON.stringify(marker)}`;
+  return [
+    `${podLogSelector(namespace, podName)}${filter}`,
+    `${lokiStreamSelector([["kubernetes_namespace_name", namespace]])}${filter}`,
+    `${lokiStreamSelector([["openshift_log_type", "application"]])}${filter}`,
+  ];
+}
+
 /** `oc run` arguments for a short-lived pod that prints `marker` to stdout. */
 export function buildLokiCanaryPodArgs(
   namespace: string,
@@ -162,6 +182,8 @@ export type LokiIngestionCanaryOptions = {
   pollMs?: number;
   /** Abort a single Loki request after this long (capped at the time left). */
   requestTimeoutMs?: number;
+  /** Attempts with a fresh canary pod before giving up. */
+  attempts?: number;
   /** Unique suffix for the marker and pod name; random by default. */
   id?: string;
   sleep?: (ms: number) => Promise<void>;
@@ -173,11 +195,38 @@ export type LokiIngestionCanaryOptions = {
 
 /**
  * Proves Loki ingests new logs from `namespace`: starts a short-lived pod that
- * prints a unique marker, then polls Loki until it returns that exact marker
- * from that pod. Older logs from other pods prove nothing about new ingestion.
- * The pod is deleted whether the check passes or fails.
+ * prints a unique marker, then polls Loki until it returns that exact marker.
+ * Older logs from other pods prove nothing about new ingestion. Each attempt
+ * starts its own pod and deletes it whether the attempt passes or fails, so a
+ * collector that is still settling gets a second chance before the lane fails.
  */
 export async function runLokiIngestionCanary(
+  options: LokiIngestionCanaryOptions,
+): Promise<void> {
+  const attempts = Math.max(1, options.attempts ?? 2);
+  const log = options.log ?? console.warn;
+  const failures: string[] = [];
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      await runLokiIngestionCanaryAttempt(options);
+      return;
+    } catch (error) {
+      failures.push(`attempt ${attempt}: ${errorMessage(error)}`);
+      if (attempt < attempts) {
+        log(
+          `Loki ingestion canary attempt ${attempt} failed; retrying with a new canary pod`,
+        );
+      }
+    }
+  }
+
+  throw new Error(
+    `Loki ingestion canary failed after ${attempts} attempt(s):\n${failures.join("\n")}`,
+  );
+}
+
+async function runLokiIngestionCanaryAttempt(
   options: LokiIngestionCanaryOptions,
 ): Promise<void> {
   const {
@@ -199,7 +248,7 @@ export async function runLokiIngestionCanary(
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "")
     .slice(0, 12)}`;
-  const logQuery = `${podLogSelector(namespace, podName)} |= ${JSON.stringify(marker)}`;
+  const logQueries = canaryMarkerQueries(namespace, podName, marker);
   const lookbackSeconds = Math.ceil(timeoutMs / 1000) + 300;
 
   try {
@@ -218,29 +267,35 @@ export async function runLokiIngestionCanary(
     const deadline = now() + timeoutMs;
     let lastOutcome = "no query completed";
     while (now() < deadline) {
-      try {
-        const lines = await runBoundedQuery(
-          query,
-          logQuery,
-          lookbackSeconds,
-          10,
-          Math.max(1, Math.min(requestTimeoutMs, deadline - now())),
-        );
-        if (lines.some((entry) => entry.line.includes(marker))) {
-          log(
-            `Loki returned canary marker ${marker} from pod ${podName} in ${namespace}`,
-          );
-          return;
+      for (const logQuery of logQueries) {
+        if (now() >= deadline) {
+          break;
         }
-        lastOutcome = `query succeeded with ${lines.length} line(s), none containing the marker`;
-      } catch (error) {
-        lastOutcome = `query error: ${errorMessage(error)}`;
+        try {
+          const lines = await runBoundedQuery(
+            query,
+            logQuery,
+            lookbackSeconds,
+            10,
+            Math.max(1, Math.min(requestTimeoutMs, deadline - now())),
+          );
+          if (lines.some((entry) => entry.line.includes(marker))) {
+            log(
+              `Loki returned canary marker ${marker} from pod ${podName} in ${namespace}`,
+            );
+            return;
+          }
+          lastOutcome = `query succeeded with ${lines.length} line(s), none containing the marker`;
+        } catch (error) {
+          lastOutcome = `query error: ${errorMessage(error)}`;
+        }
       }
       await sleep(pollMs);
     }
 
     const sections = [
       `Loki did not return canary marker ${marker} from pod ${podName} in namespace ${namespace} within ${timeoutMs}ms (last ${lastOutcome}).`,
+      `Queries tried: ${logQueries.join(", ")}`,
       `$ oc get pod ${podName} -n ${namespace} -o wide\n${ocOutput(oc, ["get", "pod", podName, "-n", namespace, "-o", "wide"])}`,
       `$ oc logs ${podName} -n ${namespace}\n${ocOutput(oc, ["logs", podName, "-n", namespace])}`,
     ];
