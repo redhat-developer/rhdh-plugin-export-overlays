@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@roadiehq/scaffolder-backend-argocd"
   # Tag: bs_1.54.9__1.9.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-argocd@sha256:eb32ff1a4a3e69477f81d69c06caa068e36c0c7f7a43ddf13cf08245a9d20c52"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-argocd@sha256:b70d827f9be290e8f8c9de714b1a549ec570be6bf2000313b737a05f1faa609e"
   version: 1.9.0
   backstage:
     role: backend-plugin-module

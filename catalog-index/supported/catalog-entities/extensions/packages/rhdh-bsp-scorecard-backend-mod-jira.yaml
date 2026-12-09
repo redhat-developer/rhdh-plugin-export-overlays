@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-scorecard-backend-module-jira"
   # Tag: bs_1.54.9__4.5.2
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira@sha256:755eb3f08b64d0b31f9fc344776af78e7e01c3e135fe60349d843d10917c15cf"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-scorecard-backend-module-jira@sha256:d56d6ea4f89a93df5fd45964cbdda3c843414bdbfbce0322e04644a6e341bd9f"
   version: 4.5.2
   backstage:
     role: backend-plugin-module

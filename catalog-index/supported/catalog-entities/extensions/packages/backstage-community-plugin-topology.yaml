@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: '@backstage-community/plugin-topology'
   # Tag: bs_1.54.9__3.0.7
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-topology@sha256:deb8aff7797e917009dbc8b8f2dc79de8f4c2aaf7cc15065f34208bba3fcce9b"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-topology@sha256:90f594e15ccaabc779bf91299f47e2eabc306f8edf5c6f83137350ee3b786191"
   version: 3.0.7
   backstage:
     role: frontend-plugin
