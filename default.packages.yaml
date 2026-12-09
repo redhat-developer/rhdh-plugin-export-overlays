@@ -71,6 +71,8 @@ packages:
     support: "generally-available"
   - package: '@backstage/plugin-events-backend-module-github'
     support: "tech-preview"
+  - package: '@backstage/plugin-events-backend-module-gitlab'
+    support: "tech-preview"
   - package: '@backstage/plugin-kubernetes'
     support: "tech-preview"
   - package: '@backstage/plugin-kubernetes-backend'
