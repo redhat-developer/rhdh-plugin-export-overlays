@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-bulk-import-backend"
   # Tag: bs_1.54.9__9.1.1
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-bulk-import-backend@sha256:605eeccf64db66a37b9007b4a76bb90a7cf5392f8f63d32b94755fe30a663f7c"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-bulk-import-backend@sha256:0ddd7285b14612b4548d443d5e9ef3a5764e0591ca8af2533b0fc993f8977b84"
   version: 9.1.1
   backstage:
     role: backend-plugin
