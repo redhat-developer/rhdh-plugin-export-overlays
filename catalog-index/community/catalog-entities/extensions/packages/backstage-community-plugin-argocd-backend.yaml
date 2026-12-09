@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-argocd-backend"
   # Tag: bs_1.54.9__1.7.2
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-argocd-backend@sha256:f908bd9d936be95bf43c2323a4a69247ad6eab94daec83c8267939e7f691829f"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-argocd-backend@sha256:a4adaeb7ad7a6108f1e6978a05179afda9450671f42f94000d813b281b23bc07"
   version: 1.7.2
   backstage:
     role: backend-plugin

@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-3scale-backend"
   # Tag: bs_1.54.9__3.17.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-3scale-backend@sha256:89efdf01272d3b4e3d383d3c2fa7ba438234521d047653eca946d84bb2f282b4"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-3scale-backend@sha256:4bdde20b60de5f80cb236dc1e474175ffee63bdb373c2b859e7b09eafeb99388"
   version: 3.17.0
   backstage:
     role: backend-plugin
