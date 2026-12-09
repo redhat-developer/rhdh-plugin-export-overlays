@@ -201,10 +201,10 @@ You can trigger the update workflow on demand. The two main inputs serve differe
 
 #### Update an existing workspace (preferred)
 
-Use `workspace-path` to target a specific workspace. This uses overlay-first enumeration and works for **any workspace regardless of npm scope**. Use `single-branch` to target a specific branch (required for release branches, which have no scheduled updates):
+Use `workspace-path` to target a specific workspace. This uses overlay-first enumeration and works for **any workspace regardless of npm scope**. `single-branch` defaults to `main`: a run that does not set it updates `main` only. To target a release branch, name it in `single-branch` (required for release branches, which have no scheduled updates). To sweep **all active release branches** at once, pass `single-branch` explicitly empty — the branch list is then computed from the supported (EOL-filtered) releases, and `main` is skipped because the nightly covers it:
 
 ```bash
-# Update on main
+# Update on main (single-branch defaults to main, shown for clarity)
 gh workflow run update-plugins-repo-refs.yaml \
   -f workspace-path="workspaces/your-workspace" \
   -f single-branch="main"
@@ -213,7 +213,19 @@ gh workflow run update-plugins-repo-refs.yaml \
 gh workflow run update-plugins-repo-refs.yaml \
   -f workspace-path="workspaces/your-workspace" \
   -f single-branch="release-1.6"
+
+# Sweep every active (non-EOL) release branch; main is not included
+gh workflow run update-plugins-repo-refs.yaml \
+  -f workspace-path="workspaces/your-workspace" \
+  -f single-branch=""
+
+# Refresh an existing update PR (pass the PR's base branch so the refresh lands there)
+gh workflow run update-plugins-repo-refs.yaml \
+  -f pr-to-update="1234" \
+  -f single-branch="release-2.1"
 ```
+
+> **Note:** In the GitHub Actions UI the sweep means clearing the prefilled `single-branch` field. Passing an explicit `release-branch-pattern` instead narrows (or widens) the sweep, but is **not EOL-filtered** — prefer the empty `single-branch` sweep, which applies the lifecycle filtering at run time.
 
 This reads the workspace's `source.json`, scans its source repo for plugin package names, then queries npm for published versions and creates/updates PRs for any new compatible versions.
 

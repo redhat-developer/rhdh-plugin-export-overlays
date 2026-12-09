@@ -34,10 +34,10 @@ on:
         default: ""
 
       single-branch:
-        description: If provided, only the specified branch will receive updates, but the release branch pattern will still be used to find the minimum target backstage version. Must be main or a release-x.y branch (one of the latest release branches when no PR is being refreshed).
+        description: "Only this branch is considered: it receives updates, and its Backstage version is the discovery floor (no other release-branch-pattern branch is fetched). Must be main or a release-x.y branch (one of the latest release branches when no PR is being refreshed). Defaults to main so a manual dispatch never silently targets release branches; clear this field (and optionally set release-branch-pattern) to update the active release branches instead."
         type: string
         required: false
-        default: ""
+        default: "main"
 
       pr-to-update:
         description: optional PR number of a PR to update
