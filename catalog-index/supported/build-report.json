@@ -15,7 +15,7 @@
           "digest": "sha256:680c450e4c20e36e9bedf4051c1e11625391c829b47bb55d9a441ad52844d77b"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -24,7 +24,7 @@
       "package": "@backstage-community/plugin-acr",
       "version": "1.24.1",
       "workspace": "acr",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-adoption-insights-backend": {
       "stages": {
@@ -37,7 +37,7 @@
           "digest": "sha256:7208fd650b6249fd34b6f9cf447f0c806f386d6eeaf0c12acfb03020107f2ed7"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -46,7 +46,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-adoption-insights-backend",
       "version": "0.8.2",
       "workspace": "adoption-insights",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-adoption-insights": {
       "stages": {
@@ -59,7 +59,7 @@
           "digest": "sha256:d5f1bf8aedde7ee80133476f9d5b3601d0f048bd5c29d625c2930c6bd1fdb76c"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -68,7 +68,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-adoption-insights",
       "version": "0.8.2",
       "workspace": "adoption-insights",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-analytics-module-adoption-insights": {
       "stages": {
@@ -81,7 +81,7 @@
           "digest": "sha256:0cb8d2b23d00938a3522c4c2e5ab31491e2697cbe39866fbd1144295d96561b2"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -90,7 +90,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-analytics-module-adoption-insights",
       "version": "0.8.2",
       "workspace": "adoption-insights",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-analytics-provider-segment": {
       "stages": {
@@ -103,7 +103,7 @@
           "digest": "sha256:1fc16660191a37bcfd880687a0e5537ea5413402d8f2b6f32037b15ba163001b"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -112,7 +112,7 @@
       "package": "@backstage-community/plugin-analytics-provider-segment",
       "version": "1.27.0",
       "workspace": "analytics",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-catalog-backend-module-github-org": {
       "stages": {
@@ -125,7 +125,7 @@
           "digest": "sha256:df8dcb3df6de07ddcb883b084d97245c49f9e40bc398a8b7eddb0271984d99e1"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -134,7 +134,7 @@
       "package": "@backstage/plugin-catalog-backend-module-github-org",
       "version": "0.3.20",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-catalog-backend-module-github": {
       "stages": {
@@ -147,7 +147,7 @@
           "digest": "sha256:e2eb5506a6db717ada596cbd087c2d635ea4f6bf317ab87c9b387019961d118e"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -156,7 +156,7 @@
       "package": "@backstage/plugin-catalog-backend-module-github",
       "version": "0.13.0",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-catalog-backend-module-gitlab-org": {
       "stages": {
@@ -169,7 +169,7 @@
           "digest": "sha256:78742e87ffcc2bdc89ba844e04bc8f7124ca01db7800dbb34c9cd06181752423"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -178,7 +178,7 @@
       "package": "@backstage/plugin-catalog-backend-module-gitlab-org",
       "version": "0.2.19",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-catalog-backend-module-gitlab": {
       "stages": {
@@ -191,7 +191,7 @@
           "digest": "sha256:1df9358976fc07f5b0777d34f46671b69a3c22bc27897b34f642b53715b12d87"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -200,7 +200,7 @@
       "package": "@backstage/plugin-catalog-backend-module-gitlab",
       "version": "0.8.1",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-catalog-backend-module-ldap": {
       "stages": {
@@ -213,7 +213,7 @@
           "digest": "sha256:980a425ab7b8d8d754ecf18fd55d77b750ca00d31a91a090030211bb25bd1df5"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -222,7 +222,7 @@
       "package": "@backstage/plugin-catalog-backend-module-ldap",
       "version": "0.12.3",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-catalog-backend-module-msgraph": {
       "stages": {
@@ -235,7 +235,7 @@
           "digest": "sha256:23a657de3138b22c73b74311117c78caa9ccc17b7708ac8c84851b3767797a91"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -244,7 +244,7 @@
       "package": "@backstage/plugin-catalog-backend-module-msgraph",
       "version": "0.9.1",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-events-backend-module-github": {
       "stages": {
@@ -257,7 +257,7 @@
           "digest": "sha256:a7f1fb1b4d221f4b4607adc7e01f14a706159ae4736157f0b86fac8664466b1d"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -266,7 +266,7 @@
       "package": "@backstage/plugin-events-backend-module-github",
       "version": "0.4.10",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-kubernetes-backend": {
       "stages": {
@@ -279,7 +279,7 @@
           "digest": "sha256:ef55228d729cdce530a0d9a3e4e86efbd3adb860c561c7e4777f726e52bf7006"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -288,7 +288,7 @@
       "package": "@backstage/plugin-kubernetes-backend",
       "version": "0.21.2",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-kubernetes": {
       "stages": {
@@ -301,7 +301,7 @@
           "digest": "sha256:f00880feeb9f324b99e2b0ac49d0cd401698de063ccf5686a22df003d8cdf9d2"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -310,7 +310,7 @@
       "package": "@backstage/plugin-kubernetes",
       "version": "0.12.17",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-notifications-backend-module-email": {
       "stages": {
@@ -323,7 +323,7 @@
           "digest": "sha256:c31e2cd843129eeedadb8f382e8a0db41b660a2b2684c76abf3aefb3efcc3eda"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -332,7 +332,7 @@
       "package": "@backstage/plugin-notifications-backend-module-email",
       "version": "0.3.19",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-notifications-backend": {
       "stages": {
@@ -345,7 +345,7 @@
           "digest": "sha256:ecada2730e76e2d0fc787c1ee9bcb10127b0a99d02deff3fbaff2d755ae5b4a9"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -354,7 +354,7 @@
       "package": "@backstage/plugin-notifications-backend",
       "version": "0.6.3",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-notifications": {
       "stages": {
@@ -367,7 +367,7 @@
           "digest": "sha256:bd439bf2071baa4dd6c258932af206194fe2204b9c3c3e0ce9e60e6bf807c2f1"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -376,7 +376,7 @@
       "package": "@backstage/plugin-notifications",
       "version": "0.5.15",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-scaffolder-backend-module-github": {
       "stages": {
@@ -389,7 +389,7 @@
           "digest": "sha256:c2be9ecb59868b2814483030c7cfeafb7a9fec230ff1be867ea72b99c232c132"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -398,7 +398,7 @@
       "package": "@backstage/plugin-scaffolder-backend-module-github",
       "version": "0.9.7",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-scaffolder-backend-module-gitlab": {
       "stages": {
@@ -411,7 +411,7 @@
           "digest": "sha256:bcf6eee761029039dc7c0dfbce0e9375aecbdf162163a5c5329fcd735c4dec69"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -420,7 +420,7 @@
       "package": "@backstage/plugin-scaffolder-backend-module-gitlab",
       "version": "0.11.4",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-signals-backend": {
       "stages": {
@@ -433,7 +433,7 @@
           "digest": "sha256:2a90bc076af19f2dd53b7e1311d049bb423cfcc7f6cbeda5e8443258fde54803"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -442,7 +442,7 @@
       "package": "@backstage/plugin-signals-backend",
       "version": "0.3.13",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-signals": {
       "stages": {
@@ -455,7 +455,7 @@
           "digest": "sha256:a8b5aae96d394415e26662ce487fa9eafa21607a06fd9df9e06d3655483140e6"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -464,7 +464,7 @@
       "package": "@backstage/plugin-signals",
       "version": "0.0.29",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-techdocs-backend": {
       "stages": {
@@ -477,7 +477,7 @@
           "digest": "sha256:b9213bbfd54c3bd563a1fa32153518b3445036abc0a999bf86da32a1eb4f6740"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -486,7 +486,7 @@
       "package": "@backstage/plugin-techdocs-backend",
       "version": "2.1.6",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-techdocs-module-addons-contrib": {
       "stages": {
@@ -499,7 +499,7 @@
           "digest": "sha256:2137d37f3fed2205dcc2f46690f1ceea0b2f3f6be8ef7062dbe2002e1f19a121"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -508,7 +508,7 @@
       "package": "@backstage/plugin-techdocs-module-addons-contrib",
       "version": "1.1.34",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-plugin-techdocs": {
       "stages": {
@@ -521,7 +521,7 @@
           "digest": "sha256:43673bf291fd836c64b24c5dd7c16c5e84aa4f28d954c9e0bf016a1a48adb7b7"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -530,7 +530,7 @@
       "package": "@backstage/plugin-techdocs",
       "version": "1.17.2",
       "workspace": "backstage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-bulk-import-backend": {
       "stages": {
@@ -543,7 +543,7 @@
           "digest": "sha256:ac18d65ec49eaa0f4e37b68263112810f3f6cec83ad2ca4c2367911295040f79"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -552,7 +552,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-bulk-import-backend",
       "version": "7.3.8",
       "workspace": "bulk-import",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-bulk-import": {
       "stages": {
@@ -565,7 +565,7 @@
           "digest": "sha256:e741040386c015a55e56c6b52112e132b5dadf0e4bdc19b2c1305a89506d2c73"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -574,7 +574,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-bulk-import",
       "version": "7.3.8",
       "workspace": "bulk-import",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions": {
       "stages": {
@@ -587,7 +587,7 @@
           "digest": "sha256:16b172a6fba8917f414cfc14092cff8991226b583bcec595834f94006d3386fc"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -596,7 +596,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-catalog-backend-module-extensions",
       "version": "0.17.2",
       "workspace": "extensions",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-extensions-backend": {
       "stages": {
@@ -609,7 +609,7 @@
           "digest": "sha256:417d0efa2827d183aa06c8d7761541bfa4562631c70ca53775e72aa8b8186b43"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -618,7 +618,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-extensions-backend",
       "version": "0.17.2",
       "workspace": "extensions",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-extensions": {
       "stages": {
@@ -631,7 +631,7 @@
           "digest": "sha256:caf8775f63c82191da601a8a1f40a240d933b9d4656b72ed429bd2e895aee8d9"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -640,7 +640,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-extensions",
       "version": "0.17.2",
       "workspace": "extensions",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-global-floating-action-button": {
       "stages": {
@@ -653,7 +653,7 @@
           "digest": "sha256:1d7ad1004395dd53dbf5f340ad30e91ca564bd14f89f8cc6dfa8db0cb5bf789b"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -662,7 +662,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-global-floating-action-button",
       "version": "1.9.3",
       "workspace": "global-floating-action-button",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-global-header": {
       "stages": {
@@ -675,7 +675,7 @@
           "digest": "sha256:7cfa0c3f38068419f6751c408a9c74421aa75783d3f6183a198d891270ef2446"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -684,7 +684,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-global-header",
       "version": "1.21.5",
       "workspace": "global-header",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-dynamic-home-page": {
       "stages": {
@@ -697,7 +697,7 @@
           "digest": "sha256:65a7816f2bd67275d5cf1b3bb9599301c0098981b4320d6de7111d0104949295"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -706,7 +706,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-dynamic-home-page",
       "version": "1.13.5",
       "workspace": "homepage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-homepage-backend": {
       "stages": {
@@ -719,7 +719,7 @@
           "digest": "sha256:969b115d619fe88fc9ff324ddd2ec8600871c4118fc6f5e48febbbb07c7ab365"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -728,7 +728,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-homepage-backend",
       "version": "0.1.3",
       "workspace": "homepage",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-catalog-backend-module-keycloak": {
       "stages": {
@@ -741,7 +741,7 @@
           "digest": "sha256:f4f7d34381c54c0d30a33cd5195f231f2815adfe53ca2277af08fe62278da8ac"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -750,7 +750,7 @@
       "package": "@backstage-community/plugin-catalog-backend-module-keycloak",
       "version": "3.19.2",
       "workspace": "keycloak",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-lightspeed-backend": {
       "stages": {
@@ -763,7 +763,7 @@
           "digest": "sha256:3c1b19d8184cd8ab30e57a5c9591ba2a0ffa0a4f324eb4090eb8ff01180fdbc6"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -772,7 +772,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-lightspeed-backend",
       "version": "2.8.9",
       "workspace": "lightspeed",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-lightspeed": {
       "stages": {
@@ -785,7 +785,7 @@
           "digest": "sha256:10716f116cee527e4b4fd196a3c9db11305bc94f88cf0e9f22b84abc21ec98cb"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -794,7 +794,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-lightspeed",
       "version": "2.8.9",
       "workspace": "lightspeed",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki": {
       "stages": {
@@ -807,7 +807,7 @@
           "digest": "sha256:0c6b60b9a0f3f658b197a14eec97a3c2d8754d63c48a92544549d6036520b74e"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -816,7 +816,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-orchestrator-backend-module-loki",
       "version": "1.2.7",
       "workspace": "orchestrator",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-orchestrator-backend": {
       "stages": {
@@ -829,7 +829,7 @@
           "digest": "sha256:f6d7f26e71bf3fe0815fec57f5a155ce76140164389dac52ca4dc29a6c2226db"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -838,7 +838,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-orchestrator-backend",
       "version": "8.9.5",
       "workspace": "orchestrator",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets": {
       "stages": {
@@ -851,7 +851,7 @@
           "digest": "sha256:4ef8ddc7f6c1d3a82ad983049c347a6878a4f0cb7ee0614fd1a36e469262c095"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -860,7 +860,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-orchestrator-form-widgets",
       "version": "1.10.8",
       "workspace": "orchestrator",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-orchestrator": {
       "stages": {
@@ -873,7 +873,7 @@
           "digest": "sha256:63e9527864f4eb6b5e8adaad835786e3c67d2cbdb2269dfe0f306b60184802b2"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -882,7 +882,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-orchestrator",
       "version": "5.7.15",
       "workspace": "orchestrator",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator": {
       "stages": {
@@ -895,7 +895,7 @@
           "digest": "sha256:601879684d756177bd58037cf38e594502d6c79eb052a41783ac0ab1c9113622"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -904,7 +904,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-scaffolder-backend-module-orchestrator",
       "version": "1.5.4",
       "workspace": "orchestrator",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-catalog-backend-module-pingidentity": {
       "stages": {
@@ -917,7 +917,7 @@
           "digest": "sha256:ba2b72891504ea4c3dcf8282f527fa0ec6eb221523dab8fe8147a460acc12996"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -926,7 +926,7 @@
       "package": "@backstage-community/plugin-catalog-backend-module-pingidentity",
       "version": "0.11.1",
       "workspace": "pingidentity",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-quay-backend": {
       "stages": {
@@ -939,7 +939,7 @@
           "digest": "sha256:259d3c90e1b89654e8f67b4e22a9f0f4f866f8fe23c2424eb06aaebb869b872c"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -948,7 +948,7 @@
       "package": "@backstage-community/plugin-quay-backend",
       "version": "1.14.0",
       "workspace": "quay",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-quay": {
       "stages": {
@@ -961,7 +961,7 @@
           "digest": "sha256:9a48e1fbecdbcde0165b33fa2d7203c97753fec6d5ea087398caebdb1979d388"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -970,7 +970,7 @@
       "package": "@backstage-community/plugin-quay",
       "version": "1.32.1",
       "workspace": "quay",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-scaffolder-backend-module-quay": {
       "stages": {
@@ -983,7 +983,7 @@
           "digest": "sha256:abe1068ca04ad2416d022c5ca6a3f0bda301aa097f148bddd0db36073e9c4870"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -992,7 +992,7 @@
       "package": "@backstage-community/plugin-scaffolder-backend-module-quay",
       "version": "2.18.0",
       "workspace": "quay",
-      "overall": "pass"
+      "overall": "fail"
     },
     "red-hat-developer-hub-backstage-plugin-quickstart": {
       "stages": {
@@ -1005,7 +1005,7 @@
           "digest": "sha256:90d7c2b3a1e8415e7d12e4dda6b745fed7ebec5372299f2c6efbc1a9dcf396fe"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1014,7 +1014,7 @@
       "package": "@red-hat-developer-hub/backstage-plugin-quickstart",
       "version": "1.9.6",
       "workspace": "quickstart",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-rbac": {
       "stages": {
@@ -1027,7 +1027,7 @@
           "digest": "sha256:c379e724fbe3b288db85980d179c9dad7a5e491be756ddc76f2d0eb32fcf3963"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1036,7 +1036,7 @@
       "package": "@backstage-community/plugin-rbac",
       "version": "1.52.6",
       "workspace": "rbac",
-      "overall": "pass"
+      "overall": "fail"
     },
     "roadiehq-backstage-plugin-argo-cd-backend": {
       "stages": {
@@ -1049,7 +1049,7 @@
           "digest": "sha256:6860ebc1484a931d3900fa00f202eef52ef9baacd867e424e64e71f6cc36e047"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1058,7 +1058,7 @@
       "package": "@roadiehq/backstage-plugin-argo-cd-backend",
       "version": "4.8.0",
       "workspace": "roadie-backstage-plugins",
-      "overall": "pass"
+      "overall": "fail"
     },
     "roadiehq-scaffolder-backend-argocd": {
       "stages": {
@@ -1071,7 +1071,7 @@
           "digest": "sha256:a74f4ab5a369e7af79b7b312fee46f5cf8c69328336f58f0c519d224c81f7eb2"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1080,7 +1080,7 @@
       "package": "@roadiehq/scaffolder-backend-argocd",
       "version": "1.8.1",
       "workspace": "roadie-backstage-plugins",
-      "overall": "pass"
+      "overall": "fail"
     },
     "roadiehq-scaffolder-backend-module-http-request": {
       "stages": {
@@ -1093,7 +1093,7 @@
           "digest": "sha256:47678003aa658845f9473e05e377a1e1ad4d40f41416e324e22e9d241b263a96"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1102,7 +1102,7 @@
       "package": "@roadiehq/scaffolder-backend-module-http-request",
       "version": "5.6.0",
       "workspace": "roadie-backstage-plugins",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-scaffolder-backend-module-kubernetes": {
       "stages": {
@@ -1115,7 +1115,7 @@
           "digest": "sha256:0b39477dcdf06ebcd83326394c01c2feac1e0f3697f70dfd03ca496e7de65ca9"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1124,7 +1124,7 @@
       "package": "@backstage-community/plugin-scaffolder-backend-module-kubernetes",
       "version": "2.17.1",
       "workspace": "scaffolder-backend-module-kubernetes",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-scaffolder-backend-module-regex": {
       "stages": {
@@ -1137,7 +1137,7 @@
           "digest": "sha256:febed9a5a0066359decfbb47a26c1d2b0d87ba16029bd8590ed8ed6ea5b33592"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1146,7 +1146,7 @@
       "package": "@backstage-community/plugin-scaffolder-backend-module-regex",
       "version": "2.15.1",
       "workspace": "scaffolder-backend-module-regex",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-catalog-backend-module-scaffolder-relation-processor": {
       "stages": {
@@ -1159,7 +1159,7 @@
           "digest": "sha256:3baa36ae3decff931c24eeebe826cf8acaea886924e288c70813efce6450c894"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1168,7 +1168,7 @@
       "package": "@backstage-community/plugin-catalog-backend-module-scaffolder-relation-processor",
       "version": "2.14.2",
       "workspace": "scaffolder-relation-processor",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-tech-radar-backend": {
       "stages": {
@@ -1181,7 +1181,7 @@
           "digest": "sha256:6ff0742cc5516ae1b437c645cb78bb675a9fcac8ec402a089f19435eeb4af8fa"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1190,7 +1190,7 @@
       "package": "@backstage-community/plugin-tech-radar-backend",
       "version": "1.16.0",
       "workspace": "tech-radar",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-tech-radar": {
       "stages": {
@@ -1203,7 +1203,7 @@
           "digest": "sha256:08abf7c0e10f7ed653f2531c1badf8156f0eea8174762417ea5588aacd6e3761"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1212,7 +1212,7 @@
       "package": "@backstage-community/plugin-tech-radar",
       "version": "1.17.0",
       "workspace": "tech-radar",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-tekton": {
       "stages": {
@@ -1225,7 +1225,7 @@
           "digest": "sha256:a26ed788824fbd29e65b02f956dad8f35275a8ccd1110b23fc17957104d38a01"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1234,7 +1234,7 @@
       "package": "@backstage-community/plugin-tekton",
       "version": "3.37.0",
       "workspace": "tekton",
-      "overall": "pass"
+      "overall": "fail"
     },
     "backstage-community-plugin-topology": {
       "stages": {
@@ -1247,7 +1247,7 @@
           "digest": "sha256:45147cd2081112c4a2378b56419e0da06c06e80eb49241d3aafc07d0b82695fc"
         },
         "dpdy": {
-          "status": "pass"
+          "status": "fail"
         },
         "catalog-index": {
           "status": "pass"
@@ -1256,14 +1256,14 @@
       "package": "@backstage-community/plugin-topology",
       "version": "2.12.4",
       "workspace": "topology",
-      "overall": "pass"
+      "overall": "fail"
     }
   },
   "summary": {
     "total": 57,
-    "succeeded": 57,
-    "failed": 0,
+    "succeeded": 0,
+    "failed": 57,
     "outdated": 0
   },
-  "status": "success"
+  "status": "partial"
 }
