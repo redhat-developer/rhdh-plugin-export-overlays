@@ -67,8 +67,12 @@ on:
     - cron: '0 12,19 * * *'
 
 concurrency:
-  # Isolate workspace discovery while preserving retries of explicit PR refreshes.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.workspace-path }}-${{ inputs.pr-to-update }}-${{ inputs.single-branch }}
+  # Isolate each update scope so runs for different workspaces/branches run in
+  # parallel, while a repeat of the same scope (and retries of the same explicit
+  # PR refresh) replaces the older run. regexps-scoped discovery runs are not
+  # keyed separately: the default (file-derived) regexps are longer than a
+  # concurrency group allows.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.workspace-path }}-${{ inputs.workspaces }}-${{ inputs.pr-to-update }}-${{ inputs.single-branch }}
   cancel-in-progress: ${{ inputs.pr-to-update != '' || inputs.workspace-path == '' }}
 
 jobs:
