@@ -929,7 +929,7 @@ jobs:
               if (contexts.every(c => seen[c] && seen[c] !== 'pending') && stillRunning.length === 0) {
                 if (quiet === null) {
                   quiet = Date.now();
-                  core.notice(`Head sha ${sha} is quiet; merging no sooner than ${QUIET_MS / 60000} minutes from now unless new activity appears`);
+                  core.notice(`Head sha ${sha} is quiet; will merge in ${QUIET_MS / 60000} minutes unless new activity appears`);
                 } else if (Date.now() - quiet >= QUIET_MS) {
                   break;
                 }
