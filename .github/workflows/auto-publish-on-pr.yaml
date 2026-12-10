@@ -855,10 +855,13 @@ jobs:
             // ones this pipeline does not own: Prow e2e lanes (requested by the
             // smoke-result comment) post commit statuses and other Actions
             // workflows post check runs, none of them branch-required, so a
-            // merge that only waits on `contexts` can land mid-test. This job
-            // and its workflow-level entry always look "running" while they
-            // decide, so they are excluded.
-            const ownNames = new Set([context.workflow, context.job]);
+            // merge that only waits on `contexts` can land mid-test. This
+            // job's own check run is excluded — by its display name, since
+            // check runs carry the job's `name:` while context.job is the
+            // job id (`automerge`); it must stay in sync with the `name:`
+            // above, or the exclusion silently stops matching and the job
+            // would wait on itself forever.
+            const ownNames = new Set(['Auto-merge when green']);
             const testsInFlight = (combined, checkRuns) => {
               const pending = combined.statuses
                 .filter(s => s.state === 'pending' && !contexts.includes(s.context))
@@ -888,6 +891,14 @@ jobs:
                   ref: sha,
                 });
                 contexts.push('ci/prow/e2e-ocp-helm');
+                // With needs-ok-to-test the smoke comment posts no /test, so
+                // this status never appears: waiting would burn the full
+                // window and end on a misleading timeout. Leave the merge to
+                // a human instead.
+                if (pr.labels.some(l => l.name === 'needs-ok-to-test')) {
+                  core.notice('E2E tests need /ok-to-test; leaving the merge to a human');
+                  return;
+                }
               } catch (error) {
                 if (error.status !== 404) {
                   core.warning(`Could not probe ${workspace}/e2e-tests/package.json: ${error.message}`);
@@ -926,6 +937,18 @@ jobs:
               prowFailed = current.statuses
                 .filter(s => s.context.startsWith('ci/prow/') && (s.state === 'failure' || s.state === 'error'))
                 .map(s => `${s.context}:${s.state}`);
+              // Fail fast: a red gate (smoke failure, red Prow lane) never
+              // clears on this sha without a retrigger, and with e2e
+              // awaiting a /test that failed smoke will never post, polling
+              // to the deadline only ends on a misleading "timed out".
+              const failedNow = contexts
+                .filter(c => ['failure', 'error'].includes(seen[c]))
+                .map(c => c)
+                .concat(prowFailed);
+              if (failedNow.length) {
+                core.notice(`Not merging: ${[...new Set(failedNow)].join(', ')}`);
+                return;
+              }
               if (contexts.every(c => seen[c] && seen[c] !== 'pending') && stillRunning.length === 0) {
                 if (quiet === null) {
                   quiet = Date.now();
@@ -975,6 +998,14 @@ jobs:
             }
             if (stillRunning.length) {
               core.notice(`Tests still running after the wait window (${stillRunning.join(', ')}); not merging. The PR stays open for a manual merge.`);
+              return;
+            }
+
+            // The deadline can end the loop right after the clock was
+            // stamped (or before anything went quiet); without this the
+            // cooling period would not be enforced on that path.
+            if (quiet === null || Date.now() - quiet < QUIET_MS) {
+              core.notice('Wait window ended before the cooling period finished; not merging. The PR stays open for a manual merge.');
               return;
             }
 
