@@ -155,7 +155,6 @@ jobs:
   update-branches:
     name: Update Branches
     needs: prepare
-    if: github.event_name != 'schedule'
     uses: redhat-developer/rhdh-plugin-export-utils/.github/workflows/update-plugins-repo-refs.yaml@main
     with:
       regexps: ${{ needs.prepare.outputs.regexps }}
