@@ -11,6 +11,11 @@ import {
 } from "../../support/gitlab/common-test-setup.js";
 
 test.describe("GitLab Events - Org Data", () => {
+  test.skip(
+    !!process.env.E2E_NIGHTLY_MODE,
+    "2.1 catalog index has no default entry for events-backend-module-gitlab, so {{inherit}} cannot resolve (RHDHBUGS-4167)",
+  );
+
   let testPrefix: string;
   let parentGroupId: number;
   let testGroupId: number;
