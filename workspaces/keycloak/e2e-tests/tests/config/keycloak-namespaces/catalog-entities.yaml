@@ -1,0 +1,26 @@
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: keycloak-namespace-catalog
+data:
+  catalog-entities.yaml: |
+    apiVersion: backstage.io/v1alpha1
+    kind: Component
+    metadata:
+      name: namespace-probe
+      description: Catalog read probe for namespaced Keycloak group authorization.
+    spec:
+      type: service
+      lifecycle: experimental
+      owner: group:keycloak-groups/developers
+    ---
+    apiVersion: backstage.io/v1alpha1
+    kind: Group
+    metadata:
+      name: developers
+      namespace: default
+    spec:
+      type: team
+      children: []
+      members:
+        - keycloak-users/outsider
