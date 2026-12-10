@@ -970,6 +970,7 @@ jobs:
     name: Check plugin paths
     needs:
       - parse
+      - prepare
       - publish
 
     concurrency:
@@ -990,6 +991,7 @@ jobs:
       overlay-repo: ${{ needs.publish.outputs.overlay-repo }}
       overlay-commit: ${{ needs.publish.outputs.overlay-commit }}
       pr-number: ${{ needs.publish.outputs.pr-number }}
+      target-branch: ${{ needs.prepare.outputs.target-branch }}
       published-exports: ${{ needs.publish.outputs.published-exports }}
     permissions:
       contents: read
