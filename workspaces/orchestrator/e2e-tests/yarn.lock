@@ -289,9 +289,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@red-hat-developer-hub/e2e-test-utils@npm:2.1.25":
-  version: 2.1.25
-  resolution: "@red-hat-developer-hub/e2e-test-utils@npm:2.1.25"
+"@red-hat-developer-hub/e2e-test-utils@npm:2.1.27":
+  version: 2.1.27
+  resolution: "@red-hat-developer-hub/e2e-test-utils@npm:2.1.27"
   dependencies:
     "@axe-core/playwright": "npm:4.11.1"
     "@backstage-community/plugin-rbac-common": "npm:1.26.0"
@@ -315,8 +315,8 @@ __metadata:
   peerDependencies:
     "@playwright/test": ^1.57.0
   bin:
-    rhdh-e2e-secrets: ./dist/secrets/cli.js
-  checksum: 10/75ad1b2e619750c1b253d1165e4a3ea226641526606a770383867bec8ef24c2cda6b406fb6a12597d5efc0c94d127c3a84a378d74f9c72b98c23e2f7d6715801
+    rhdh-e2e-secrets: dist/secrets/cli.js
+  checksum: 10/63ddf94fb95520970f987b20a969346e91f89d4dba99f73a0bba8badb9040a4059060327b2c8600958f922c84b0937e1fde63be4ad7c6595f75684bf4721defb
   languageName: node
   linkType: hard
 
@@ -1773,7 +1773,7 @@ __metadata:
   dependencies:
     "@eslint/js": "npm:10.0.1"
     "@playwright/test": "npm:1.59.1"
-    "@red-hat-developer-hub/e2e-test-utils": "npm:2.1.25"
+    "@red-hat-developer-hub/e2e-test-utils": "npm:2.1.27"
     "@types/js-yaml": "npm:^4.0.9"
     "@types/node": "npm:25.5.2"
     dotenv: "npm:16.6.1"
