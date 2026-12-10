@@ -17,7 +17,6 @@ export default [
             "expectNewNotebookEditorEmptyStateOnboarding",
             "expectScreenContextChipHidden",
             "expectScreenContextRecordingVisible",
-            "verifyEnableScreenContextOption",
             "expectSavedPromptVisibleInSettings",
             "expectSavedPromptHiddenInSettings",
             "expectMessageInputValue",

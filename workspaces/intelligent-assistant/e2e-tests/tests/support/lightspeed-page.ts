@@ -5,6 +5,8 @@ export type DisplayMode = "Overlay" | "Dock to window" | "Fullscreen";
 /** Default OpenAI model for conversation e2e tests (matches app-config queryDefaults). */
 export const DEFAULT_CHAT_MODEL = "gpt-4o-mini";
 
+const SETTINGS_MENU_ITEM_NAME = /^Settings(?: New)?$/;
+
 export function chatModelSelector(page: Page) {
   return page.getByRole("button", { name: "Chatbot selector" });
 }
@@ -50,6 +52,15 @@ function chatbotHeaderOptions(page: Page) {
   return page
     .locator(".pf-chatbot__header")
     .getByRole("button", { name: "Options" });
+}
+
+export async function openSettingsPanel(page: Page): Promise<void> {
+  await chatbotHeaderOptions(page).click();
+  await page.getByRole("menuitem", { name: SETTINGS_MENU_ITEM_NAME }).click();
+}
+
+export async function closeSettingsPanel(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Close MCP settings" }).click();
 }
 
 export async function selectDisplayMode(
@@ -144,13 +155,9 @@ export async function verifyDisplayModeMenuOptions(page: Page): Promise<void> {
     await expect(settingsMenu.getByRole("menuitem", { name })).toBeVisible();
   }
 
-  for (const name of [
-    "Disable pinned chats Pinned chats are currently enabled",
-    "Disable saved prompts Saved prompts are currently enabled",
-    "MCP and Prompt Settings",
-  ]) {
-    await expect(page.getByRole("menuitem", { name })).toBeVisible();
-  }
+  await expect(
+    settingsMenu.getByRole("menuitem", { name: SETTINGS_MENU_ITEM_NAME }),
+  ).toBeVisible();
 
   await page.keyboard.press("Escape");
 }
