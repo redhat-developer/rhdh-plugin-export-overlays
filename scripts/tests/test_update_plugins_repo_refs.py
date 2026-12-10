@@ -179,18 +179,19 @@ def test_concurrency_keeps_workspace_pr_and_target_branch_in_the_group(workflow)
     group = workflow["concurrency"]["group"]
     expected = (
         "${{ github.workflow }}-${{ github.event_name }}-"
-        "${{ inputs.workspace-path }}-${{ inputs.pr-to-update }}-"
-        "${{ inputs.single-branch }}"
+        "${{ inputs.workspace-path }}-${{ inputs.workspaces }}-"
+        "${{ inputs.pr-to-update }}-${{ inputs.single-branch }}"
     )
     assert group == expected
 
 
 def test_concurrency_groups_distinguish_workspaces_branches_and_prs(workflow):
-    def group(workspace="orchestrator", branch="main", pr=""):
+    def group(workspace="orchestrator", branch="main", pr="", workspaces=""):
         values = {
             "github.workflow": "Update plugins repository references",
             "github.event_name": "workflow_dispatch",
             "inputs.workspace-path": f"workspaces/{workspace}",
+            "inputs.workspaces": workspaces,
             "inputs.pr-to-update": pr,
             "inputs.single-branch": branch,
         }
@@ -201,6 +202,7 @@ def test_concurrency_groups_distinguish_workspaces_branches_and_prs(workflow):
         )
 
     assert group() != group(workspace="theme")
+    assert group() != group(workspaces="theme")
     assert group() != group(branch="release-2.1")
     assert group(pr="4200") != group(pr="4201")
     assert group() != group(pr="4200")
