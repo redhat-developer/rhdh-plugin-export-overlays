@@ -28,23 +28,34 @@ spec:
           args:
             - |
               set -eu
-              sonar-scanner \
-                -Dsonar.projectBaseDir=/usr/src/project \
-                -Dsonar.working.directory=/tmp/scannerwork-demo \
-                -Dsonar.projectKey=demo \
-                -Dsonar.sources=. \
-                -Dsonar.scm.disabled=true \
-                -Dsonar.exclusions=lcov-*.info \
-                -Dsonar.javascript.lcov.reportPaths=lcov-high.info
-              sonar-scanner \
-                -Dsonar.projectBaseDir=/usr/src/project \
-                -Dsonar.working.directory=/tmp/scannerwork-low \
-                -Dsonar.projectKey=demo-low \
-                -Dsonar.sources=. \
-                -Dsonar.scm.disabled=true \
-                -Dsonar.exclusions=lcov-*.info \
-                -Dsonar.javascript.lcov.reportPaths=lcov-low.info
+              wanted() {
+                case " ${SCAN_PROJECTS} " in *" $1 "*) return 0 ;; esac
+                return 1
+              }
+              if wanted demo; then
+                sonar-scanner \
+                  -Dsonar.projectBaseDir=/usr/src/project \
+                  -Dsonar.working.directory=/tmp/scannerwork-demo \
+                  -Dsonar.projectKey=demo \
+                  -Dsonar.sources=. \
+                  -Dsonar.scm.disabled=true \
+                  -Dsonar.exclusions=lcov-*.info \
+                  -Dsonar.javascript.lcov.reportPaths=lcov-high.info
+              fi
+              if wanted demo-low; then
+                sonar-scanner \
+                  -Dsonar.projectBaseDir=/usr/src/project \
+                  -Dsonar.working.directory=/tmp/scannerwork-low \
+                  -Dsonar.projectKey=demo-low \
+                  -Dsonar.sources=. \
+                  -Dsonar.scm.disabled=true \
+                  -Dsonar.exclusions=lcov-*.info \
+                  -Dsonar.javascript.lcov.reportPaths=lcov-low.info
+              fi
           env:
+            # deploySonarQube narrows this list when it resubmits lost analyses.
+            - name: SCAN_PROJECTS
+              value: "demo demo-low"
             - name: HOME
               value: /tmp
             - name: SONAR_HOST_URL

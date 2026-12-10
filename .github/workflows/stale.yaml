@@ -3,6 +3,7 @@ name: Label stale PRs and issues
 on:
   schedule:
     - cron: "30 1 * * *" # Runs daily at 1:30 AM UTC
+  workflow_dispatch:
 
 jobs:
   stale:
@@ -12,6 +13,7 @@ jobs:
       issues: write
       pull-requests: write
       actions: write # let the stale state cache save; without this every save 403s
+      contents: write # delete head branches of stale-closed PRs
 
     steps:
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
@@ -29,5 +31,27 @@ jobs:
           days-before-pr-close: 14 # counted from the stale label: 28 days end-to-end
           stale-pr-label: "stale"
           stale-pr-message: "This pull request has been automatically marked as stale due to inactivity."
-          close-pr-message: "Closing this pull request due to prolonged inactivity. Feel free to reopen if work resumes."
+          close-pr-message: "Closing this pull request due to prolonged inactivity and deleting its branch. Feel free to recreate it if work resumes."
           exempt-pr-labels: "keep-open,under-review,pinned,help wanted to test"
+
+      - name: Delete head branches of PRs closed as stale
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # no checkout in this job: gh resolves the repo from git, which fails
+          # with "not a git repository" unless the repo is named explicitly
+          GH_REPO: redhat-developer/rhdh-plugin-export-overlays
+        run: |
+          set -eu
+          # window covers the previous run too in case the cron was skipped; idempotent either way
+          since=$(date -u -d "2 days ago" +%F)
+          gh pr list --search "is:pr is:closed label:stale closed:>=$since" --limit 200 \
+            --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName] | @tsv' \
+            > /tmp/stale-closed.tsv
+          while IFS=$'\t' read -r num ref; do
+            [ -n "$ref" ] || continue
+            echo "deleting branch $ref of PR #$num"
+            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/{branch}" -f branch="$ref"; then
+              echo "  $ref already gone or protected; skipping"
+            fi
+          done < /tmp/stale-closed.tsv

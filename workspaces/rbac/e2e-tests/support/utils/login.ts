@@ -1,7 +1,7 @@
 import { LoginHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import { RbacUser } from "../constants/users-and-groups";
 
-const SIGN_IN_HEADING = "Select a sign-in method";
+export const SIGN_IN_HEADING = "Select a sign-in method";
 const LOGIN_ATTEMPTS = 2;
 
 /**

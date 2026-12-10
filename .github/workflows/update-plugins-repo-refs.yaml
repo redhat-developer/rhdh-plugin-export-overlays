@@ -16,22 +16,28 @@ on:
         required: false
         default: ""
 
+      workspaces:
+        description: line-separated list of workspace names or regex patterns the update should be scoped to. Required (or workspace-path) when the run targets release branches; whole-repository updates are main-only.
+        type: string
+        required: false
+        default: ""
+
       allow-workspace-addition:
         description: allow creating PRs that will add workspaces
         type: boolean
         required: false
 
       release-branch-pattern:
-        description: Optional override of the regular expression that defines active release branches. Anchor it so it matches full branch names (for example ^release-(2\.1|1\.10|1\.9)$); it must only select main or release-x.y branches or the update run will fail. If not provided, the last 3 release branches (release-x.y) will be used. To update a single branch, use single-branch instead.
+        description: Optional override of the regular expression that defines active release branches. Anchor it so it matches full branch names (for example ^release-(2\.1|1\.10|1\.9)$); it must only select main or release-x.y branches or the update run will fail. If not provided, the last 3 release branches (release-x.y) are used, minus any version that is End of life per the Red Hat Product Life Cycles API (https://access.redhat.com/support/policy/updates/developerhub); an explicit pattern is not EOL-filtered. To update a single branch, use single-branch instead.
         type: string
         required: false
         default: ""
 
       single-branch:
-        description: If provided, only the specified branch will receive updates, but the release branch pattern will still be used to find the minimum target backstage version. Must be main or a release-x.y branch (one of the latest release branches when no PR is being refreshed).
+        description: "Only this branch is considered: it receives updates, and its Backstage version is the discovery floor (no other release-branch-pattern branch is fetched). Must be main or a release-x.y branch (one of the latest release branches when no PR is being refreshed). Defaults to main so a manual dispatch never silently targets release branches; clear this field (and optionally set release-branch-pattern) to update the active release branches instead."
         type: string
         required: false
-        default: ""
+        default: "main"
 
       pr-to-update:
         description: optional PR number of a PR to update
@@ -61,8 +67,12 @@ on:
     - cron: '0 12,19 * * *'
 
 concurrency:
-  # Isolate workspace discovery while preserving retries of explicit PR refreshes.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.workspace-path }}-${{ inputs.pr-to-update }}-${{ inputs.single-branch }}
+  # Isolate each update scope so runs for different workspaces/branches run in
+  # parallel, while a repeat of the same scope (and retries of the same explicit
+  # PR refresh) replaces the older run. regexps-scoped discovery runs are not
+  # keyed separately: the default (file-derived) regexps are longer than a
+  # concurrency group allows.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.workspace-path }}-${{ inputs.workspaces }}-${{ inputs.pr-to-update }}-${{ inputs.single-branch }}
   cancel-in-progress: ${{ inputs.pr-to-update != '' || inputs.workspace-path == '' }}
 
 jobs:
@@ -106,24 +116,38 @@ jobs:
             echo "Workspace exclude patterns: ${EXCLUDE_WORKSPACES}"
             echo "EXCLUDE_WORKSPACES=${EXCLUDE_WORKSPACES}" >> $GITHUB_OUTPUT
 
-      - name: Read Release Branch Pattern
+      # Supported release branches from the shared RHDH lifecycle helper
+      # (RHIDP-19630). It drops versions whose last support phase has ended per
+      # the Red Hat Product Life Cycles API and keeps versions the API does not
+      # list yet (a brand-new release must stay updatable).
+      - name: Read supported release branches
+        id: lifecycle
+        if: inputs.release-branch-pattern == ''
+        uses: redhat-developer/rhdh/.github/actions/lifecycle@main
+        with:
+          command: active-branches
+          repository-url: ${{ github.server_url }}/${{ github.repository }}
+
+      - name: Compute Release Branches
         id: read-release-branch-pattern
         env:
           INPUT_RELEASE_BRANCH_PATTERN: ${{ inputs.release-branch-pattern }}
-          GH_TOKEN: ${{ github.token }}
+          ACTIVE_BRANCHES: ${{ steps.lifecycle.outputs.result }}
         shell: bash
         run: |
           RELEASE_BRANCH_PATTERN="${INPUT_RELEASE_BRANCH_PATTERN}"
           if [[ "${RELEASE_BRANCH_PATTERN}" == "" ]]
           then
-            # Get the last 3 release branch names, sorted by version, and build a regex like ^release-(1\.9|1\.10|2\.1)$
-            RELEASE_BRANCH_PATTERN="$(gh api repos/${GITHUB_REPOSITORY}/branches --paginate | \
-              jq -r '[.[].name | select(test("^release-")) | sub("^release-";"")] 
-                | sort_by(split(".") | map(tonumber)) 
-                | reverse 
-                | .[:3] 
-                | map(gsub("\\."; "\\.")) 
-                | "^release-(" + join("|") + ")$"')"
+            # The three newest supported release branches.
+            ACTIVE_VERSIONS="$(tr ' ' '\n' <<<"${ACTIVE_BRANCHES}" | sed -n 's/^release-//p' | tail -n 3 \
+              | jq -Rsc 'split("\n") | map(select(length > 0))')"
+            if [[ "$(echo "${ACTIVE_VERSIONS}" | jq 'length')" == "0" ]]
+            then
+              echo "ERROR: no supported release branches in ${ACTIVE_BRANCHES}" >&2
+              exit 1
+            fi
+            echo "Release branches to update: ${ACTIVE_VERSIONS}"
+            RELEASE_BRANCH_PATTERN="$(echo "${ACTIVE_VERSIONS}" | jq -r 'map(gsub("\\."; "\\.")) | "^release-(" + join("|") + ")$"')"
           fi
           echo "Release branch pattern: ${RELEASE_BRANCH_PATTERN}"
           echo "RELEASE_BRANCH_PATTERN=${RELEASE_BRANCH_PATTERN}" >> $GITHUB_OUTPUT
@@ -137,6 +161,7 @@ jobs:
       regexps: ${{ needs.prepare.outputs.regexps }}
       exclude-workspaces: ${{ needs.prepare.outputs.exclude-workspaces }}
       workspace-path: ${{ inputs.workspace-path }}
+      workspaces: ${{ inputs.workspaces }}
       pr-to-update: ${{ inputs.pr-to-update }}
       overlay-repo: ${{ github.repository }}
       release-branch-pattern: ${{ needs.prepare.outputs.release-branch-pattern }}
@@ -161,6 +186,7 @@ jobs:
       overlay-repo: ${{ github.repository }}
       release-branch-pattern: ${{ needs.prepare.outputs.release-branch-pattern }}
       single-branch: "main" # we want to update only the main branch
+      workspaces: ${{ inputs.workspaces }}
       verbose: false
       debug: false
       allow-workspace-addition: false
