@@ -769,8 +769,9 @@ jobs:
       pull-requests: write
       contents: write
       statuses: read
+      checks: read
     steps:
-      - name: Merge or arm auto-merge once this pipeline is green
+      - name: Merge or arm auto-merge once this pipeline is green and no test is running
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -849,8 +850,28 @@ jobs:
               contexts.push('smoketest', 'plugin-paths');
             }
 
+            // Never merge while tests are still running on the head sha, even
+            // ones this pipeline does not own: Prow e2e lanes (requested by the
+            // smoke-result comment) post commit statuses and other Actions
+            // workflows post check runs, none of them branch-required, so a
+            // merge that only waits on `contexts` can land mid-test. This job
+            // and its workflow-level entry always look "running" while they
+            // decide, so they are excluded.
+            const ownNames = new Set([context.workflow, context.job]);
+            const testsInFlight = (combined, checkRuns) => {
+              const pending = combined.statuses
+                .filter(s => s.state === 'pending' && !contexts.includes(s.context))
+                .map(s => s.context);
+              const running = checkRuns
+                .filter(c => (c.status === 'queued' || c.status === 'in_progress') && !ownNames.has(c.name))
+                .map(c => c.name);
+              return [...new Set(pending.concat(running))];
+            };
+
             const sha = pr.head.sha;
             const seen = {};
+            let stillRunning = [];
+            let quiet = 0;
             const deadline = Date.now() + 45 * 60 * 1000;
             while (Date.now() < deadline) {
               const { data: current } = await github.rest.repos.getCombinedStatusForRef({
@@ -861,7 +882,22 @@ jobs:
               for (const s of current.statuses) {
                 if (contexts.includes(s.context)) seen[s.context] = s.state;
               }
-              if (contexts.every(c => seen[c] && seen[c] !== 'pending')) break;
+              const checkRuns = await github.paginate(github.rest.checks.listForRef, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: sha,
+                per_page: 100,
+              });
+              stillRunning = testsInFlight(current, checkRuns);
+              if (contexts.every(c => seen[c] && seen[c] !== 'pending') && stillRunning.length === 0) {
+                // Two consecutive quiet polls: a test can be triggered by the
+                // moment statuses go green (Prow reacting to the smoke-result
+                // comment), and the first quiet read can race its pending
+                // status. The extra poll closes that window.
+                if (++quiet >= 2) break;
+              } else {
+                quiet = 0;
+              }
               // A new push started a newer run of this workflow; that run owns
               // the merge decision from here on. A do-not-automerge label
               // added mid-wait disarms immediately.
@@ -889,6 +925,10 @@ jobs:
             const failed = contexts.filter(c => seen[c] !== 'success');
             if (failed.length) {
               core.notice(`Not merging: ${failed.join(', ')} did not pass`);
+              return;
+            }
+            if (stillRunning.length) {
+              core.notice(`Tests still running after the wait window (${stillRunning.join(', ')}); not merging. The PR stays open for a manual merge.`);
               return;
             }
 
