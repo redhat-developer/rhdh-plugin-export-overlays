@@ -991,33 +991,35 @@ jobs:
               return;
             }
 
-            // Everything this pipeline owns is green. Merge now if GitHub
-            // allows it; otherwise arm auto-merge so GitHub merges once any
-            // remaining requirement (e.g. a required review) is met. Arming
-            // only works while the PR cannot merge yet, which is why the
-            // direct merge is attempted first. The sha pins the merge to the
-            // commit whose statuses were checked.
-            try {
-              await github.rest.pulls.merge({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: prNumber,
-                merge_method: 'squash',
-                sha,
-              });
-              core.notice(`PR #${prNumber} merged`);
-            } catch (mergeError) {
+            // Everything this pipeline owns is green and the head sha has
+            // been quiet. The only plausible failures left are transient
+            // (rate limits, 5xx) — branch protection requires nothing but
+            // `publish` — so retry a few times. If it still fails, log the
+            // error and leave the PR open: arming GitHub auto-merge instead
+            // would hand the merge to a path with none of this job's
+            // re-checks, and a PR GitHub won't merge directly (conflict,
+            // missing requirement) is one a human should finish anyway.
+            // The sha pins every attempt to the commit whose statuses were
+            // checked.
+            let merged = false;
+            let lastError = null;
+            for (let attempt = 1; attempt <= 3 && !merged; attempt++) {
               try {
-                await github.graphql(
-                  `mutation($input: EnablePullRequestAutoMergeInput!) {
-                     enablePullRequestAutoMerge(input: $input) {
-                       pullRequest { number }
-                     }
-                   }`,
-                  { input: { pullRequestId: pr.node_id, mergeMethod: 'SQUASH' } }
-                );
-                core.notice(`Auto-merge (squash) armed for PR #${prNumber}; GitHub merges once remaining requirements are met (${mergeError.message})`);
-              } catch (armError) {
-                core.warning(`Could not merge (${mergeError.message}) or arm auto-merge (${armError.message}); the PR stays open`);
+                await github.rest.pulls.merge({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: prNumber,
+                  merge_method: 'squash',
+                  sha,
+                });
+                merged = true;
+                core.notice(`PR #${prNumber} merged`);
+              } catch (mergeError) {
+                lastError = mergeError;
+                core.warning(`Merge attempt ${attempt} of 3 failed: ${mergeError.message}`);
+                if (attempt < 3) await new Promise(r => setTimeout(r, 15_000));
               }
+            }
+            if (!merged) {
+              core.notice(`Merge still failing after 3 attempts (${lastError.message}); the PR stays open for a manual merge`);
             }
