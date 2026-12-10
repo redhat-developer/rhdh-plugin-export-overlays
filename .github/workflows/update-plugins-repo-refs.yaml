@@ -61,6 +61,12 @@ on:
         required: false
         default: false
 
+      lock-drift-only:
+        description: "Only create pointer PRs for workspaces whose selection comes from dependency-lock drift (lock-only fixes such as security bumps that publish no version). Blocks version-advance PRs — for targeted security-fix runs. Requires the lock-drift fallback in the reusable workflow."
+        type: boolean
+        required: false
+        default: false
+
   workflow_call:
     inputs: *update-plugins-repo-refs-inputs
   schedule:
@@ -155,6 +161,7 @@ jobs:
   update-branches:
     name: Update Branches
     needs: prepare
+    if: github.event_name != 'schedule'
     uses: redhat-developer/rhdh-plugin-export-utils/.github/workflows/update-plugins-repo-refs.yaml@main
     with:
       regexps: ${{ needs.prepare.outputs.regexps }}
@@ -169,6 +176,7 @@ jobs:
       debug: ${{ inputs.debug != '' && inputs.debug }}
       allow-workspace-addition: ${{ inputs.allow-workspace-addition != '' && inputs.allow-workspace-addition }}
       force: ${{ inputs.force != '' && inputs.force }}
+      lock-drift-only: ${{ inputs.lock-drift-only != '' && inputs.lock-drift-only }}
     permissions:
       contents: write
       pull-requests: write
@@ -193,14 +201,43 @@ jobs:
       contents: write
       pull-requests: write
 
+  # Scheduled runs keep the deliberate policy that release branches receive
+  # no automatic version-advance PRs. But lock-only fixes (security /
+  # Dependabot yarn.lock bumps) publish no version, so version-keyed
+  # discovery never propagates them and the pointers silently stay pinned
+  # to pre-fix commits. This job gives release branches a scheduled run in
+  # lock-drift-only mode: the reusable workflow's drift fallback detects
+  # lock changes at the pinned ref versus the branch tip, and ONLY those
+  # selections produce PRs. Plain version advances still require a manual
+  # workflow_dispatch (the single-branch default keeps that deliberate).
+  update-release-branches-lock-drift:
+    name: Update Release Branches (lock drift only)
+    needs: prepare
+    if: >-
+      (github.event_name == 'schedule')
+    uses: redhat-developer/rhdh-plugin-export-utils/.github/workflows/update-plugins-repo-refs.yaml@main
+    with:
+      regexps: ${{ needs.prepare.outputs.regexps }}
+      exclude-workspaces: ${{ needs.prepare.outputs.exclude-workspaces }}
+      overlay-repo: ${{ github.repository }}
+      release-branch-pattern: ${{ needs.prepare.outputs.release-branch-pattern }}
+      lock-drift-only: true
+      verbose: false
+      debug: false
+      allow-workspace-addition: false
+    permissions:
+      contents: write
+      pull-requests: write
+
   label-prs:
     name: Label PRs
-    needs: [update-branches, update-main-branch]
+    needs: [update-branches, update-main-branch, update-release-branches-lock-drift]
     if: |
       always() && 
       inputs.pr-to-update == '' &&
       (needs.update-branches.result != 'skipped' ||  
-       needs.update-main-branch.result != 'skipped')
+        needs.update-main-branch.result != 'skipped' ||
+        needs.update-release-branches-lock-drift.result != 'skipped')
     uses: ./.github/workflows/label-mandatory-workspace-prs.yaml
     permissions:
       contents: read
@@ -209,11 +246,12 @@ jobs:
 
   collect-auto-publish-prs:
     name: Collect PRs for auto-publish
-    needs: [update-branches, update-main-branch]
+    needs: [update-branches, update-main-branch, update-release-branches-lock-drift]
     if: |
       !cancelled() &&
       (needs.update-branches.result == 'success' ||
-       needs.update-main-branch.result == 'success')
+        needs.update-main-branch.result == 'success' ||
+        needs.update-release-branches-lock-drift.result == 'success')
     runs-on: ubuntu-latest
     outputs:
       pr-numbers: ${{ steps.collect.outputs.pr-numbers }}
