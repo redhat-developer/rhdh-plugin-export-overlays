@@ -764,7 +764,7 @@ jobs:
       (contains(fromJSON('["github-actions[bot]", "fullsend-ai-coder[bot]"]'), github.event.pull_request.user.login) ||
        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association))
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     permissions:
       pull-requests: write
       contents: write
@@ -898,8 +898,15 @@ jobs:
             const seen = {};
             let stillRunning = [];
             let prowFailed = [];
-            let quiet = 0;
+            let quiet = null;
             const deadline = Date.now() + 55 * 60 * 1000;
+            // Cooling period before any merge: once everything reads green,
+            // the head sha must stay quiet for ten consecutive minutes, so a
+            // human has time to retrigger a test, push a fix, or label the
+            // PR do-not-automerge before the squash lands. Any noise below
+            // (pending status, queued or in-progress check run, ci/prow
+            // blip, label, moved head) resets it and re-enters the waits.
+            const QUIET_MS = 10 * 60 * 1000;
             while (Date.now() < deadline) {
               const { data: current } = await github.rest.repos.getCombinedStatusForRef({
                 owner: context.repo.owner,
@@ -920,13 +927,14 @@ jobs:
                 .filter(s => s.context.startsWith('ci/prow/') && (s.state === 'failure' || s.state === 'error'))
                 .map(s => `${s.context}:${s.state}`);
               if (contexts.every(c => seen[c] && seen[c] !== 'pending') && stillRunning.length === 0) {
-                // Two consecutive quiet polls: a test can be triggered by the
-                // moment statuses go green (Prow reacting to the smoke-result
-                // comment), and the first quiet read can race its pending
-                // status. The extra poll closes that window.
-                if (++quiet >= 2) break;
+                if (quiet === null) {
+                  quiet = Date.now();
+                  core.notice(`Head sha ${sha} is quiet; merging no sooner than ${QUIET_MS / 60000} minutes from now unless new activity appears`);
+                } else if (Date.now() - quiet >= QUIET_MS) {
+                  break;
+                }
               } else {
-                quiet = 0;
+                quiet = null;
               }
               // A new push started a newer run of this workflow; that run owns
               // the merge decision from here on. A do-not-automerge label
