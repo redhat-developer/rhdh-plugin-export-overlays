@@ -57,7 +57,7 @@ env:
   # Single source of truth for the plugin validated on pull_request and when the
   # dispatch input is left empty. This published Roadie image stays the harness
   # fixture; the package export moved to the scaffolder workspace.
-  DEFAULT_PLUGIN_REF: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-module-http-request:bs_1.49.4__5.6.0"
+  DEFAULT_PLUGIN_REF: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-http-request:bs_1.57.1__1.0.0"
   # Known-good FRONTEND workspace for the second run: acs has a dual-system frontend
   # bundle AND a smoke-tests/test.env, so one --workspace run covers workspace
   # resolution, test-config auto-discovery, and frontend bundle validation.
