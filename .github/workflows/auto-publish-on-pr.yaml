@@ -846,7 +846,8 @@ jobs:
             // this workflow runs — they are not required checks on the branch,
             // so waiting for them here is what actually gates the merge.
             const contexts = ['publish'];
-            if ('${{ needs.publish.outputs.workspace }}' !== '') {
+            const workspace = '${{ needs.publish.outputs.workspace }}';
+            if (workspace !== '') {
               contexts.push('smoketest', 'plugin-paths');
             }
 
@@ -869,10 +870,36 @@ jobs:
             };
 
             const sha = pr.head.sha;
+
+            // A workspace with e2e tests is sent a '/test e2e-ocp-helm'
+            // request by the smoke-result comments below (keep the lane in
+            // sync with them). When that applies, the Prow status must not
+            // merely be absent-because-green: while the test has been
+            // triggered but has not started (and again once it fails), the
+            // sha shows nothing or red, and 'all green' must instead read as
+            // 'incomplete'. Waiting for the status to appear is what closes
+            // the trigger/merge race seen on #5065.
+            if (workspace !== '') {
+              try {
+                await github.rest.repos.getContent({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  path: `${workspace}/e2e-tests/package.json`,
+                  ref: sha,
+                });
+                contexts.push('ci/prow/e2e-ocp-helm');
+              } catch (error) {
+                if (error.status !== 404) {
+                  core.warning(`Could not probe ${workspace}/e2e-tests/package.json: ${error.message}`);
+                }
+              }
+            }
+
             const seen = {};
             let stillRunning = [];
+            let prowFailed = [];
             let quiet = 0;
-            const deadline = Date.now() + 45 * 60 * 1000;
+            const deadline = Date.now() + 55 * 60 * 1000;
             while (Date.now() < deadline) {
               const { data: current } = await github.rest.repos.getCombinedStatusForRef({
                 owner: context.repo.owner,
@@ -889,6 +916,9 @@ jobs:
                 per_page: 100,
               });
               stillRunning = testsInFlight(current, checkRuns);
+              prowFailed = current.statuses
+                .filter(s => s.context.startsWith('ci/prow/') && (s.state === 'failure' || s.state === 'error'))
+                .map(s => `${s.context}:${s.state}`);
               if (contexts.every(c => seen[c] && seen[c] !== 'pending') && stillRunning.length === 0) {
                 // Two consecutive quiet polls: a test can be triggered by the
                 // moment statuses go green (Prow reacting to the smoke-result
@@ -925,6 +955,14 @@ jobs:
             const failed = contexts.filter(c => seen[c] !== 'success');
             if (failed.length) {
               core.notice(`Not merging: ${failed.join(', ')} did not pass`);
+              return;
+            }
+            // Prow lanes this pipeline does not request itself (e.g. a human
+            // /test e2e-ocp-operator on the PR) are covered by the in-flight
+            // wait while pending, but a failure on them is equally a reason
+            // to leave the merge to a human.
+            if (prowFailed.length) {
+              core.notice(`Prow tests failed (${[...new Set(prowFailed)].join(', ')}); not merging. The PR stays open for a manual merge.`);
               return;
             }
             if (stillRunning.length) {
