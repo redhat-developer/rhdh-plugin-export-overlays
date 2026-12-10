@@ -55,7 +55,8 @@ permissions:
 
 env:
   # Single source of truth for the plugin validated on pull_request and when the
-  # dispatch input is left empty.
+  # dispatch input is left empty. This published Roadie image stays the harness
+  # fixture; the package export moved to the scaffolder workspace.
   DEFAULT_PLUGIN_REF: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-module-http-request:bs_1.49.4__5.6.0"
   # Known-good FRONTEND workspace for the second run: acs has a dual-system frontend
   # bundle AND a smoke-tests/test.env, so one --workspace run covers workspace
