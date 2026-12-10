@@ -18,6 +18,9 @@ import {
   NO_USER_FOUND_IN_CATALOG_ERROR_MESSAGE,
 } from "../support/constants/keycloak-auth";
 import {
+  applySeededKeycloakAuthEnv,
+  connectKeycloakAdmin,
+  createEnabledKeycloakUser,
   navigateToSettings,
   safeSignOut,
 } from "../support/helpers/keycloak-auth-helpers";
@@ -112,21 +115,11 @@ test.describe("Keycloak auth provider", () => {
       description: "authentication",
     });
 
+    applySeededKeycloakAuthEnv();
     requireEnv(
-      "KEYCLOAK_BASE_URL",
-      "KEYCLOAK_CLIENT_ID",
-      "KEYCLOAK_CLIENT_SECRET",
-      "KEYCLOAK_REALM",
-      "KEYCLOAK_LOGIN_REALM",
       "VAULT_GITHUB_OAUTH_OVERLAYS_APP_ID",
       "VAULT_GITHUB_OAUTH_OVERLAYS_APP_SECRET",
     );
-
-    process.env.AUTH_KEYCLOAK_BASE_URL = process.env.KEYCLOAK_BASE_URL;
-    process.env.AUTH_KEYCLOAK_CLIENT_ID = process.env.KEYCLOAK_CLIENT_ID;
-    process.env.AUTH_KEYCLOAK_CLIENT_SECRET =
-      process.env.KEYCLOAK_CLIENT_SECRET;
-    process.env.AUTH_KEYCLOAK_REALM = process.env.KEYCLOAK_REALM;
 
     rhdhDeployment = rhdh;
     await rhdh.configure({
@@ -150,32 +143,23 @@ test.describe("Keycloak auth provider", () => {
     await test.runOnce(
       `keycloak-auth-seed-${rhdh.deploymentConfig.namespace}`,
       async () => {
-        const keycloakAdmin = new KeycloakHelper();
-        await keycloakAdmin.connect({
-          baseUrl: process.env.KEYCLOAK_BASE_URL!,
-          username: "admin",
-          password: "admin123",
-        });
+        const keycloakAdmin = await connectKeycloakAdmin();
 
         const mismatch = KEYCLOAK_AUTH_USERS.mismatch;
-        await keycloakAdmin.createUser(keycloakRealm, {
+        await createEnabledKeycloakUser(keycloakAdmin, keycloakRealm, {
           username: mismatch.username,
           email: mismatch.email,
           firstName: mismatch.firstName,
           lastName: mismatch.lastName,
-          enabled: true,
-          emailVerified: true,
           password: mismatch.password,
         });
 
         const { user, group } = KEYCLOAK_INGESTION_INVALID;
-        await keycloakAdmin.createUser(keycloakRealm, {
+        await createEnabledKeycloakUser(keycloakAdmin, keycloakRealm, {
           username: user.username,
           firstName: user.firstName,
           lastName: user.lastName,
           email: user.email,
-          enabled: true,
-          emailVerified: true,
           password: user.password,
         });
         await keycloakAdmin.createGroup(keycloakRealm, { name: group.name });

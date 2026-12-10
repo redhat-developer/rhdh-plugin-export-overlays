@@ -87,6 +87,10 @@ export const NAMESPACED_USER_REF = USER_REF;
 export const NAMESPACED_OUTSIDER_REF = OUTSIDER_REF;
 export const NAMESPACED_DEVELOPERS_REF = `group:${KEYCLOAK_GROUP_NAMESPACE}/${KEYCLOAK_DEVELOPERS_GROUP}`;
 
+function byEntityRef(left: string, right: string): number {
+  return left.localeCompare(right);
+}
+
 function relationTargets(
   entity: CatalogEntity | undefined,
   type: string,
@@ -94,7 +98,7 @@ function relationTargets(
   return (entity?.relations ?? [])
     .filter((relation) => relation.type === type)
     .map((relation) => relation.targetRef)
-    .sort()
+    .sort(byEntityRef)
     .join(",");
 }
 
@@ -252,7 +256,9 @@ export async function readNamespacedCatalog(
       userMemberOf: relationTargets(namespacedUser.entity, "memberOf"),
       groupHasMembers: relationTargets(namespacedGroup.entity, "hasMember"),
       decoyMembers: relationTargets(decoyGroup.entity, "hasMember"),
-      ownershipEntityRefs: [...session.ownershipEntityRefs].sort().join(","),
+      ownershipEntityRefs: [...session.ownershipEntityRefs]
+        .sort(byEntityRef)
+        .join(","),
       ownsNamespacedGroup: session.ownershipEntityRefs.includes(
         NAMESPACED_DEVELOPERS_REF,
       ),
@@ -280,7 +286,7 @@ export const EXPECTED_NAMESPACED_CATALOG: Omit<
   probe: 200,
   userEntityRef: USER_REF,
   userMemberOf: NAMESPACED_DEVELOPERS_REF,
-  groupHasMembers: [TEST2_REF, USER_REF].sort().join(","),
+  groupHasMembers: [TEST2_REF, USER_REF].sort(byEntityRef).join(","),
   decoyMembers: OUTSIDER_REF,
   ownsNamespacedGroup: true,
   decoyHasKeycloakId: false,

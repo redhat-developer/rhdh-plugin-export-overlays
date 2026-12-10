@@ -3,12 +3,12 @@ import { test, expect } from "@red-hat-developer-hub/e2e-test-utils/test";
 import type { RHDHDeployment } from "@red-hat-developer-hub/e2e-test-utils/rhdh";
 import type { LoginHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import type { Page } from "@playwright/test";
-import { KeycloakHelper } from "@red-hat-developer-hub/e2e-test-utils/keycloak";
+import { $, WorkspacePaths } from "@red-hat-developer-hub/e2e-test-utils/utils";
 import {
-  $,
-  requireEnv,
-  WorkspacePaths,
-} from "@red-hat-developer-hub/e2e-test-utils/utils";
+  applySeededKeycloakAuthEnv,
+  connectKeycloakAdmin,
+  createEnabledKeycloakUser,
+} from "../support/helpers/keycloak-auth-helpers";
 import {
   KEYCLOAK_NAMESPACE_CONFIG_DIR,
   KEYCLOAK_NAMESPACE_PROBE,
@@ -21,6 +21,7 @@ import {
   NAMESPACED_OUTSIDER_REF,
   readNamespacedCatalog,
   signInKeycloakUser,
+  type NamespacedCatalogSnapshot,
 } from "../support/helpers/keycloak-namespace-catalog";
 
 /**
@@ -43,19 +44,7 @@ test.describe("Keycloak namespaced users and groups", () => {
       description: "catalog",
     });
 
-    requireEnv(
-      "KEYCLOAK_BASE_URL",
-      "KEYCLOAK_CLIENT_ID",
-      "KEYCLOAK_CLIENT_SECRET",
-      "KEYCLOAK_REALM",
-      "KEYCLOAK_LOGIN_REALM",
-    );
-
-    process.env.AUTH_KEYCLOAK_BASE_URL = process.env.KEYCLOAK_BASE_URL;
-    process.env.AUTH_KEYCLOAK_CLIENT_ID = process.env.KEYCLOAK_CLIENT_ID;
-    process.env.AUTH_KEYCLOAK_CLIENT_SECRET =
-      process.env.KEYCLOAK_CLIENT_SECRET;
-    process.env.AUTH_KEYCLOAK_REALM = process.env.KEYCLOAK_REALM;
+    applySeededKeycloakAuthEnv();
 
     await rhdh.configure({
       auth: "guest",
@@ -76,23 +65,16 @@ test.describe("Keycloak namespaced users and groups", () => {
         namespace,
       );
 
-      const keycloakAdmin = new KeycloakHelper();
-      await keycloakAdmin.connect({
-        baseUrl: process.env.KEYCLOAK_BASE_URL!,
-        username: "admin",
-        password: "admin123",
-      });
+      const keycloakAdmin = await connectKeycloakAdmin();
       const realm = process.env.KEYCLOAK_REALM!;
       // createUser keeps existing group membership on conflict. The shared
       // realm survives across runs, so recreate outsider with no groups.
       await keycloakAdmin.deleteUser(realm, KEYCLOAK_OUTSIDER.username);
-      await keycloakAdmin.createUser(realm, {
+      await createEnabledKeycloakUser(keycloakAdmin, realm, {
         username: KEYCLOAK_OUTSIDER.username,
         email: KEYCLOAK_OUTSIDER.email,
         firstName: KEYCLOAK_OUTSIDER.firstName,
         lastName: KEYCLOAK_OUTSIDER.lastName,
-        enabled: true,
-        emailVerified: true,
         password,
       });
       const groups = await keycloakAdmin.getGroupsOfUser(
@@ -129,12 +111,17 @@ test.describe("Keycloak namespaced users and groups", () => {
     page: Page;
     loginHelper: LoginHelper;
   }) => {
+    let snapshot: NamespacedCatalogSnapshot | undefined;
     await expect
-      .poll(() => readNamespacedCatalog(page, loginHelper), {
-        timeout: 240_000,
-        intervals: [15_000],
-      })
+      .poll(
+        async () => {
+          snapshot = await readNamespacedCatalog(page, loginHelper);
+          return snapshot;
+        },
+        { timeout: 240_000, intervals: [15_000] },
+      )
       .toMatchObject(EXPECTED_NAMESPACED_CATALOG);
+    expect(snapshot).toMatchObject(EXPECTED_NAMESPACED_CATALOG);
   });
 
   test("denies catalog read for the same group name in default", async ({
