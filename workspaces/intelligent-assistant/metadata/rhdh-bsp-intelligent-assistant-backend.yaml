@@ -16,8 +16,8 @@ metadata:
   tags: []
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-intelligent-assistant-backend"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend:bs_1.57.1__5.4.0!red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend
-  version: 5.4.0
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend:bs_1.57.1__5.5.0!red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend
+  version: 5.5.0
   backstage:
     role: backend-plugin
     supportedVersions: 1.57.1
