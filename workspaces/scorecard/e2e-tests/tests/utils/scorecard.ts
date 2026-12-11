@@ -225,13 +225,24 @@ export function scorecardHelpers(page: Page, uiHelper: UIhelper) {
       const section = page
         .locator('[role="article"]')
         .filter({ hasText: metricTitle });
-      await expect(section).toBeVisible({ timeout: 60_000 });
-      await expect(section.getByRole("progressbar")).toHaveCount(0, {
-        timeout: 60_000,
-      });
-      await expect(
-        section.locator(`[data-testid="${expectedIconTestId}"]`),
-      ).toBeVisible({ timeout: 90_000 });
+      const icon = section.locator(`[data-testid="${expectedIconTestId}"]`);
+      // The card shows the value stored by the provider's last pull and does
+      // not refetch it. Reload between attempts so a failed pull that a later
+      // scheduled pull replaced is picked up. Per-attempt card/progressbar
+      // waits stay short (30s) so the 210s toPass budget can cover several
+      // reload cycles after ensureSignedIn, not one long first paint.
+      let attempt = 0;
+      await expect(async () => {
+        if (attempt++ > 0) {
+          await page.reload();
+          await ensureSignedIn(page, section);
+        }
+        await expect(section).toBeVisible({ timeout: 30_000 });
+        await expect(section.getByRole("progressbar")).toHaveCount(0, {
+          timeout: 30_000,
+        });
+        await expect(icon).toBeVisible({ timeout: 15_000 });
+      }).toPass({ timeout: 210_000, intervals: [5_000] });
     },
     async openDataSourcesDialog(card: Locator): Promise<Locator> {
       await card.getByRole("button", { name: /more options/i }).click();

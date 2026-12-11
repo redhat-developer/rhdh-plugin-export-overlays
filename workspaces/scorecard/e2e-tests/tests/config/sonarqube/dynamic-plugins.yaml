@@ -37,7 +37,7 @@ plugins:
             qualityGate:
               schedule: &sonarqubeSchedule
                 frequency:
-                  minutes: 10
+                  minutes: 5
                 timeout:
                   minutes: 5
                 initialDelay:
