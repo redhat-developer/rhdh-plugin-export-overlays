@@ -291,7 +291,8 @@ jobs:
 
     uses: redhat-developer/rhdh-plugin-export-utils/.github/workflows/export-workspaces-as-dynamic.yaml@main
     with:
-      overlay-branch: ${{ needs.prepare.outputs.overlay-branch }}
+      # Build the commit read in `prepare`, not whatever the branch points to later.
+      overlay-branch: ${{ needs.prepare.outputs.overlay-commit }}
       overlay-repo: ${{ needs.prepare.outputs.overlay-repo }}
       workspace-path: ${{ needs.prepare.outputs.workspace }}
       publish-container: true
