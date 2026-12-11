@@ -246,8 +246,20 @@ jobs:
           INPUT_PR_TO_UPDATE: ${{ inputs.pr-to-update }}
         with:
           script: |
+            // Auto-publish runs PR content with write tokens: only same-repo PRs.
+            const thisRepo = `${context.repo.owner}/${context.repo.repo}`;
             const prToUpdate = core.getInput('pr_to_update');
             if (prToUpdate) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: Number(prToUpdate),
+              });
+              if (pr.head.repo?.full_name !== thisRepo) {
+                core.notice(`PR #${prToUpdate}: head repository is missing or is not this repository; skipping auto-publish.`);
+                core.setOutput('pr-numbers', '[]');
+                return;
+              }
               const numbers = [Number(prToUpdate)];
               core.setOutput('pr-numbers', JSON.stringify(numbers));
               core.info(`Using specified PR for auto-publish: ${numbers}`);
@@ -267,6 +279,7 @@ jobs:
               direction: 'desc',
             });
             const recentPrs = prs.filter(pr =>
+              pr.head.repo?.full_name === thisRepo &&
               pr.head.ref.startsWith('workspaces/') &&
               new Date(pr.updated_at) >= runStart
             );
