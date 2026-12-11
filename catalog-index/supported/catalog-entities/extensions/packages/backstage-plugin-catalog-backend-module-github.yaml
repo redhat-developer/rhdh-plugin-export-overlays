@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-catalog-backend-module-github"
   # Tag: bs_1.54.9__0.13.5
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-catalog-backend-module-github@sha256:899b20654c118501649fb12bb3b23f2f8e17c63e8ae7324de06017846dd80bd2"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-catalog-backend-module-github@sha256:8ae52bbe18958e009d8127bf0ecac694d07abda8a9cb2535d3e67cb09e74efe8"
   version: 0.13.5
   backstage:
     role: backend-plugin-module

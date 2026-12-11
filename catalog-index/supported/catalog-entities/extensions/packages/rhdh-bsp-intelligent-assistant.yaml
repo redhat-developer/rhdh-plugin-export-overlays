@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-intelligent-assistant"
   # Tag: bs_1.54.9__5.3.10
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-intelligent-assistant@sha256:58df4a639fbe52a8653c8d7baf894889103c86e15599107bf68719687c725b61"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-intelligent-assistant@sha256:64ea2c2fa6440ebbc1c1811b307b39f54392972a81087f26d5bfdfcaa2baf0f8"
   version: 5.3.10
   backstage:
     role: frontend-plugin
@@ -36,32 +36,3 @@ spec:
           prompts:
             - title: 'Getting Started with Red Hat Developer Hub'
               message: Can you guide me through the first steps to start using Developer Hub as a developer, like exploring the Software Catalog and adding my service?
-        dynamicPlugins:
-          frontend:
-            red-hat-developer-hub.backstage-plugin-intelligent-assistant:
-              translationResources:
-                - importName: lightspeedTranslations
-                  module: Alpha
-                  ref: intelligentAssistantTranslationRef
-              dynamicRoutes:
-                - path: /intelligent-assistant
-                  importName: LightspeedPage
-                  module: Legacy
-              mountPoints:
-                - mountPoint: application/listener
-                  importName: LightspeedFAB
-                  module: Legacy
-                - mountPoint: application/provider
-                  importName: LightspeedDrawerProvider
-                  module: Legacy
-                - mountPoint: application/internal/drawer-state
-                  importName: LightspeedDrawerStateExposer
-                  module: Legacy
-                  config:
-                    id: intelligent-assistant
-                - mountPoint: application/internal/drawer-content
-                  importName: LightspeedChatContainer
-                  module: Legacy
-                  config:
-                    id: intelligent-assistant
-                    priority: 100

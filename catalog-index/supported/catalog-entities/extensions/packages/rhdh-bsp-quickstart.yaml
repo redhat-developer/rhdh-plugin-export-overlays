@@ -16,7 +16,7 @@ metadata:
 spec:
   packageName: '@red-hat-developer-hub/backstage-plugin-quickstart'
   # Tag: bs_1.54.9__2.2.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-quickstart@sha256:3a073b30aec2b8413d306fd6f066066b533c8aa671c1e06d2afdd84fd7240f4d"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-quickstart@sha256:db1bc2c93287fd698ead3ebc02193b7f0b199a0aaebca98efc6aa8530082d459"
   version: 2.2.0
   backstage:
     role: frontend-plugin
