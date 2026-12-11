@@ -172,7 +172,7 @@ This creates `backstage.json` with the target version and updates all metadata O
 
 #### Manual Testing
 
-- To trigger a build of the OCI image for the plugins in a PR, comment: `/publish`.
+- To trigger a build of the OCI image for the plugins in a PR, comment: `/publish`. PR commands need write access to this repository; without it, ask a maintainer to comment for you (see [PR Commands](./user-guide/02-export-tools.md#pr-commands)).
 - This runs a GitHub workflow to build and publish **test OCI artifacts**. A bot will comment with the generated OCI image references, tagged as `pr_<pr_number>__<plugin_version>`, and may also include a list of plugins for which the generation failed.
 - Use these OCI references to manually test the plugins in your own RHDH instance.
 - If you cannot test the generated images immediately, a good practice is to label the PR with `help wanted to test`.

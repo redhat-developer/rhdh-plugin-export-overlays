@@ -21,6 +21,8 @@ Not every plugin is built and exported through overlays. Ownership responsibilit
 
 Model A is the default path described in the rest of this guide (metadata sync, version bumps, patches, `/publish`, `/smoketest`). Model B owners skip workspace/export maintenance and keep catalog Plugin YAML accurate (title, description, support level, links, configuration guidance), knowing the index entry is listing-oriented unless/until the plugin moves to Model A.
 
+> **Note:** PR commands such as `/publish` and `/smoketest` need write access to this repository. If you don't have it, ask a maintainer to comment the command on your PR. See [PR Commands](./02-export-tools.md#pr-commands).
+
 ### Who is a Plugin Owner?
 
 You are a plugin owner if you:
