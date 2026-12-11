@@ -1,10 +1,10 @@
 import { expect, test } from "@red-hat-developer-hub/e2e-test-utils/test";
 import { AuthApiHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
-import { TLS_GROUPS } from "../support/utils/pqc/constants.js";
 import {
+  TLS_GROUPS,
   resolvedKeyExchangeGroup,
   runOpensslSClientFromRhdhPod,
-} from "../support/utils/pqc/s-client.js";
+} from "@red-hat-developer-hub/e2e-test-utils/pqc";
 import {
   PRIMARY_USER,
   configureOrchestratorKafka,
