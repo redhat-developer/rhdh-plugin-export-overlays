@@ -18,10 +18,18 @@ def workflow():
     return yaml.safe_load(WORKFLOW.read_text())
 
 
-def pull_request(number, workspace="orchestrator", branch="main", **overrides):
+SAME_REPO = {"full_name": "redhat-developer/overlays"}
+FORK_REPO = {"full_name": "someone/overlays"}
+
+
+def pull_request(
+    number, workspace="orchestrator", branch="main", repo=SAME_REPO, **overrides
+):
+    head = {"ref": f"workspaces/{branch}__{workspace}", "repo": repo}
+    head.update(overrides.pop("head", {}))
     return {
         "number": number,
-        "head": {"ref": f"workspaces/{branch}__{workspace}"},
+        "head": head,
         "base": {"ref": branch},
         "updated_at": "2026-10-30T12:01:00Z",
         **overrides,
@@ -29,6 +37,11 @@ def pull_request(number, workspace="orchestrator", branch="main", **overrides):
 
 
 def collect(workflow, *, inputs=None, prs=()):
+    numbers, calls, _ = collect_with_notices(workflow, inputs=inputs, prs=prs)
+    return numbers, calls
+
+
+def collect_with_notices(workflow, *, inputs=None, prs=()):
     """Run the inline github-script with read-only fakes, not a copied implementation."""
     step = next(
         step
@@ -48,13 +61,22 @@ def collect(workflow, *, inputs=None, prs=()):
       const outputs = {};
       const calls = [];
       const list = Symbol('pulls.list');
+      const notices = [];
       const github = {
         rest: {
           actions: { getWorkflowRun: async params => {
             calls.push({ method: 'getWorkflowRun', params });
             return { data: { run_started_at: '2026-10-30T12:00:00Z' } };
           } },
-          pulls: { list },
+          pulls: {
+            list,
+            get: async params => {
+              calls.push({ method: 'pulls.get', params });
+              const pr = fixture.prs.find(pr => pr.number === params.pull_number);
+              if (!pr) throw new Error('Not Found');
+              return { data: pr };
+            },
+          },
         },
         paginate: async (method, params) => {
           if (method !== list) throw new Error('Unexpected API call');
@@ -66,11 +88,12 @@ def collect(workflow, *, inputs=None, prs=()):
         getInput: name => fixture.env[`INPUT_${name.toUpperCase()}`] || '',
         setOutput: (name, value) => { outputs[name] = value; },
         info: () => {},
+        notice: message => { notices.push(message); },
       };
       const context = { repo: { owner: 'redhat-developer', repo: 'overlays' }, runId: 456 };
       const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
       new AsyncFunction('github', 'context', 'core', fixture.script)(github, context, core)
-        .then(() => process.stdout.write(JSON.stringify({ outputs, calls })))
+        .then(() => process.stdout.write(JSON.stringify({ outputs, calls, notices })))
         .catch(error => { console.error(error); process.exitCode = 1; });
     """
     result = subprocess.run(
@@ -84,7 +107,11 @@ def collect(workflow, *, inputs=None, prs=()):
     )
     assert result.returncode == 0, result.stderr
     result = json.loads(result.stdout)
-    return json.loads(result["outputs"]["pr-numbers"]), result["calls"]
+    return (
+        json.loads(result["outputs"]["pr-numbers"]),
+        result["calls"],
+        result["notices"],
+    )
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
@@ -136,10 +163,44 @@ def test_explicit_pr_refresh_does_not_collect_other_runs_prs(workflow):
             "single-branch": "main",
             "pr-to-update": "4200",
         },
-        prs=[pull_request(1), pull_request(2, "theme")],
+        prs=[pull_request(1), pull_request(2, "theme"), pull_request(4200)],
     )
     assert numbers == [4200]
-    assert calls == []
+    assert [call["method"] for call in calls] == ["pulls.get"]
+    assert calls[0]["params"]["pull_number"] == 4200
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
+@pytest.mark.parametrize("repo", [FORK_REPO, None], ids=["fork", "deleted-head-repo"])
+def test_explicit_pr_refresh_does_not_auto_publish_a_fork(workflow, repo):
+    numbers, calls, notices = collect_with_notices(
+        workflow,
+        inputs={"pr-to-update": "4200"},
+        prs=[pull_request(4200, repo=repo)],
+    )
+    assert numbers == []
+    assert [call["method"] for call in calls] == ["pulls.get"]
+    assert len(notices) == 1 and "skipping auto-publish" in notices[0]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
+def test_explicit_pr_refresh_fails_closed_when_the_pr_lookup_fails(workflow):
+    with pytest.raises(AssertionError, match="Not Found"):
+        collect(workflow, inputs={"pr-to-update": "4200"}, prs=[])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
+def test_collector_skips_fork_and_deleted_head_repo_prs(workflow):
+    numbers, _ = collect(
+        workflow,
+        inputs={"single-branch": "main"},
+        prs=[
+            pull_request(1),
+            pull_request(2, "theme", repo=FORK_REPO),
+            pull_request(3, "theme", repo=None),
+        ],
+    )
+    assert numbers == [1]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
