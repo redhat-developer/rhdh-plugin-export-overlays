@@ -1,0 +1,7 @@
+plugins:
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-auth-backend-module-keycloak-provider:bs_1.57.1__0.7.0
+    disabled: false
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-catalog-backend-module-keycloak:bs_1.57.1__3.25.0
+    disabled: false
+  - package: ./dynamic-plugins/dist/backstage-community-plugin-rbac
+    enabled: true

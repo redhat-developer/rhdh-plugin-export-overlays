@@ -11,6 +11,7 @@ delete process.env.SKIP_KEYCLOAK_DEPLOYMENT;
  * - keycloak - catalog integration tests
  * - keycloak-auth — community keycloak auth resolver tests
  * - keycloak-auth-ldap — LDAP federation + ldapUuidMatchingAnnotation
+ * - keycloak-namespaces — userNamespace / groupNamespace and namespaced RBAC
  */
 export default defineConfig({
   projects: [
@@ -25,6 +26,10 @@ export default defineConfig({
     {
       name: "keycloak-auth-ldap",
       testMatch: "**/keycloak-auth-ldap.spec.ts",
+    },
+    {
+      name: "keycloak-namespaces",
+      testMatch: "**/keycloak-namespaces.spec.ts",
     },
   ],
 });
