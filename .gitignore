@@ -75,3 +75,6 @@ coverage/
 **/.pytest_cache/
 **/.venv/
 
+# Kafka PQC image inputs: downloaded by build-image.sh, never committed
+**/kafka_*.tgz
+

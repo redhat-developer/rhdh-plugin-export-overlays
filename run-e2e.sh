@@ -293,6 +293,12 @@ GENERATED_FILES+=("package.json" ".yarnrc.yml")
 # Clean all node_modules and yarn.lock to ensure fresh resolution
 # (prevents stale cached resolutions when switching between npm and local file: builds)
 rm -rf "$SCRIPT_DIR/node_modules" "$SCRIPT_DIR/yarn.lock" 2>/dev/null
+# Yarn resolves the project root by walking up the tree, so a developer whose
+# checkout lives inside a directory that declares a Yarn project (for example a
+# PnP .pnp.cjs in ~/projects) gets "The nearest package directory ... doesn't
+# seem to be part of the project declared in <parent>". An empty yarn.lock here
+# marks this repo as the project root.
+touch "$SCRIPT_DIR/yarn.lock"
 for ws in "${E2E_WORKSPACES[@]}"; do
     rm -rf "$SCRIPT_DIR/workspaces/$ws/e2e-tests/node_modules" 2>/dev/null
 done

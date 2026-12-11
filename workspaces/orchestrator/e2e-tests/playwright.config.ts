@@ -7,6 +7,9 @@ export default defineConfig({
   projects: [
     {
       name: "orchestrator",
+      // Hooks are bounded by the project timeout, not test.describe.configure():
+      // this beforeAll installs SonataFlow, configures Loki and redeploys RHDH.
+      timeout: 60 * 60 * 1000,
     },
   ],
 });

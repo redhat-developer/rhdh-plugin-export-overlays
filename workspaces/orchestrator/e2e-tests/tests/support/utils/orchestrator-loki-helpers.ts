@@ -357,10 +357,42 @@ function lokiQueryClient(baseUrl: string, token: string): LokiQueryFn {
   };
 }
 
+/** Tail of the collector pods: the only place forwarding errors are visible. */
+function collectorLogs(namespace: string): string {
+  const selector = "app.kubernetes.io/component=collector";
+  const podNames = runOcOptional([
+    "get",
+    "pods",
+    "-n",
+    namespace,
+    "-l",
+    selector,
+    "-o",
+    "jsonpath={.items[*].metadata.name}",
+  ]).stdout;
+  const names = (podNames ?? "").split(/\s+/).filter(Boolean).slice(0, 2);
+  if (names.length === 0) {
+    return `$ oc get pods -n ${namespace} -l ${selector}\nno collector pods found`;
+  }
+  return names
+    .map((name) => {
+      const logs = runOcOptional(["logs", name, "-n", namespace, "--tail=30"]);
+      return `$ oc logs ${name} -n ${namespace} --tail=30\n${logs.stdout?.trim() || "(empty)"}`;
+    })
+    .join("\n");
+}
+
 function collectLokiPipelineDiagnostics(): string {
   const ns = process.env.LOKI_NAMESPACE ?? "openshift-logging";
   const commands: string[][] = [
     ["get", "clusterlogforwarder", "-A", "-o", "wide"],
+    [
+      "get",
+      "clusterlogforwarder",
+      "-A",
+      "-o",
+      "jsonpath={.items[*].status.conditions}",
+    ],
     ["get", "pods", "-n", ns],
     [
       "get",
@@ -371,14 +403,14 @@ function collectLokiPipelineDiagnostics(): string {
       "jsonpath={.items[*].status.conditions}",
     ],
   ];
-  return commands
-    .map((args) => {
-      const result = runOcOptional(args);
-      const output =
-        result.exitCode === 0 ? result.stdout || "(empty)" : "(oc failed)";
-      return `$ oc ${args.join(" ")}\n${output}`;
-    })
-    .join("\n");
+  const sections = commands.map((args) => {
+    const result = runOcOptional(args);
+    const output =
+      result.exitCode === 0 ? result.stdout || "(empty)" : "(oc failed)";
+    return `$ oc ${args.join(" ")}\n${output}`;
+  });
+  sections.push(collectorLogs(ns));
+  return sections.join("\n");
 }
 
 /**
@@ -458,9 +490,13 @@ export async function waitForLokiWorkflowLogs(
 ): Promise<void> {
   const token = await resolveOpenShiftAuthToken();
   const clusterUrl = await resolveLokiUrlFromCluster();
+  const envUrl = process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
+  // The probe only speaks https, while LOKI_BASE_URL defaults to the in-cluster
+  // http gateway, so prefer a cluster-derived https candidate.
   const baseUrl =
-    process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ||
-    clusterUrl?.replace(/\/+$/, "");
+    (envUrl.startsWith("https://") ? envUrl : undefined) ||
+    clusterUrl?.replace(/\/+$/, "") ||
+    envUrl;
   if (!baseUrl) {
     throw new Error(
       "waitForLokiWorkflowLogs: LOKI_BASE_URL is not configured (run configureOrchestratorLoki first)",
