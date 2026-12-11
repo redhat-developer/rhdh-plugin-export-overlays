@@ -477,6 +477,84 @@ export async function waitForWorkflowDeployment(
   );
 }
 
+/** True when every pod of the workflow Deployment reports Ready. */
+function workflowPodsReady(
+  namespace: string,
+  workflow: string,
+  deps: WorkflowOcDeps,
+): boolean {
+  const pods = parseOcJson<{
+    items?: Array<{
+      status?: { conditions?: Array<{ type?: string; status?: string }> };
+    }>;
+  }>(
+    deps,
+    [
+      "get",
+      "pods",
+      "-n",
+      namespace,
+      "-l",
+      `sonataflow.org/workflow-app=${workflow}`,
+      "-o",
+      "json",
+    ],
+    30_000,
+  );
+  const items = pods?.items ?? [];
+  return (
+    items.length > 0 &&
+    items.every(
+      (pod) =>
+        pod.status?.conditions?.some(
+          (condition) =>
+            condition.type === "Ready" && condition.status === "True",
+        ) ?? false,
+    )
+  );
+}
+
+/**
+ * `rollout status` can return while the operator still rebuilds the workflow
+ * Deployment (patching the postgres datasource changes the pod template), so the
+ * pod that answers the first Run as Event may be seconds old. A Kafka-triggered
+ * run on a pod whose consumer group is still rebalancing is lost silently: the UI
+ * keeps showing "No runs yet". Wait for the live pod, then let the consumer group
+ * settle before the test publishes an event.
+ */
+export async function waitForWorkflowPodReady(
+  namespace: string,
+  workflow: string,
+  timeoutMs: number,
+  deps: WorkflowOcDeps,
+  settleMs = 15_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let attempt = 0;
+
+  while (Date.now() < deadline) {
+    attempt++;
+    if (workflowPodsReady(namespace, workflow, deps)) {
+      await sleep(settleMs);
+      console.warn(
+        `[deploy-sonataflow] deployment/${workflow} pods ready in ${namespace}, settled ${settleMs}ms`,
+      );
+      return;
+    }
+    if (attempt === 1 || attempt % 30 === 0) {
+      console.warn(
+        `[deploy-sonataflow] Waiting for a ready pod of deployment/${workflow} in ${namespace} (attempt ${attempt})`,
+      );
+    }
+    await sleep(2_000);
+  }
+
+  logWorkflowDeployCiDiagnostics(namespace, [workflow], deps.runOc);
+  throw new Error(
+    `[deploy-sonataflow] TIMEOUT (${timeoutMs}ms): no ready pod for workflow ${workflow} in namespace ${namespace}`,
+  );
+}
+
 /** Workflow deployment dumps for deploy failure diagnostics. */
 export function logWorkflowDeployFailureDiagnostics(
   namespace: string,

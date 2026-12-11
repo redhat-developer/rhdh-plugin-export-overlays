@@ -228,6 +228,22 @@ export class OrchestratorPO {
   }
 
   /**
+   * Why an attempt produced no run status. `count()` first: a locator that waits
+   * for a text that never renders throws its own timeout, which would replace the
+   * assertion failure and stop the retry loop after the first attempt.
+   */
+  private async runAsEventAttemptDiagnostic(): Promise<string> {
+    const alert = ORCHESTRATOR_COMPONENTS.kafkaClientError(this.page).first();
+    if ((await alert.count()) === 0) {
+      return "no Kafka client error alert; the run never reached the data index";
+    }
+    return (
+      (await alert.textContent().catch(() => null))?.trim() ??
+      "Kafka client error reported"
+    );
+  }
+
+  /**
    * Run as Event, retried when no run status appears. The retry waits for the
    * peer pod to be Ready again rather than for the plugin's Kafka alert to
    * clear: the alert stays in the DOM after the broker is back.
@@ -252,16 +268,14 @@ export class OrchestratorPO {
         await this.verifyEventTriggeredOrRunVisible(attemptTimeoutMs);
         return;
       } catch (err) {
-        const brokerError =
-          (
-            await ORCHESTRATOR_COMPONENTS.kafkaClientError(this.page)
-              .first()
-              .textContent()
-          )?.trim() ?? "no Kafka client error reported";
+        const diagnostic = await this.runAsEventAttemptDiagnostic();
         console.warn(
-          `[Run as Event] attempt ${attempt}/${attempts} produced no run status: ${brokerError}`,
+          `[Run as Event] attempt ${attempt}/${attempts} produced no run status: ${diagnostic}`,
         );
         if (attempt === attempts) {
+          if (err instanceof Error) {
+            err.message = `${err.message}\nLast attempt: ${diagnostic}`;
+          }
           throw err;
         }
         await waitForBrokerReady();
