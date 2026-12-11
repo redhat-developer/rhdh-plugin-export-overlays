@@ -373,17 +373,51 @@ jobs:
           name: published-exports-pr-${{ needs.prepare.outputs.pr-number }}
           path: ./published-exports
 
+      # A publish run is marked failed when its own smoke tests fail, but it
+      # still uploads the published exports. Re-running smoke with a different
+      # RHDH image is most needed in exactly that situation, so reuse artifacts
+      # from any completed run and verify their provenance below.
       - name: Download published-exports artifact for this PR
         if: needs.parse.outputs.command-name == 'smoketest'
         uses: dawidd6/action-download-artifact@57aa996fc1713cc1579039614f4645a7f4841fd4 # v23
         with:
           name: published-exports-pr-${{ needs.prepare.outputs.pr-number }}
           workflow: pr-actions.yaml
-          workflow_conclusion: success
+          workflow_conclusion: completed
           workflow_search: true
           search_artifacts: true
           path: ./published-exports
           if_no_artifact_found: fail
+
+      - name: Verify published-exports artifact matches this PR head
+        if: needs.parse.outputs.command-name == 'smoketest'
+        env:
+          OVERLAY_COMMIT: ${{ needs.prepare.outputs.overlay-commit }}
+        run: |
+          set -euo pipefail
+          # The artifact may be unpacked either directly into ./published-exports
+          # or into a nested directory, depending on the download action version.
+          meta=""
+          for candidate in "./published-exports/meta.json" "./published-exports/published-exports/meta.json"; do
+            if [[ -f "$candidate" ]]; then
+              meta="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$meta" ]]; then
+            echo "::error::published-exports artifact has no meta.json; cannot verify provenance"
+            exit 1
+          fi
+          artifact_commit=$(jq -r '.overlayCommit // empty' "$meta")
+          if [[ -z "$artifact_commit" ]]; then
+            echo "::error::published-exports/meta.json has no overlayCommit"
+            exit 1
+          fi
+          if [[ "$artifact_commit" != "$OVERLAY_COMMIT" ]]; then
+            echo "::error::published-exports artifact was built from $artifact_commit, expected $OVERLAY_COMMIT; run /publish on the current head first"
+            exit 1
+          fi
+          echo "published-exports artifact matches PR head $OVERLAY_COMMIT"
 
       - name: Build dynamic-plugins.test.yaml
         id: build-dynamic-plugins
