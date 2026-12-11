@@ -10,6 +10,7 @@ import {
   resolveWorkflowImageMajorMinor,
   waitForSonataFlowPlatformReady,
   waitForWorkflowDeployment,
+  waitForWorkflowPodReady,
   WORKFLOW_DEPLOYMENT_TIMEOUT_MS,
   type WorkflowOcDeps,
 } from "./workflow-deploy-readiness.js";
@@ -669,6 +670,14 @@ export async function deployLockFlowWorkflow(
         "--timeout=600s",
       ],
       610_000,
+    );
+    // Run as Event needs the workflow pod's Kafka consumer group established,
+    // not just a Deployment that `rollout status` declared complete.
+    await waitForWorkflowPodReady(
+      namespace,
+      workflow,
+      WORKFLOW_DEPLOYMENT_TIMEOUT_MS,
+      workflowOcDeps,
     );
   } finally {
     await $`rm -rf ${demoDir}`.catch(() => {});
