@@ -51,11 +51,46 @@ function withEmailOriginState(
   ];
 }
 
+const TOKEN_FETCH_ATTEMPTS = 3;
+const TOKEN_FETCH_BACKOFF_MS = 1_000;
+const TRANSIENT_SOCKET_ERROR = /socket hang up|ECONNRESET|ETIMEDOUT/;
+
 export class NotificationSettingsApiHelper {
+  // Reused across calls so cleanup in a `finally` does not need a second
+  // /api/auth/oidc/refresh round trip; session tokens outlive a test.
+  private token?: string;
+
   constructor(private readonly page: Page) {}
 
+  private async getToken(): Promise<string> {
+    if (this.token) {
+      return this.token;
+    }
+
+    // AuthApiHelper.getToken() takes no request options, so transient socket
+    // errors on the refresh call are retried here.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const token: string = await new AuthApiHelper(this.page).getToken();
+        this.token = token;
+        return token;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          attempt >= TOKEN_FETCH_ATTEMPTS ||
+          !TRANSIENT_SOCKET_ERROR.test(message)
+        ) {
+          throw error;
+        }
+        await new Promise((resolve) =>
+          setTimeout(resolve, TOKEN_FETCH_BACKOFF_MS),
+        );
+      }
+    }
+  }
+
   private async authHeaders(): Promise<Record<string, string>> {
-    const token = await new AuthApiHelper(this.page).getToken();
+    const token = await this.getToken();
 
     return {
       Accept: "application/json",
@@ -68,7 +103,7 @@ export class NotificationSettingsApiHelper {
     const headers = await this.authHeaders();
     const settingsResponse = await this.page.request.get(
       "/api/notifications/settings",
-      { headers },
+      { headers, maxRetries: 2 },
     );
     expect(
       settingsResponse.ok(),
@@ -114,7 +149,7 @@ export class NotificationSettingsApiHelper {
         async () => {
           const response = await this.page.request.get(
             "/api/notifications/settings",
-            { headers },
+            { headers, maxRetries: 2 },
           );
           if (!response.ok()) {
             return false;
