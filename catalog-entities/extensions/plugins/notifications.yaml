@@ -8,6 +8,7 @@ metadata:
   description: 'Notifications System provides a way for plugins and external services to send notifications to Red Hat Developer Hub users'
   annotations:
     extensions.backstage.io/pre-installed: 'true' # this means the plugin yaml is preinstalled, not the plugin itself, all other plugins are marked as 'custom'
+    extensions.backstage.io/verified-by: Red Hat
   tags: []
   links:
     - title: Homepage
@@ -20,11 +21,13 @@ metadata:
       url: https://github.com/backstage/backstage/tree/master/plugins/notifications
     - title: Backstage Documentation
       url: https://backstage.io/docs/notifications/
+    - title: Red Hat Developer Hub Life Cycle Support Policy
+      url: https://access.redhat.com/support/policy/updates/developerhub
 spec:
   author: Backstage Community
   support:
     provider: Red Hat
-    level: tech-preview
+    level: generally-available
   lifecycle: active
   publisher: Red Hat
 
