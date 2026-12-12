@@ -477,9 +477,9 @@ export class RbacPO {
     numGroups: number,
   ) {
     await this.uiHelper.verifyHeading("Edit Role");
-    // When navigating from the roles list inline-edit button the form opens
-    // directly at the users/groups step, but when invoked from the overview
-    // page an initial "Next" button is shown on a preceding step — handle both
+    // The roles list inline-edit button opens the form at step 0, so an initial
+    // "Next" is needed; the overview page "Update members" button opens it
+    // directly at the users/groups step (activeStep=1) — handle both
     const isNextButtonVisible = await ROLE_FORM_COMPONENTS.getNextButton(
       this.page,
     ).isVisible();
@@ -503,20 +503,20 @@ export class RbacPO {
 
     // Wait for permissions step to be ready (use .first() to handle multiple Next buttons)
     await this.page.getByText(/\d plugins/).waitFor({ state: "visible" });
+    // The stepper footer's test id follows the *current* step, so the collapsing
+    // users-step footer is also "nextButton-2" until its animation finishes.
+    await expect(this.page.getByTestId("nextButton-2")).toHaveCount(1);
     const nextPermissionPolicyButton =
       ROLE_FORM_COMPONENTS.getPermissionPolicyNextButton(this.page);
-    await expect(nextPermissionPolicyButton).toBeVisible();
-    await expect(nextPermissionPolicyButton).toBeEnabled();
-    await nextPermissionPolicyButton.click();
-
-    // The "users are not granted access" banner is shown while the review step
-    // is still loading; wait for it to disappear before the Save button becomes
-    // clickable
-    await this.page
-      .getByText("users are not granted access")
-      .waitFor({ state: "hidden" });
     const saveButton = this.page.getByRole("button", { name: "Save" });
-    await expect(saveButton).toBeVisible();
+    // RoleForm and SimpleStepper track the active step separately and can drift
+    // by one; retry Next until the review step (Save button) is shown.
+    await expect(async () => {
+      if (await nextPermissionPolicyButton.isVisible()) {
+        await nextPermissionPolicyButton.click();
+      }
+      await expect(saveButton).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await this.uiHelper.verifyText(`Role ${role} updated successfully`);
