@@ -639,6 +639,7 @@ test.describe("RBAC plugin", () => {
   });
 
   test.afterAll(async () => {
-    await cleanupRoles(RBAC_ROLES, apiToken);
+    // No token means beforeAll failed before RHDH was deployed — nothing to clean up.
+    if (apiToken) await cleanupRoles(RBAC_ROLES, apiToken);
   });
 });
