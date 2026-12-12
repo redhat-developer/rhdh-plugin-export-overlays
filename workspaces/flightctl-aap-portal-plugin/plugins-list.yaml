@@ -1,0 +1,2 @@
+plugins/flightctl-aap-portal-plugin: --embed-package @internal/backstage-plugin-flightctl-aap-portal-plugin-common
+plugins/flightctl-aap-portal-plugin-backend: --embed-package @ansible/portal-plugin-node --embed-package @ansible/portal-extension-common --embed-package @internal/backstage-plugin-flightctl-aap-portal-plugin-common

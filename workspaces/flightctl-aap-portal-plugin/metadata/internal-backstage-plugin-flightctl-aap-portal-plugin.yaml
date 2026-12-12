@@ -1,0 +1,23 @@
+apiVersion: extensions.backstage.io/v1alpha1
+kind: Package
+metadata:
+  name: internal-backstage-plugin-flightctl-aap-portal-plugin
+  namespace: rhdh
+  title: Edge management capabilities for the Ansible Automation Portal.
+  links:
+    - title: Source Code
+      url: https://github.com/flightctl/flightctl-aap-portal-plugin/tree/43f3f1a1fc94ec5e792a6d95dc05699c78909659/plugins/flightctl-aap-portal-plugin
+  annotations:
+    backstage.io/source-location: url:https://github.com/flightctl/flightctl-aap-portal-plugin/tree/43f3f1a1fc94ec5e792a6d95dc05699c78909659/plugins/flightctl-aap-portal-plugin
+spec:
+  packageName: "@internal/backstage-plugin-flightctl-aap-portal-plugin"
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/internal-backstage-plugin-flightctl-aap-portal-plugin:next__0.1.0-alpha.0
+  version: 0.1.0-alpha.0
+  backstage:
+    role: frontend-plugin
+    supportedVersions: 1.54.9
+  author: Red Hat
+  support: dev-preview
+  lifecycle: active
+  appConfigNotRequired: true
+  appConfigExamples: []
