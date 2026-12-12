@@ -103,7 +103,17 @@ spec:
   });
 
   test.describe.serial("Bulk import plugin page", () => {
-    test.beforeEach(async ({ loginHelper, uiHelper, page }) => {
+    // API-only: needs no browser session. It stays in this serial block because
+    // it checks the PR created by the tests before it.
+    const prContentTestTitle =
+      "Verify the Content of catalog-info.yaml in the PR is Correct";
+
+    test.beforeEach(async ({ loginHelper, uiHelper, page }, testInfo) => {
+      // Skip the GitHub OAuth sign-in here to avoid adding to GitHub's
+      // secondary rate limit.
+      if (testInfo.title === prContentTestTitle) {
+        return;
+      }
       await signInForBulkImportTests(page, loginHelper, uiHelper);
     });
 
@@ -182,7 +192,7 @@ spec:
       // TODO: re-enable when bulk-import import/approval statuses match legacy expectations.
     });
 
-    test("Verify the Content of catalog-info.yaml in the PR is Correct", async () => {
+    test(prContentTestTitle, async () => {
       // Verify exactly one PR was created (and not, say, an accidental double
       // submission), since getfileContentFromPR below assumes PR number 1.
       const prs = await APIHelper.getGitHubPRs(
