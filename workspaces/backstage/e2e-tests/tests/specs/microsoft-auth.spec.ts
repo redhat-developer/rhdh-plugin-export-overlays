@@ -120,7 +120,18 @@ async function applyAppConfigAndRestart(
       ? "backstage-developer-hub"
       : "redhat-developer-hub";
   // waitUntilReady() is true while the old pod still serves; gate on rollout completion.
-  await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=300s`;
+  try {
+    await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=180s`;
+  } catch {
+    // The replacement pod can get stuck for good (e.g. install-dynamic-plugins
+    // failed on a transient registry error and kubelet cannot recreate the init
+    // container: Init:CreateContainerError). Recreate the pod once.
+    console.warn(
+      `[microsoft-auth] rollout of ${deployment} stalled; recreating the pod`,
+    );
+    await rhdh.scaleDownAndRestart();
+    await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=300s`;
+  }
   await rhdh.waitUntilReady();
 }
 
@@ -361,7 +372,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await setMicrosoftResolver("userIdMatchingUserEntityAnnotation", false);
 
@@ -381,7 +392,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await setMicrosoftResolver("emailMatchingUserEntityAnnotation", false);
 
@@ -412,7 +423,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await setMicrosoftResolver("emailMatchingUserEntityProfileEmail", false);
 
@@ -433,7 +444,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       await setMicrosoftResolver("emailLocalPartMatchingUserEntityName", false);
 
@@ -463,7 +474,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(600_000);
+      test.setTimeout(900_000);
 
       // sessionDuration: 3days is set in app-config (and retained across resolver updates).
       await setMicrosoftResolver("userIdMatchingUserEntityAnnotation", false);
