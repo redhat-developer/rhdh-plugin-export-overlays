@@ -67,7 +67,7 @@ jobs:
             --jq '.data.repository.refs.nodes[]
                   | select((.target.committedDate // "1970-01-01T00:00:00Z" | fromdateiso8601) > (now - (28 * 86400)) | not)
                   | .name' \
-            | grep -vE '^(main|release-)' > /tmp/branches.txt || true
+            | grep -vE '^(main|release-|template-for-releases$)' > /tmp/branches.txt || true # template-for-releases: kept as the release template; its ruleset forbids deletion
           while IFS= read -r b; do
             [ -n "$b" ] || continue
             grep -qx "$b" /tmp/keep.txt && continue
