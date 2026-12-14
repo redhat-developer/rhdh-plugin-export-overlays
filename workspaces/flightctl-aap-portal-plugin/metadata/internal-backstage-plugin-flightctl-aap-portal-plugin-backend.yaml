@@ -11,7 +11,7 @@ metadata:
     backstage.io/source-location: url:https://github.com/flightctl/flightctl-aap-portal-plugin/tree/43f3f1a1fc94ec5e792a6d95dc05699c78909659/plugins/flightctl-aap-portal-plugin-backend
 spec:
   packageName: "@internal/backstage-plugin-flightctl-aap-portal-plugin-backend"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/internal-backstage-plugin-flightctl-aap-portal-plugin-backend:next__0.1.0-alpha.0
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/internal-backstage-plugin-flightctl-aap-portal-plugin-backend:bs_1.54.9__0.1.0-alpha.0
   version: 0.1.0-alpha.0
   backstage:
     role: backend-plugin
@@ -20,7 +20,7 @@ spec:
   support: dev-preview
   lifecycle: active
   appConfigExamples:
-    - title: Flightctl API connection
+    - title: Flight Control
       content:
         flightctlAapPortalPlugin:
           api:
