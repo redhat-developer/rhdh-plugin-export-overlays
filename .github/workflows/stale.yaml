@@ -34,24 +34,43 @@ jobs:
           close-pr-message: "Closing this pull request due to prolonged inactivity and deleting its branch. Feel free to recreate it if work resumes."
           exempt-pr-labels: "keep-open,under-review,pinned,help wanted to test"
 
-      - name: Delete head branches of PRs closed as stale
+      - name: Delete branches with no open PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # no checkout in this job: gh resolves the repo from git, which fails
           # with "not a git repository" unless the repo is named explicitly
           GH_REPO: redhat-developer/rhdh-plugin-export-overlays
+        shell: bash
         run: |
           set -eu
-          # window covers the previous run too in case the cron was skipped; idempotent either way
-          since=$(date -u -d "2 days ago" +%F)
-          gh pr list --search "is:pr is:closed label:stale closed:>=$since" --limit 200 \
-            --json number,headRefName,isCrossRepository \
-            --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName] | @tsv' \
-            > /tmp/stale-closed.tsv
-          while IFS=$'\t' read -r num ref; do
-            [ -n "$ref" ] || continue
-            echo "deleting branch $ref of PR #$num"
-            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/{branch}" -f branch="$ref"; then
-              echo "  $ref already gone or protected; skipping"
+          # branch-driven, not PR-driven: deletes heads of PRs closed as stale,
+          # heads of PRs closed any other way, and orphaned branches that never
+          # had a PR — but only branches whose tip commit is older than 4 weeks
+          # (28 days), matching the stale-at-14 / close-at-28 cadence. open-PR
+          # heads are excluded explicitly; main and release-* are skipped here
+          # and rejected by branch protection anyway.
+          gh pr list --state open --limit 500 \
+            --json headRefName --jq '.[].headRefName' | sort -u > /tmp/keep.txt
+          gh api graphql --paginate -f query='query($endCursor: String) {
+            repository(owner: "redhat-developer", name: "rhdh-plugin-export-overlays") {
+              refs(refPrefix: "refs/heads/", first: 100, after: $endCursor) {
+                nodes {
+                  name
+                  target { ... on Commit { committedDate } }
+                }
+              }
+            }
+          }' \
+            --jq '.data.repository.refs.nodes[]
+                  | select((.target.committedDate // "1970-01-01T00:00:00Z" | fromdateiso8601) > (now - (28 * 86400)) | not)
+                  | .name' \
+            | grep -vE '^(main|release-)' > /tmp/branches.txt || true
+          while IFS= read -r b; do
+            [ -n "$b" ] || continue
+            grep -qx "$b" /tmp/keep.txt && continue
+            echo "deleting branch $b"
+            # -f branch= lets gh URL-encode names containing '/'
+            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/{branch}" -f branch="$b"; then
+              echo "  $b already gone or protected; skipping"
             fi
-          done < /tmp/stale-closed.tsv
+          done < /tmp/branches.txt
