@@ -338,7 +338,10 @@ jobs:
       - name: Checkout PR branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.overlay-branch }}
+          # Pin to the commit captured by prepare, so the smoke run tests exactly the
+          # SHA that later receives the smoketest status, even if the PR branch moves
+          # while this job runs.
+          ref: ${{ needs.prepare.outputs.overlay-commit }}
           repository: ${{ needs.prepare.outputs.overlay-repo }}
 
       - name: Download published-exports artifact from publish job
@@ -881,21 +884,21 @@ jobs:
               return;
             }
 
-            // Get current PR head SHA
+            // Read the PR for labels (E2E gating), but report the status on the commit
+            // this run actually tested: prepare captured it and the checkout above is
+            // pinned to it. Using the current PR head would attribute the result to a
+            // commit that was never tested.
             const { data: prData } = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
               pull_number: pr,
             });
-
-            // Use PR head if different from overlayCommit (/smoketest command), else use overlayCommit (immediate publish)
-            const sha = prData.head.sha !== overlayCommit ? prData.head.sha : overlayCommit;
-            console.log(`Status SHA: ${sha} (PR head: ${prData.head.sha}, overlay: ${overlayCommit})`);
+            console.log(`Status SHA: ${overlayCommit}`);
 
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              sha,
+              sha: overlayCommit,
               description: 'Workspace Smoke Tests',
               state: success ? 'success' : 'failure',
               target_url: runUrl,
