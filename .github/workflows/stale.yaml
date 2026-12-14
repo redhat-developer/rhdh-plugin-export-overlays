@@ -68,12 +68,13 @@ jobs:
           while IFS= read -r b; do
             [ -n "$b" ] || continue
             grep -qx "$b" /tmp/keep.txt && continue
-            echo "deleting branch $b"
+            echo -n "deleting branch $b "
             # {branch} is NOT filled from -f fields: gh api expands it from the
             # repo's HEAD branch, which fails with "unable to expand placeholder"
             # when there is no checkout. URL-encode the name instead so names
             # containing '/' (e.g. ci/foo) still resolve.
-            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/$(jq -rn --arg v "$b" '$v|@uri')"; then
+            bb=$(jq -rn --arg v "$b" '$v|@uri'); echo "($bb)"
+            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/$bb"; then
               echo "  $b already gone or protected; skipping"
             fi
           done < /tmp/branches.txt
