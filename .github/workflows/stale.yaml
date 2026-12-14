@@ -72,9 +72,11 @@ jobs:
             # {branch} is NOT filled from -f fields: gh api expands it from the
             # repo's HEAD branch, which fails with "unable to expand placeholder"
             # when there is no checkout. URL-encode the name instead so names
-            # containing '/' (e.g. ci/foo) still resolve.
+            # containing '/' (e.g. agent/123) still resolve. Also, the branches
+            # DELETE endpoint 404s for both GITHUB_TOKEN and PATs here, so use
+            # the git-refs endpoint, which works.
             bb=$(jq -rn --arg v "$b" '$v|@uri'); echo "($bb)"
-            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/$bb"; then
+            if ! gh api --method DELETE "repos/{owner}/{repo}/git/refs/heads/$bb"; then
               echo "  $b already gone or protected; skipping"
             fi
           done < /tmp/branches.txt
