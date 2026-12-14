@@ -69,8 +69,11 @@ jobs:
             [ -n "$b" ] || continue
             grep -qx "$b" /tmp/keep.txt && continue
             echo "deleting branch $b"
-            # -f branch= lets gh URL-encode names containing '/'
-            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/{branch}" -f branch="$b"; then
+            # {branch} is NOT filled from -f fields: gh api expands it from the
+            # repo's HEAD branch, which fails with "unable to expand placeholder"
+            # when there is no checkout. URL-encode the name instead so names
+            # containing '/' (e.g. ci/foo) still resolve.
+            if ! gh api --method DELETE "repos/{owner}/{repo}/branches/$(jq -rn --arg v "$b" '$v|@uri')"; then
               echo "  $b already gone or protected; skipping"
             fi
           done < /tmp/branches.txt
