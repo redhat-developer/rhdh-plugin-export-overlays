@@ -18,7 +18,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-scaffolder-backend-module-azure"
   # Tag: bs_1.54.9__0.2.25
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-azure@sha256:54371e6343f984f792c98e218fc1c587113151384555f1ba6ce832b61c676b8d"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-scaffolder-backend-module-azure@sha256:eec9aac68cbde57c84b906c546e77e93e4b7154319a0caf0acc56d8a389fd584"
   version: 0.2.25
   backstage:
     role: backend-plugin-module

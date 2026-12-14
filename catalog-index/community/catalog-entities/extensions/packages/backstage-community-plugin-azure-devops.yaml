@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-azure-devops"
   # Tag: bs_1.54.9__0.34.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops@sha256:d49064ffc5014104b77df99bb5fd4dd3af9da243210f24167bca94057aa9a59d"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops@sha256:57ebba76b64365704c9332aacde7a41ba715fa1680afd111ad6aa779d40aa9d0"
   version: 0.34.0
   backstage:
     role: frontend-plugin
