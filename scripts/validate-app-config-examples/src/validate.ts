@@ -166,6 +166,10 @@ const USAGE = `Usage: validate-app-config-examples [options]
                      paths its image declares. Reads manifests with skopeo; a
                      registry that stays unreachable after retries fails the
                      row rather than passing it unchecked.
+  --allow-legacy-scalprum
+                     Permit legacy dynamicRoutes/mountPoints in examples for
+                     release targets that still load frontend plugins via Scalprum.
+                     Other structural checks remain enabled.
   --allow-unpublished
                      With --check-plugin-paths, note instead of failing a ref
                      to this repository's ghcr images whose tag does not exist
@@ -205,6 +209,7 @@ export async function main(
       "check-undeclared-keys": { type: "boolean", default: false },
       "warn-only": { type: "boolean", default: false },
       "check-plugin-paths": { type: "boolean", default: false },
+      "allow-legacy-scalprum": { type: "boolean", default: false },
       "allow-unpublished": { type: "boolean", default: false },
       workspace: { type: "string" },
       "published-images": { type: "string" },
@@ -271,7 +276,9 @@ export async function main(
 
   try {
     for (const path of paths) {
-      const result = await evaluateFile(join(repoRoot, path));
+      const result = await evaluateFile(join(repoRoot, path), {
+        allowLegacyScalprum: values["allow-legacy-scalprum"] ?? false,
+      });
       const row: Row = {
         status: result.status,
         path,

@@ -99,6 +99,17 @@ describe("evaluateDocument", () => {
     expect(result.detail).toContain("spec.appConfigNotRequired: true");
   });
 
+  it("permits legacy routes on Scalprum releases without disabling other structural checks", () => {
+    const legacy = `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: Default\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage.plugin-thing:\n              dynamicRoutes:\n                - path: /thing\n`;
+    expect(evaluateDocument(legacy).status).toBe("FAIL");
+    expect(evaluateDocument(legacy, { allowLegacyScalprum: true }).status).toBe("PASS");
+    expect(
+      evaluateDocument(`${PACKAGE_HEAD}spec:\n  appConfigExamples: []\n`, {
+        allowLegacyScalprum: true,
+      }).status,
+    ).toBe("FAIL");
+  });
+
   it("fails an example that still wires legacy Scalprum mountPoints, not just dynamicRoutes", () => {
     const result = evaluateDocument(
       `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: Default\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage-community.plugin-announcements:\n              mountPoints:\n                - mountPoint: home.page/cards\n                  importName: AnnouncementsCard\n`,

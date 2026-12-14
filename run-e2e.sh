@@ -93,9 +93,14 @@ E2E_TEST_UTILS_GIT_REF="${E2E_TEST_UTILS_GIT_REF:-}"
 SELECTED_WORKSPACES=()
 PLAYWRIGHT_ARGS=()
 DRY_RUN_MODE=false
+INSTALL_LOGIC_CANDIDATE=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --install-logic-candidate)
+            INSTALL_LOGIC_CANDIDATE=true
+            shift
+            ;;
         --secrets)
             SECRETS_ENABLED=true
             shift
@@ -288,6 +293,12 @@ GENERATED_FILES+=("package.json" ".yarnrc.yml")
 # Clean all node_modules and yarn.lock to ensure fresh resolution
 # (prevents stale cached resolutions when switching between npm and local file: builds)
 rm -rf "$SCRIPT_DIR/node_modules" "$SCRIPT_DIR/yarn.lock" 2>/dev/null
+# Yarn resolves the project root by walking up the tree, so a developer whose
+# checkout lives inside a directory that declares a Yarn project (for example a
+# PnP .pnp.cjs in ~/projects) gets "The nearest package directory ... doesn't
+# seem to be part of the project declared in <parent>". An empty yarn.lock here
+# marks this repo as the project root.
+touch "$SCRIPT_DIR/yarn.lock"
 for ws in "${E2E_WORKSPACES[@]}"; do
     rm -rf "$SCRIPT_DIR/workspaces/$ws/e2e-tests/node_modules" 2>/dev/null
 done
@@ -376,6 +387,20 @@ if [[ "$DRY_RUN_MODE" == "true" ]]; then
     npx playwright test --config playwright.list.config.ts \
         "${PLAYWRIGHT_ARGS[@]}" 2>&1 || true
     exit 0
+fi
+
+if [[ "$INSTALL_LOGIC_CANDIDATE" == "true" ]]; then
+    if [[ "${E2E_WORKSPACES[*]}" != "orchestrator" ]]; then
+        echo "[ERROR] --install-logic-candidate requires -w orchestrator." >&2
+        exit 1
+    fi
+    (
+        cd workspaces/orchestrator/e2e-tests
+        node --input-type=module -e '
+            import { installOrchestratorCandidate } from "@red-hat-developer-hub/e2e-test-utils/orchestrator";
+            await installOrchestratorCandidate();
+        '
+    )
 fi
 
 # ── Install browser ───────────────────────────────────────────────────────────

@@ -10,11 +10,6 @@ const setupScript = path.join(
 test.describe("Test tech-radar plugin", () => {
   test.beforeAll(async ({ rhdh }) => {
     const project = rhdh.deploymentConfig.namespace;
-    // This skip can be removed once the tech-radar wrapper is removed.
-    test.skip(
-      process.env.E2E_NIGHTLY_MODE === "true",
-      "Tech Radar nightly coverage is blocked by the bundled RHDH Tech Radar wrapper; remove this skip when the wrapper is removed from the product image.",
-    );
     await rhdh.configure({
       auth: "keycloak",
     });
@@ -37,19 +32,23 @@ test.describe("Test tech-radar plugin", () => {
     await uiHelper.verifyHeading("Tech Radar");
     await uiHelper.verifyHeading("Company Radar");
 
-    await verifyRadarDetails(page, "Languages", "JavaScript");
-    // TODO: This is cluster-dependent and we need tests cluster-agnostic, remove if not needed
-    // await verifyRadarDetails(page, "Storage", "AWS S3");
-    await verifyRadarDetails(page, "Frameworks", "React");
-    await verifyRadarDetails(page, "Infrastructure", "GitHub Actions");
+    await verifyRadarDetails(page, "Adopt", "TypeScript");
+    await verifyRadarDetails(page, "Trial", "Go");
+    await verifyRadarDetails(page, "Assess", "Tekton");
+    await verifyRadarDetails(page, "Hold", "Cobol");
   });
 });
 
 async function verifyRadarDetails(page: Page, section: string, text: string) {
-  const sectionLocator = page
-    .locator(`h2:has-text("${section}")`)
-    .locator("xpath=ancestor::*")
-    .locator(`text=${text}`);
-  await sectionLocator.scrollIntoViewIfNeeded();
-  await expect(sectionLocator).toBeVisible();
+  const sectionLocator = page.locator(".bui-Flex").filter({ hasText: section });
+  const heading = sectionLocator.getByText(section.toLowerCase(), {
+    exact: true,
+  });
+  const item = sectionLocator
+    .locator("..")
+    .getByRole("button", { name: text, exact: true });
+
+  await heading.scrollIntoViewIfNeeded();
+  await expect(heading).toBeVisible();
+  await expect(item).toBeVisible();
 }

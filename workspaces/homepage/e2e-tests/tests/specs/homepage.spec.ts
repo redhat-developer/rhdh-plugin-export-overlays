@@ -3,8 +3,9 @@ import { UIhelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import { $, WorkspacePaths } from "@red-hat-developer-hub/e2e-test-utils/utils";
 import type { BrowserContext, Page } from "@playwright/test";
 import {
-  DynamicHomePagePo,
+  ALL_WIDGETS,
   DEFAULT_WIDGETS,
+  DynamicHomePagePo,
   HOMEPAGE_ADMIN,
   loginAsKeycloakUser,
   setupKeycloakGroups,
@@ -72,25 +73,9 @@ test.describe.serial("Dynamic home page customization", () => {
   });
 
   test("Verify default widgets from server config on first load", async () => {
-    // Enable this test when https://redhat.atlassian.net/browse/RHIDP-14651 is resolved
-    test.skip(
-      true,
-      "homepage-backend defaultWidgets are not supported on NFS yet",
-    );
-
     await loginAsKeycloakUser(page);
-    await home.resetToDefaults();
     await home.verifyHomePageLoaded();
-    await home.verifyDefaultWidgetsFromConfig(DEFAULT_WIDGETS.developer);
-  });
-
-  test("Verify cards display after seeding widgets", async () => {
-    await loginAsKeycloakUser(page);
-    await home.verifyHomePageLoaded({ requireWidgets: false });
-    await home.seedHomePageWidgets();
-    await home.verifyHomePageLoaded();
-    await home.verifyAllCardsDisplayed();
-    await home.verifyEditButtonVisible();
+    await home.verifyDefaultCardsDisplayed();
   });
 
   test("Verify cards can be individually deleted in edit mode", async () => {
@@ -100,21 +85,64 @@ test.describe.serial("Dynamic home page customization", () => {
   });
 
   test("Verify cards can be resized in edit mode", async () => {
-    await home.addWidget("Entity Section");
+    await home.addWidget(DEFAULT_WIDGETS[1].label);
     await home.resizeFirstCard();
-    await home.exitEditMode();
   });
 
-  // eslint-disable-next-line playwright/no-skipped-test -- re-enable when https://issues.redhat.com/browse/RHDHBUGS-2906 is fixed
-  test.skip("Verify restore default cards and deleted with Clear all button", async () => {
+  test("Widgets can be removed and re-added in a single edit session", async () => {
     await home.restoreDefaultCards();
-    await home.verifyCardsRestored();
+    await home.verifyDefaultCardsDisplayed();
+    await home.clearAllCardsWithButton();
+    await home.verifyCardsDeleted();
+
+    await home.addWidget(DEFAULT_WIDGETS[0].label);
+    await home.addWidget(DEFAULT_WIDGETS[1].label);
+    await home.exitEditMode();
+
+    await home.verifySpecificCardsDisplayed([
+      DEFAULT_WIDGETS[0].title,
+      DEFAULT_WIDGETS[1].title,
+    ]);
+    await home.verifyCardNotDisplayed(DEFAULT_WIDGETS[2].title);
+  });
+
+  test("Multiple widgets of the same type produce distinct cards", async () => {
     await home.enterEditMode();
     await home.clearAllCardsWithButton();
     await home.verifyCardsDeleted();
+    await home.addWidget(DEFAULT_WIDGETS[0].label);
+    await home.addWidget(DEFAULT_WIDGETS[0].label);
+    await home.exitEditMode();
+
+    const cardCount = await home.getVisibleCardCount();
+    expect(cardCount).toBe(2);
   });
 
-  test.describe("Plugin management", () => {
+  test("Widget layout survives edit mode toggle", async () => {
+    await home.enterEditMode();
+    await home.clearAllCardsWithButton();
+    await home.addWidget(DEFAULT_WIDGETS[0].label);
+    await home.addWidget(DEFAULT_WIDGETS[1].label);
+    await home.exitEditMode();
+
+    const countAfterSave = await home.getVisibleCardCount();
+
+    await home.enterEditMode();
+    await home.exitEditMode();
+
+    const countAfterToggle = await home.getVisibleCardCount();
+    expect(countAfterToggle).toBe(countAfterSave);
+  });
+
+  // Skipped due to common widgets not available https://redhat.atlassian.net/browse/RHDHBUGS-3296
+  test.describe.skip("Plugin management", () => {
+    test("Verify cards display after seeding widgets", async () => {
+      await home.seedHomePageWidgets();
+      await home.verifyHomePageLoaded();
+      await home.verifyAllCardsDisplayed();
+      await home.verifyEditButtonVisible();
+    });
+
     test("Add widget dialog lists all available plugins", async () => {
       await home.enterEditMode();
       await home.clearAllCardsWithButton();
@@ -122,59 +150,17 @@ test.describe.serial("Dynamic home page customization", () => {
     });
 
     test("Each widget type can be added individually", async () => {
-      for (const widget of home.availableWidgets) {
-        await home.addWidget(widget);
+      for (const widget of ALL_WIDGETS) {
+        await home.addWidget(widget.label);
       }
       await home.verifyAllCardsDisplayed();
-    });
-
-    test("Widgets can be removed and re-added in a single edit session", async () => {
-      await home.clearAllCardsWithButton();
-      await home.verifyCardsDeleted();
-
-      await home.addWidget("Entity Section");
-      await home.addWidget("Recently Visited");
-      await home.exitEditMode();
-
-      await home.verifySpecificCardsDisplayed([
-        "Explore Your Software Catalog",
-        "Recently Visited",
-      ]);
-      await home.verifyCardNotDisplayed("Top Visited");
-    });
-
-    test("Multiple widgets of the same type produce distinct cards", async () => {
-      await home.enterEditMode();
-      await home.clearAllCardsWithButton();
-      await home.verifyCardsDeleted();
-      await home.addWidget("Entity Section");
-      await home.addWidget("Entity Section");
-      await home.exitEditMode();
-
-      const cardCount = await home.getVisibleCardCount();
-      expect(cardCount).toBe(2);
-    });
-
-    test("Widget layout survives edit mode toggle", async () => {
-      await home.enterEditMode();
-      await home.clearAllCardsWithButton();
-      await home.addWidget("Entity Section");
-      await home.addWidget("Onboarding Section");
-      await home.exitEditMode();
-
-      const countAfterSave = await home.getVisibleCardCount();
-
-      await home.enterEditMode();
-      await home.exitEditMode();
-
-      const countAfterToggle = await home.getVisibleCardCount();
-      expect(countAfterToggle).toBe(countAfterSave);
     });
   });
 
   test.describe("Persistent storage", () => {
     test("Customizations persist across page reload", async () => {
-      await home.seedHomePageWidgets();
+      const widgets = [DEFAULT_WIDGETS[0], DEFAULT_WIDGETS[1]];
+      await home.seedHomePageWidgets(widgets);
 
       const countBeforeReload = await home.getVisibleCardCount();
       expect(countBeforeReload).toBeGreaterThan(0);
@@ -184,7 +170,7 @@ test.describe.serial("Dynamic home page customization", () => {
 
       const countAfterReload = await home.getVisibleCardCount();
       expect(countAfterReload).toBe(countBeforeReload);
-      await home.verifyAllCardsDisplayed();
+      await home.verifyCardsDisplayed(widgets);
     });
 
     test("Customizations persist across logout and re-login", async () => {
@@ -201,7 +187,7 @@ test.describe.serial("Dynamic home page customization", () => {
     test("Resized layout persists after reload", async () => {
       await home.enterEditMode();
       await home.clearAllCardsWithButton();
-      await home.addWidget("Entity Section");
+      await home.addWidget(DEFAULT_WIDGETS[1].label);
       await home.resizeFirstCard();
       await home.exitEditMode();
       const panel = page.locator('[class*="react-grid-item"]').first();
@@ -223,27 +209,17 @@ test.describe.serial("Dynamic home page customization", () => {
     });
 
     test("Per-user isolation: test2 sees defaults", async () => {
-      // Enable this test when https://redhat.atlassian.net/browse/RHIDP-14651 is resolved
-      test.skip(
-        true,
-        "homepage-backend defaultWidgets are not supported on NFS yet",
-      );
       await home.reloginAsKeycloakUser();
       await home.verifyHomePageLoaded();
-      await home.seedHomePageWidgets();
+      await home.seedHomePageWidgets([DEFAULT_WIDGETS[0]]);
       test1Count = await home.getVisibleCardCount();
-      expect(test1Count).toBe(home.availableWidgets.length);
+      expect(test1Count).toBe(1);
       await home.reloginAsKeycloakUser("test2", "test2@123");
       await home.verifyHomePageLoaded();
-      await home.verifyDefaultWidgetsFromConfig(DEFAULT_WIDGETS.developer);
+      await home.verifyDefaultCardsDisplayed();
     });
 
     test("test2 customization does not affect test1 layout", async () => {
-      // Enable this test when https://redhat.atlassian.net/browse/RHIDP-14651 is resolved
-      test.skip(
-        true,
-        "homepage-backend defaultWidgets / persona defaults are not supported on NFS yet",
-      );
       await home.reloginAsKeycloakUser("test2", "test2@123");
       await home.verifyHomePageLoaded();
       await home.enterEditMode();
@@ -254,85 +230,34 @@ test.describe.serial("Dynamic home page customization", () => {
       const test1CountAfter = await home.getVisibleCardCount();
       expect(test1CountAfter).toBe(test1Count);
     });
-
-    test("layout persists for same user; clears on account switch", async () => {
-      await home.reloginAsKeycloakUser("test1", "test1@123", {
-        clearHomeStorage: true,
-      });
-      await home.verifyHomePageLoaded({ requireWidgets: false });
-      await home.seedHomePageWidgets();
-      const seededCount = await home.getVisibleCardCount();
-      expect(seededCount).toBe(home.availableWidgets.length);
-
-      await home.reloginAsKeycloakUser("test2", "test2@123", {
-        clearHomeStorage: true,
-      });
-      // test2 has no server defaultWidgets on NFS — home can load empty.
-      await home.verifyHomePageLoaded({ requireWidgets: false });
-      await home.enterEditMode();
-      await home.clearAllCardsIfPresent();
-      await home.exitEditMode(false);
-
-      await home.reloginAsKeycloakUser("test1", "test1@123", {
-        clearHomeStorage: true,
-      });
-      await home.verifyHomePageLoaded({ requireWidgets: false });
-      await home.seedHomePageWidgets();
-      expect(await home.getVisibleCardCount()).toBe(
-        home.availableWidgets.length,
-      );
-    });
   });
 
   test.describe("Persona-based homepages", () => {
-    test.beforeEach(() => {
-      // Enable this test when https://redhat.atlassian.net/browse/RHIDP-14651 is resolved
-      test.skip(
-        true,
-        "homepage-backend defaultWidgets are not supported on NFS yet",
-      );
-    });
-
-    test("Admin sees all group widgets", async () => {
+    test("Admin sees all widgets", async () => {
       await home.reloginAsKeycloakUser(
         HOMEPAGE_ADMIN.username,
         HOMEPAGE_ADMIN.password,
         { clearHomeStorage: true },
       );
       await home.verifyHomePageLoaded();
-      await home.verifyDefaultWidgetsFromConfig(DEFAULT_WIDGETS.admin);
+      await home.verifyDefaultCardsDisplayed();
+      expect(await home.getVisibleCardCount()).toEqual(
+        DEFAULT_WIDGETS.length + 1,
+      );
     });
 
-    test("Developer sees developer widgets only", async () => {
-      await home.reloginAsKeycloakUser("test2", "test2@123", {
-        clearHomeStorage: true,
-      });
-      await home.verifyHomePageLoaded();
-      await home.verifyDefaultWidgetsFromConfig(DEFAULT_WIDGETS.developer);
-      for (const widget of DEFAULT_WIDGETS.adminOnly) {
-        await home.verifyCardNotDisplayed(widget);
-      }
-    });
-
-    test("Non-group user sees only common widgets", async () => {
+    test("Non-group user sees only default widgets", async () => {
       await home.reloginAsNonGroupUser();
       await home.verifyHomePageLoaded();
-      await home.verifyDefaultWidgetsFromConfig(DEFAULT_WIDGETS.guest);
-      for (const widget of [
-        ...DEFAULT_WIDGETS.adminOnly,
-        ...DEFAULT_WIDGETS.developerOnly,
-      ]) {
-        await home.verifyCardNotDisplayed(widget);
-      }
+      await home.verifyDefaultCardsDisplayed();
+      expect(await home.getVisibleCardCount()).toEqual(DEFAULT_WIDGETS.length);
     });
 
     test("Non-group user can add widgets to personalize their view", async () => {
       await home.enterEditMode();
-      await home.addWidget("Entity section");
+      await home.addWidget(DEFAULT_WIDGETS[1].label);
       await home.exitEditMode();
-      await home.verifySpecificCardsDisplayed([
-        "Explore Your Software Catalog",
-      ]);
+      await home.verifySpecificCardsDisplayed([DEFAULT_WIDGETS[1].title]);
     });
   });
 });

@@ -34,10 +34,10 @@ on:
         default: ""
 
       single-branch:
-        description: If provided, only the specified branch will receive updates, but the release branch pattern will still be used to find the minimum target backstage version. Must be main or a release-x.y branch (one of the latest release branches when no PR is being refreshed).
+        description: "Only this branch is considered: it receives updates, and its Backstage version is the discovery floor (no other release-branch-pattern branch is fetched). Must be main or a release-x.y branch (one of the latest release branches when no PR is being refreshed). Defaults to main so a manual dispatch never silently targets release branches; clear this field (and optionally set release-branch-pattern) to update the active release branches instead."
         type: string
         required: false
-        default: ""
+        default: "main"
 
       pr-to-update:
         description: optional PR number of a PR to update
@@ -67,8 +67,12 @@ on:
     - cron: '0 12,19 * * *'
 
 concurrency:
-  # Isolate workspace discovery while preserving retries of explicit PR refreshes.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.workspace-path }}-${{ inputs.pr-to-update }}-${{ inputs.single-branch }}
+  # Isolate each update scope so runs for different workspaces/branches run in
+  # parallel, while a repeat of the same scope (and retries of the same explicit
+  # PR refresh) replaces the older run. regexps-scoped discovery runs are not
+  # keyed separately: the default (file-derived) regexps are longer than a
+  # concurrency group allows.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ inputs.workspace-path }}-${{ inputs.workspaces }}-${{ inputs.pr-to-update }}-${{ inputs.single-branch }}
   cancel-in-progress: ${{ inputs.pr-to-update != '' || inputs.workspace-path == '' }}
 
 jobs:
@@ -223,8 +227,20 @@ jobs:
           INPUT_SINGLE_BRANCH: ${{ inputs.single-branch }}
         with:
           script: |
+            // Auto-publish runs PR content with write tokens: only same-repo PRs.
+            const thisRepo = `${context.repo.owner}/${context.repo.repo}`;
             const prToUpdate = core.getInput('pr_to_update');
             if (prToUpdate) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: Number(prToUpdate),
+              });
+              if (pr.head.repo?.full_name !== thisRepo) {
+                core.notice(`PR #${prToUpdate}: head repository is missing or is not this repository; skipping auto-publish.`);
+                core.setOutput('pr-numbers', '[]');
+                return;
+              }
               const numbers = [Number(prToUpdate)];
               core.setOutput('pr-numbers', JSON.stringify(numbers));
               core.info(`Using specified PR for auto-publish: ${numbers}`);
@@ -247,6 +263,7 @@ jobs:
               direction: 'desc',
             });
             const recentPrs = prs.filter(pr =>
+              pr.head.repo?.full_name === thisRepo &&
               pr.head.ref.startsWith('workspaces/') &&
               new Date(pr.updated_at) >= runStart &&
               (!singleBranch || pr.base.ref === singleBranch) &&

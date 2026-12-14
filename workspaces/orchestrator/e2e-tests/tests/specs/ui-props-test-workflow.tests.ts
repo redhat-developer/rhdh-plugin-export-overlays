@@ -85,7 +85,7 @@ export function registerUiPropsTestWorkflowTests(): void {
         .fill('{"kind":"demo","id":42,"tags":["a","b"]}');
       await page.getByRole("button", { name: "Next" }).click();
       await expect(page.getByText("Run workflow")).toBeVisible();
-      await page.getByRole("button", { name: "Run" }).click();
+      await page.getByRole("button", { name: "Run", exact: true }).click();
       await expect(page.getByText("Run status Completed")).toBeVisible();
       await expect(page.getByText("ResultsRun completed")).toBeVisible();
       await expect(page.getByText("WorkflowTest object type")).toBeVisible();

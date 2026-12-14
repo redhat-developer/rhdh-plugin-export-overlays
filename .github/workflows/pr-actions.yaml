@@ -134,6 +134,31 @@ jobs:
               return;
             }
 
+            // Commands run with write tokens, so only users with write access
+            // may run them. Use the collaborator permission API, not
+            // author_association (see fullsend.yaml). Fail closed on any error.
+            // Check the sender: for `edited` events that is the editor, not the
+            // original comment author.
+            const commenter = context.payload.sender?.login ?? '';
+            try {
+              if (!commenter) throw new Error('no event sender');
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                username: commenter,
+              });
+              // Legacy field: maintain maps to write, triage to read.
+              if (!['admin', 'write'].includes(data.permission)) {
+                throw new Error(`permission is '${data.permission}'`);
+              }
+            } catch (error) {
+              const errorMsg = `Only users with write access can run PR commands (${commenter}: ${error.message}).`;
+              core.setOutput('error-message', errorMsg);
+              core.setOutput('command-name', '');
+              core.setFailed(errorMsg);
+              return;
+            }
+
             const firstMatching = matchingCommands[0] || '';
             core.setOutput('command-name', firstMatching.startsWith('/') ? firstMatching.slice(1) : firstMatching);
             core.setOutput('smoketest-tag', firstMatching === '/smoketest' ? smoketestTag : '');
@@ -1007,6 +1032,7 @@ jobs:
     name: Check plugin paths
     needs:
       - parse
+      - prepare
       - publish
 
     concurrency:
@@ -1027,6 +1053,7 @@ jobs:
       overlay-repo: ${{ needs.publish.outputs.overlay-repo }}
       overlay-commit: ${{ needs.publish.outputs.overlay-commit }}
       pr-number: ${{ needs.publish.outputs.pr-number }}
+      target-branch: ${{ needs.prepare.outputs.target-branch }}
       published-exports: ${{ needs.publish.outputs.published-exports }}
     permissions:
       contents: read
