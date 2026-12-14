@@ -54,6 +54,9 @@ jobs:
           gh api graphql --paginate -f query='query($endCursor: String) {
             repository(owner: "redhat-developer", name: "rhdh-plugin-export-overlays") {
               refs(refPrefix: "refs/heads/", first: 100, after: $endCursor) {
+                # required by gh api --paginate: without pageInfo the sweep
+                # silently sees only the first 100 branches (total is 300+)
+                pageInfo { hasNextPage endCursor }
                 nodes {
                   name
                   target { ... on Commit { committedDate } }
