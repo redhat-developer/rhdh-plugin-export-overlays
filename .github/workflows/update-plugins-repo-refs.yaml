@@ -205,13 +205,14 @@ jobs:
   # no automatic version-advance PRs. But lock-only fixes (security /
   # Dependabot yarn.lock bumps) publish no version, so version-keyed
   # discovery never propagates them and the pointers silently stay pinned
-  # to pre-fix commits. This job gives release branches a scheduled run in
-  # lock-drift-only mode: the reusable workflow's drift fallback detects
-  # lock changes at the pinned ref versus the branch tip, and ONLY those
-  # selections produce PRs. Plain version advances still require a manual
-  # workflow_dispatch (the single-branch default keeps that deliberate).
+  # to pre-fix commits. This job gives the ACTIVE release stream (2.1) a
+  # scheduled run in lock-drift-only mode: the reusable workflow's drift
+  # fallback detects lock changes at the pinned ref versus the branch tip,
+  # and ONLY those selections produce PRs. Legacy streams (1.9, 1.10) stay
+  # on manual dispatch only. Plain version advances still require a manual
+  # workflow_dispatch. Bump single-branch when the active stream changes.
   update-release-branches-lock-drift:
-    name: Update Release Branches (lock drift only)
+    name: Update Release 2.1 (lock drift only)
     needs: prepare
     if: >-
       (github.event_name == 'schedule')
@@ -220,7 +221,8 @@ jobs:
       regexps: ${{ needs.prepare.outputs.regexps }}
       exclude-workspaces: ${{ needs.prepare.outputs.exclude-workspaces }}
       overlay-repo: ${{ github.repository }}
-      release-branch-pattern: ${{ needs.prepare.outputs.release-branch-pattern }}
+      release-branch-pattern: '^release-2\.1$'
+      single-branch: release-2.1
       lock-drift-only: true
       verbose: false
       debug: false
