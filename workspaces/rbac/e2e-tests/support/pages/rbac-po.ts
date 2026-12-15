@@ -208,7 +208,7 @@ export class RbacPO {
   }
 
   private async create() {
-    await this.uiHelper.clickButton("Create");
+    await this.page.getByRole('button', { name: 'Create', exact: true });
   }
 
   public async openPluginsDropdown() {
