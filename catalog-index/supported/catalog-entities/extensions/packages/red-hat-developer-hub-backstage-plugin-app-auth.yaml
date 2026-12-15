@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-app-auth"
   # Tag: bs_1.54.9__1.2.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-app-auth@sha256:adadfded9ee90dbc3c645958734537434ab9a958cd368074311fc522fb81c098"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-app-auth@sha256:5f8eb1ee62ae7613afff1be1fa2606428eafc2ab2701fb08ad99143eb7ccae9f"
   version: 1.2.0
   backstage:
     role: frontend-plugin
