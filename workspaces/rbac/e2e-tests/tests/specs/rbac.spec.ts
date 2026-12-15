@@ -173,7 +173,7 @@ test.describe("RBAC plugin", () => {
       page,
       uiHelper,
     }) => {
-      await uiHelper.clickButton("Create");
+      await ROLES_PAGE_COMPONENTS.getCreateRoleLink(page).click();
       await uiHelper.verifyHeading("Create role");
       await uiHelper.fillTextInputByLabel("name", "sample-role-1");
       await uiHelper.fillTextInputByLabel(
@@ -380,12 +380,12 @@ test.describe("RBAC plugin", () => {
       page,
     }) => {
       await rbacPO.filterRolesList(RBAC_ROLES.guest.name);
-      await rbacPO.deleteRole(RBAC_ROLES.guest.ref, "All roles (0)", true);
-
-      const errorAlert = page
-        .getByRole("alert")
-        .filter({ hasText: /Unable to delete policy/i });
-      expect(errorAlert.count()).toBeTruthy();
+      await expect(
+        ROLES_PAGE_COMPONENTS.getDisabledDeleteRoleButton(
+          page,
+          RBAC_ROLES.guest.ref,
+        ),
+      ).toBeVisible();
     });
 
     test("Config-sourced role (rbac_admin): Update policies is not available", async ({
@@ -410,12 +410,12 @@ test.describe("RBAC plugin", () => {
       page,
     }) => {
       await rbacPO.filterRolesList(RBAC_ROLES.rbacAdmin.name);
-      await rbacPO.deleteRole(RBAC_ROLES.rbacAdmin.ref, "All roles (0)", true);
-
-      const errorAlert = page
-        .getByRole("alert")
-        .filter({ hasText: /Unable to delete policy/i });
-      expect(errorAlert.count()).toBeTruthy();
+      await expect(
+        ROLES_PAGE_COMPONENTS.getDisabledDeleteRoleButton(
+          page,
+          RBAC_ROLES.rbacAdmin.ref,
+        ),
+      ).toBeVisible();
     });
   });
 
