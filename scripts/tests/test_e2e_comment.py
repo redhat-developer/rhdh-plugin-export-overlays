@@ -637,10 +637,9 @@ class TestAgreementWithTheJqCopy:
 
     That copy is the one nothing ran: the only test touching the workflow ran
     its build-log grep, so a jq filter that stopped matching the header would
-    skip every workspace and report success. This runs the program verbatim,
-    with `--slurp` and page-shaped input, because `gh api --paginate` hands jq
-    one array per page and un-slurped jq takes `.[-1]` per page — which selects
-    the OLDEST page's last comment, not the newest comment overall.
+    skip every workspace and report success. This runs the program verbatim
+    over a comment list shaped as the workflow receives it — plain
+    `gh api --paginate` output is one merged JSON array.
     """
 
     WORKFLOW = SCRIPTS_DIR.parent / ".github/workflows/refresh-stale-coverage-snapshots.yaml"
@@ -648,13 +647,13 @@ class TestAgreementWithTheJqCopy:
     def jq_program(self):
         """The comment filter's jq program, extracted from the sweep verbatim.
 
-        It is the single-quoted argument of `jq -sr --arg ws "$ws"`, closed by
+        It is the single-quoted argument of `jq -r --arg ws "$ws"`, closed by
         `')` at the end of the statement. Taking it as a slice rather than
         re-quoting it is what makes the test run the workflow's own program.
         """
         text = self.WORKFLOW.read_text()
         found = None
-        for occurrence in re.finditer(r"jq -s?r? --arg ws \"\$ws\" \\\n", text):
+        for occurrence in re.finditer(r"jq -r --arg ws \"\$ws\" \\\n", text):
             opening = text.find("'", occurrence.end())
             assert opening != -1, "the jq program is not single-quoted"
             closing = text.find("')", opening + 1)
@@ -665,32 +664,19 @@ class TestAgreementWithTheJqCopy:
         assert found is not None, "the sweep's jq comment filter was not found"
         return found
 
-    def jq_flags(self):
-        """The flags the workflow passes, so `-s` cannot be dropped silently."""
-        text = self.WORKFLOW.read_text()
-        match = re.search(r"jq (-s?r?) --arg ws \"\$ws\" \\\n", text)
-        assert match, "the sweep's jq invocation was not found"
-        return match.group(1)
-
-    def select(self, pages, workspace):
-        """Run the workflow's program over pages shaped as `--paginate` emits.
-
-        `pages` is a list of pages, each a list of comments. They are written
-        out as CONCATENATED JSON documents, not one nested array, because that
-        is what `gh api --paginate` produces and what `jq -s` then collects
-        into `[page1, page2, ...]`.
-        """
+    def select(self, comments, workspace):
+        """Run the workflow's program over one comment array."""
         program = self.jq_program()
         result = subprocess.run(
             [
                 "jq",
-                self.jq_flags(),
+                "-r",
                 "--arg",
                 "ws",
                 workspace,
                 program,
             ],
-            input="".join(json.dumps(page) for page in pages),
+            input=json.dumps(comments),
             capture_output=True,
             text=True,
             timeout=60,
@@ -700,59 +686,102 @@ class TestAgreementWithTheJqCopy:
 
     def test_it_finds_a_legacy_shape_comment(self):
         body = passing_body("### ✅ Passed E2E Tests - `extensions`")
-        assert self.select([[bot(body)]], "extensions") == body
+        assert self.select([bot(body)], "extensions") == body
 
     def test_it_finds_an_argument_shape_comment(self):
         body = passing_body("### ✅ Passed E2E Tests (-w extensions)")
-        assert self.select([[bot(body)]], "extensions") == body
+        assert self.select([bot(body)], "extensions") == body
 
     def test_it_finds_a_comment_from_a_combined_run(self):
         """A combined run writes `-w a -w b`, so neither workspace's header is
-        `(-w <ws>)`. The sweep reads `-w <ws> -w` for the first and
-        `-w <ws>)` for the last for that reason; both workspaces have to be
-        findable, because the nightly-pr-scoped lane posts exactly this shape
-        for every change."""
+        `(-w <ws>)`. The sweep reads `-w <ws> -w` for the first and `-w <ws>)`
+        for the last for that reason; both workspaces have to be findable,
+        because the nightly-pr-scoped lane posts exactly this shape for every
+        change.
+
+        This is the ONE deliberate divergence from the publish path, which
+        refuses the same comment: this job remaps the run's coverage per
+        workspace and opens a PR for a human to review, while a publish upload
+        is attributed to a single workspace on a shared project and cannot be
+        taken back. Both rules are stated where they are applied.
+        """
         body = passing_body("### ✅ Passed E2E Tests (-w extensions -w theme)")
-        assert self.select([[bot(body)]], "extensions") == body
-        assert self.select([[bot(body)]], "theme") == body
+        assert self.select([bot(body)], "extensions") == body
+        assert self.select([bot(body)], "theme") == body
 
     def test_it_does_not_read_one_workspace_as_another(self):
         """`extensions` must not be found through a header that names
         `extensions-next`: the sweep would then refresh the wrong workspace's
         snapshot from a run that never covered it."""
         body = passing_body("### ✅ Passed E2E Tests (-w extensions-next)")
-        assert self.select([[bot(body)]], "extensions") == ""
+        assert self.select([bot(body)], "extensions") == ""
 
     def test_it_does_not_read_a_run_narrowed_by_another_flag(self):
-        """The JS parser refuses an argument list holding anything but `-w` as
-        attributable to nobody, and the jq copy has to agree — otherwise the
-        sweep refreshes a committed snapshot from a measurement the publish
-        path rejects."""
-        body = passing_body("### ✅ Passed E2E Tests (-w extensions --project foo)")
-        assert parse(body)["reason"] == "multi-workspace"
-        assert self.select([[bot(body)]], "extensions") == ""
+        """Both readers must refuse an argument list holding anything but `-w`,
+        before or after the workspace: the run was narrowed by a flag neither
+        can attribute, so the sweep would refresh a committed snapshot from a
+        measurement the publish path rejects."""
+        for header in (
+            "### ✅ Passed E2E Tests (-w extensions --project foo)",
+            "### ✅ Passed E2E Tests (--project foo -w extensions)",
+            "### ✅ Passed E2E Tests (--workspace extensions)",
+        ):
+            body = passing_body(header)
+            assert parse(body)["reason"] == "unrecognised-args", header
+            assert self.select([bot(body)], "extensions") == "", header
+
+    def test_it_reads_the_result_header_only_on_the_first_line(self):
+        """A passing comment whose body merely mentions another workspace's
+        header must not be attributed to that workspace, and the sweep must not
+        pick a comment whose first line is a failure because a pass is quoted
+        below it."""
+        body = (
+            "### ✅ Passed E2E Tests (-w extensions)\n"
+            f"[Build Log]({ARTIFACTS}/build-log.txt)\n"
+            "Earlier: ### ❌ Failed E2E Tests (-w theme)"
+        )
+        assert self.select([bot(body)], "extensions") == body
+        assert self.select([bot(body)], "theme") == ""
+        failed = (
+            "### ❌ Failed E2E Tests (-w extensions)\n"
+            "Quoting ### ✅ Passed E2E Tests (-w extensions) from an earlier run."
+        )
+        assert self.select([bot(failed)], "extensions") == ""
 
     def test_it_ignores_a_failed_run(self):
         body = passing_body("### ❌ Failed E2E Tests (-w extensions)")
-        assert self.select([[bot(body)]], "extensions") == ""
+        assert self.select([bot(body)], "extensions") == ""
+
+    def test_a_newer_failure_supersedes_an_earlier_pass(self):
+        """The retraction the publish path applies: a red re-run after a green
+        one means the green one no longer describes the merged code. Selecting
+        only passing comments would refresh the snapshot from a superseded run."""
+        passed = passing_body("### ✅ Passed E2E Tests (-w extensions)")
+        failed = passing_body("### ❌ Failed E2E Tests (-w extensions)")
+        assert self.select([bot(passed), bot(failed)], "extensions") == ""
+        # ...and a green re-run after the red one does publish again.
+        assert self.select([bot(failed), bot(passed)], "extensions") == passed
+
+    def test_a_newer_failure_in_the_legacy_shape_also_supersedes(self):
+        """Comments from before the header change are still on merged PRs, so
+        the retraction has to work in that shape too."""
+        passed = passing_body("### ✅ Passed E2E Tests - `extensions`")
+        failed = passing_body("### ❌ Failed E2E Tests - `extensions`")
+        assert self.select([bot(passed), bot(failed)], "extensions") == ""
 
     def test_it_ignores_anyone_but_the_bot(self):
         body = passing_body("### ✅ Passed E2E Tests (-w extensions)")
-        assert (
-            self.select([[{"user": {"login": "someone"}, "body": body}]], "extensions")
-            == ""
-        )
+        assert self.select([{"user": {"login": "someone"}, "body": body}], "extensions") == ""
 
-    def test_the_newest_page_wins(self):
-        """The regression `--paginate` invites: one array per page means
-        `.[-1]` is per page, and the shell's `head -1` then keeps the oldest
-        page's comment — a superseded run. Only a two-page fixture shows it."""
+    def test_the_newest_matching_comment_wins(self):
+        """The sweep's `.[-1]` is what makes a re-run's later comment beat the
+        one before it; `head -1` on the shell side then reads that one body."""
         old = passing_body("### ✅ Passed E2E Tests (-w extensions)").replace(
             "3241", "3241-old"
         )
         new = passing_body("### ✅ Passed E2E Tests (-w extensions)")
-        assert self.select([[bot(old)], [bot(new)]], "extensions") == new
-        assert self.select([[bot(new)], [bot(old)]], "extensions") == old
+        assert self.select([bot(old), bot(new)], "extensions") == new
+        assert self.select([bot(new), bot(old)], "extensions") == old
 
 
 def passing_body(header):

@@ -393,6 +393,38 @@ def test_a_comment_that_cannot_be_read_is_warned_about(body, reason):
     assert reason in out["warnings"][0]
 
 
+def test_a_rewritten_argument_header_raises_the_drift_alarm():
+    """The header matching but its arguments not being `-w <ws>` pairs is the
+    failure this PR exists for, one rewording on. It must not be filed as the
+    ordinary multi-workspace outcome, and it must not pass silently either."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": "### ✅ Passed E2E Tests (--workspace extensions)"}
+        ],
+    )
+    assert out["targets"] == []
+    assert any("unrecognised-args" in m for m in out["warnings"])
+    assert any("may have drifted" in m for m in out["warnings"])
+    assert any("format has probably changed" in m for m in out["warnings"])
+    assert not any("named several workspaces" in m for m in out["warnings"])
+
+
+def test_a_run_narrowed_by_another_flag_is_not_attributed():
+    """`(-w extensions --project foo)` ran a subset, so its coverage is not the
+    workspace's. Refused in either position of the flag."""
+    for header in (
+        "### ✅ Passed E2E Tests (-w extensions --project foo)",
+        "### ✅ Passed E2E Tests (--project foo -w extensions)",
+    ):
+        out = resolve(
+            prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+            comments=[{"user": {"login": BOT}, "body": header}],
+        )
+        assert out["targets"] == [], header
+        assert any("unrecognised-args" in m for m in out["warnings"]), header
+
+
 def test_a_multi_workspace_run_is_not_treated_as_format_drift():
     """A run that tested several workspaces has one combined report and cannot
     publish a single listing. That is an ordinary outcome; counting it as drift

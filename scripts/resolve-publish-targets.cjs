@@ -48,11 +48,17 @@ async function withRetry(fn, { maxAttempts = 3, baseDelay = 1000 } = {}) {
 // reader would expect to publish and it cannot. It gets its own wording below
 // for the same reason — reported as "the format may have drifted" it reads as a
 // fault, and this is not one.
+//
+// `unrecognised-args` is the opposite case: the header matched but its argument
+// list was not `-w <workspace>` pairs, which is either a rewording or a run
+// narrowed by a flag this cannot attribute. It is reported with the drift
+// wording, and counted by the alarm below as well.
 const REPORTABLE = new Set([
   "bad-workspace",
   "multi-workspace",
   "no-build-log",
   "multi-section",
+  "unrecognised-args",
 ]);
 
 // What a refusal means, in words that say what to do about it. `multi-workspace`
@@ -62,6 +68,14 @@ function refusalWarning(reason) {
     ? "(multi-workspace) — the run named several workspaces, so its combined report belongs to no single one; skipping."
     : `(${reason}) — skipping (the bot's comment format may have drifted).`;
 }
+
+// A refusal that is itself evidence the header changed. `multi-workspace` is an
+// ordinary shape and must not raise the alarm; `unrecognised-args` is exactly
+// the failure this module exists to surface, so it is counted even though it
+// also gets its own per-comment warning above.
+const isUnreadableResult = (found) =>
+  found.kind === "refused" &&
+  (!REPORTABLE.has(found.reason) || found.reason === "unrecognised-args");
 
 // A failure report that announces itself the way the bot does — on the comment's
 // FIRST line — however malformed the rest of it is. Only used to tell "not an
@@ -167,9 +181,10 @@ async function collectPullRequestTargets({ github, context, core, pr, targets })
     // PASSING header, every failure comment still parsed, the count stayed
     // non-zero, and publishing would have stopped forever in silence.
     //
-    // `unrecognised` is a comment that matched nothing at all — neither side.
-    // `passingRecognised` covers every passing-side outcome, including the ones
-    // that end in a refusal or a staleness skip, because those still prove the
+    // `unrecognised` is a comment whose result shape could not be read at all —
+    // nothing matched, or the header's argument list was not one this
+    // understands. `passingRecognised` covers every passing-side outcome,
+    // including refusals and staleness skips, because those still prove the
     // parser can read the shape.
     let unrecognised = 0;
     let passingRecognised = 0;
@@ -181,7 +196,7 @@ async function collectPullRequestTargets({ github, context, core, pr, targets })
       const found = classifyComment(comment, headCommittedAt);
       if (found.kind === "not-bot") continue;
       fromBot += 1;
-      if (found.kind === "refused" && !REPORTABLE.has(found.reason)) {
+      if (isUnreadableResult(found)) {
         unrecognised += 1;
       } else if (found.kind !== "retract" && found.kind !== "unreadable-failure") {
         passingRecognised += 1;

@@ -165,12 +165,17 @@ jobs:
           # is one of those would never be found, which is the same silent
           # not-found this job was already fixed for once. Re-fetch the full
           # list for any PR sitting exactly at the cap.
+          #
+          # `--jq` output is one JSON document PER PAGE (unlike plain
+          # `--paginate`, which merges them), so `--slurpfile` binds `$full` to
+          # a list of pages. `$full[0]` would therefore keep only the first 100
+          # files — the very truncation this block exists to undo. Flatten.
           for capped in $(jq -r '.[] | select((.files | length) == 100) | .number' "$RUNNER_TEMP/merged-prs.json"); do
             echo "[INFO] PR #$capped is at the 100-file cap — re-fetching its full file list."
             gh api "repos/${GITHUB_REPOSITORY}/pulls/$capped/files?per_page=100" --paginate \
               --jq '[.[] | {path: .filename}]' > "$RUNNER_TEMP/files-$capped.json"
             jq --argjson n "$capped" --slurpfile full "$RUNNER_TEMP/files-$capped.json" \
-              'map(if .number == $n then .files = $full[0] else . end)' \
+              'map(if .number == $n then .files = ($full | flatten) else . end)' \
               "$RUNNER_TEMP/merged-prs.json" > "$RUNNER_TEMP/merged-prs.tmp"
             mv "$RUNNER_TEMP/merged-prs.tmp" "$RUNNER_TEMP/merged-prs.json"
           done
@@ -217,29 +222,46 @@ jobs:
               # jq program is static and the workspace arrives via --arg. Built
               # by interpolation it went into test(), which is a REGEX — a name
               # containing `.` or `+` would over-match a different workspace.
-              # Two header shapes, the same pair e2e-comment.cjs reads: the
-              # backticked name posted until openshift/release#82960 and the
-              # `(-w <workspace>)` argument form posted since. The argument form
-              # is matched up to the closing paren so a name that PREFIXES
-              # another (`theme` against `(-w theme-next)`) cannot stand in for
-              # it, and a combined run (`-w a -w b`) is read per workspace so the
-              # nightly-pr-scoped lane's comments stay refreshable. Extracted and
-              # run verbatim by TestAgreementWithTheJqCopy, so a change here the
-              # JS parser does not share fails a test rather than skipping a
-              # workspace quietly.
+              # Workspace names are `[a-z0-9-]` (isWorkspaceName), so the value
+              # is regex-safe; the rest of the pattern is literal.
               #
-              # `--paginate` emits ONE JSON ARRAY PER PAGE, and un-slurped jq
-              # runs the filter once per array — so `.[-1]` would be the last
-              # comment of every page and the oldest page's pick would win the
-              # `head -1` below. `-s` with `.[][]` makes it one list of all
-              # comments and the newest match wins, which is what the publish
-              # path does.
+              # Read the way the JS parser reads a comment:
+              #
+              #   * the result header is the FIRST line, not any mention of it
+              #     in prose;
+              #   * both shapes, the backticked name posted until
+              #     openshift/release#82960 and the `(-w <workspace>)` argument
+              #     form posted since;
+              #   * the argument list has to START with `-w` and hold only
+              #     `-w <name>` pairs, so a run narrowed by another flag is not
+              #     attributed to a workspace — `(-w ws --project foo)` and
+              #     `(--project foo -w ws)` are both refused;
+              #   * a name that PREFIXES another (`theme` against
+              #     `(-w theme-next)`) is not a match;
+              #   * a combined run (`-w a -w b`) IS matched per workspace here.
+              #     This is the one deliberate divergence from the publish path,
+              #     which refuses it: this job remaps the run's coverage per
+              #     workspace and opens a PR for a human, while a publish upload
+              #     is attributed to one workspace on a shared project and
+              #     cannot be taken back.
+              #   * FAILING comments are matched too, and the newest result of
+              #     either kind wins: a later red re-run supersedes an earlier
+              #     green one, the same retraction the publish path applies.
+              #     Only a newest result that passed produces a body.
+              #
+              # Plain `--paginate` output is ONE merged JSON array (gh >= 2.31),
+              # so `.[]` is every comment.
               body=$(gh api "repos/${GITHUB_REPOSITORY}/issues/$candidate/comments?per_page=100" --paginate \
-                | jq -sr --arg ws "$ws" \
-                  '[.[][] | select(.user.login == "rhdh-test-bot")
-                        | select(.body | contains("Passed E2E Tests"))
-                        | select((.body | contains("`" + $ws + "`")) or (.body | contains("-w " + $ws + ")")) or (.body | contains("-w " + $ws + " -w")))
-                        | .body] | .[-1] // empty')
+                | jq -r --arg ws "$ws" \
+                  '[.[] | select(.user.login == "rhdh-test-bot")
+                        | (.body | split("\n")[0]) as $h
+                        | select(($h | contains("Passed E2E Tests")) or ($h | contains("Failed E2E Tests")))
+                        | select(($h | contains("`" + $ws + "`"))
+                                 or (($h | test("E2E Tests \\(-w "))
+                                     and (($h | contains("-w " + $ws + ")")) or ($h | contains("-w " + $ws + " -w")))))
+                        | {body: .body, failed: ($h | contains("Failed E2E Tests"))}]
+                   | .[-1] as $last
+                   | if $last and ($last.failed | not) then $last.body else empty end')
               if [[ -n "$body" ]]; then
                 pr="$candidate"
                 break

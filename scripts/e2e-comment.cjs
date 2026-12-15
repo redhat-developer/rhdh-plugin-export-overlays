@@ -123,15 +123,20 @@ const isWorkspaceName = (name) => WORKSPACE.test(name) && !name.endsWith("-");
 // exists to prevent, and one copy of that rule is enough.
 const carriesMoreThanOneResult = (body) => (body.match(ANY_HEADER) ?? []).length > 1;
 
-// The `-w <name>` values a header's argument list names, or null when it names
-// any other flag — a run that was narrowed by something this does not
+// The `-w <name>` values a header's argument list names, or null when the list
+// is not purely `-w <name>` pairs — a run narrowed by something this does not
 // understand cannot be attributed to a workspace safely.
 //
 // The bot writes the workspace once per run (`-w <ws>`, and `-w a -w b` for a
 // combined run), so counting the `-w` flags is the whole rule. Held to exactly
 // one by the passing side and to all of them by the failing side.
+//
+// "Several workspaces" and "arguments I do not understand" are different
+// answers on purpose: the first is an ordinary run shape, the second means the
+// bot's header changed under this parser — the failure this module exists to
+// make visible rather than absorb.
 function workspaceArgsIn(header) {
-  const flags = header[1].trim().split(/\s+/);
+  const flags = header[1].trim().split(/\s+/).filter(Boolean);
   const names = [];
   for (let i = 0; i < flags.length; i++) {
     if (flags[i] !== "-w") return null;
@@ -154,7 +159,8 @@ function workspaceOfHeader(body) {
   if (!args) return { reason: "not-a-pass" };
 
   const names = workspaceArgsIn(args);
-  if (!names || names.length !== 1) return { reason: "multi-workspace" };
+  if (!names) return { reason: "unrecognised-args" };
+  if (names.length !== 1) return { reason: "multi-workspace" };
   return { workspace: names[0] };
 }
 
@@ -167,6 +173,9 @@ function workspaceOfHeader(body) {
 //                 and the link cannot be paired safely.
 //   multi-workspace the run named more than one workspace, so its artifacts are
 //                 a combined measurement that belongs to no single workspace.
+//   unrecognised-args the argument list was not `-w <workspace>` pairs, so
+//                 either the bot's header changed or the run was narrowed by a
+//                 flag this does not understand — drift, not an ordinary shape.
 //   bad-workspace the bot named something that cannot be a directory.
 //   no-build-log  the comment passed but carried no artifact link, which means
 //                 the bot's format drifted and this parser needs updating.
