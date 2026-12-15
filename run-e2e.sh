@@ -92,9 +92,14 @@ E2E_TEST_UTILS_GIT_REF="${E2E_TEST_UTILS_GIT_REF:-}"
 SELECTED_WORKSPACES=()
 PLAYWRIGHT_ARGS=()
 DRY_RUN_MODE=false
+INSTALL_LOGIC_CANDIDATE=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --install-logic-candidate)
+            INSTALL_LOGIC_CANDIDATE=true
+            shift
+            ;;
         --secrets)
             SECRETS_ENABLED=true
             shift
@@ -375,6 +380,20 @@ if [[ "$DRY_RUN_MODE" == "true" ]]; then
     npx playwright test --config playwright.list.config.ts \
         "${PLAYWRIGHT_ARGS[@]}" 2>&1 || true
     exit 0
+fi
+
+if [[ "$INSTALL_LOGIC_CANDIDATE" == "true" ]]; then
+    if [[ "${E2E_WORKSPACES[*]}" != "orchestrator" ]]; then
+        echo "[ERROR] --install-logic-candidate requires -w orchestrator." >&2
+        exit 1
+    fi
+    (
+        cd workspaces/orchestrator/e2e-tests
+        node --input-type=module -e '
+            import { installOrchestratorCandidate } from "@red-hat-developer-hub/e2e-test-utils/orchestrator";
+            await installOrchestratorCandidate();
+        '
+    )
 fi
 
 # ── Install browser ───────────────────────────────────────────────────────────
