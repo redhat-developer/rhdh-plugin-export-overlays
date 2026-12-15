@@ -233,6 +233,11 @@ test.describe.serial("Dynamic home page customization", () => {
   });
 
   test.describe("Persona-based homepages", () => {
+    test.skip(
+      !!process.env.GIT_PR_NUMBER,
+      "persona filtering needs homepage-backend, which disablePlugins removes in PR runs",
+    );
+
     test("Admin sees all widgets", async () => {
       await home.reloginAsKeycloakUser(
         HOMEPAGE_ADMIN.username,
