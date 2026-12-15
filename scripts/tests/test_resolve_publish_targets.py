@@ -35,7 +35,7 @@ pytestmark = pytest.mark.skipif(
 
 BOT = "rhdh-test-bot"
 ARTIFACTS = (
-    "https://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/test-platform-results-public"
+    "https://gcs.ci.openshift.org/gcs/test-platform-results-public"
     "/pr-logs/pull/redhat-developer_rhdh-plugin-export-overlays/3241/job/1"
 )
 
@@ -50,6 +50,15 @@ def passing_comment(workspace, artifacts=ARTIFACTS):
 
 def coverage_url(artifacts=ARTIFACTS):
     return f"{artifacts}/artifacts/e2e-test-results/coverage/"
+
+
+def args_passing_comment(workspace, artifacts=ARTIFACTS):
+    """The passing comment in the header shape posted since
+    openshift/release#82960, where the workspace arrives as a `-w` argument."""
+    return passing_comment(workspace, artifacts).replace(
+        f"### ✅ Passed E2E Tests - `{workspace}`",
+        f"### ✅ Passed E2E Tests (-w {workspace})",
+    )
 
 
 # The head commit's timestamp and the comment's are what the staleness gate
@@ -221,6 +230,21 @@ def test_a_merged_prs_passing_comment_becomes_a_target():
     ]
 
 
+def test_a_comment_in_the_argument_header_shape_becomes_a_target():
+    """openshift/release#82960 changed the header from "E2E Tests - `<ws>`" to
+    "E2E Tests (-w <ws>)". Reading only the old shape left every publish with
+    nothing to do while the workflow reported success."""
+    out = resolve(
+        prs=[{"number": 3241, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": args_passing_comment("extensions")}
+        ],
+    )
+    assert out["targets"] == [
+        {"workspace": "extensions", "coverageUrl": coverage_url()}
+    ]
+
+
 def test_a_commit_with_no_merged_pr_publishes_nothing():
     """A direct push to main, or a commit that only appears in an open PR."""
     out = resolve(prs=[{"number": 9, "merged_at": None}])
@@ -288,10 +312,16 @@ def test_a_failed_run_produces_no_target_and_no_noise():
         ("### ✅ Passed E2E Tests - `extensions`", "no-build-log"),
         (f"{passing_comment('extensions')}\n\n{passing_comment('theme')}", "multi-section"),
         (passing_comment("../etc"), "bad-workspace"),
+        (
+            args_passing_comment("extensions").replace(
+                "(-w extensions)", "(-w extensions -w theme)"
+            ),
+            "multi-workspace",
+        ),
     ],
 )
 def test_a_comment_that_cannot_be_read_is_warned_about(body, reason):
-    """These three mean something changed — the bot's format, or what it names.
+    """These four mean something changed — the bot's format, or what it names.
     Silence here is how a publish stops happening and nobody finds out."""
     out = resolve(
         prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
@@ -300,6 +330,21 @@ def test_a_comment_that_cannot_be_read_is_warned_about(body, reason):
     assert out["targets"] == []
     assert len(out["warnings"]) == 1
     assert reason in out["warnings"][0]
+
+
+def test_a_multi_workspace_run_is_not_treated_as_format_drift():
+    """A run that tested several workspaces has one combined report and cannot
+    publish a single listing. That is an ordinary outcome; counting it as drift
+    would raise the alarm the module exists to keep meaningful."""
+    body = args_passing_comment("extensions").replace(
+        "(-w extensions)", "(-w extensions -w theme)"
+    )
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[{"user": {"login": BOT}, "body": body}],
+    )
+    assert out["targets"] == []
+    assert not any("matched no e2e result" in m for m in out["warnings"])
 
 
 def test_nothing_to_publish_is_reported_rather_than_left_silent():
@@ -559,9 +604,9 @@ def test_a_stale_run_counts_as_the_parser_still_working():
 @pytest.mark.parametrize(
     "url",
     [
-        "https://gcsweb-ci.apps.attacker.example.com/gcs/x/artifacts/e2e-test-results/coverage/",
-        "https://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/x/artifacts/playwright-report/",
-        "http://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/x/artifacts/e2e-test-results/coverage/",
+        "https://gcs.ci.attacker.example.com/gcs/x/artifacts/e2e-test-results/coverage/",
+        "https://gcs.ci.openshift.org/gcs/x/artifacts/playwright-report/",
+        "http://gcs.ci.openshift.org/gcs/x/artifacts/e2e-test-results/coverage/",
         "",
     ],
 )

@@ -75,7 +75,7 @@ network_policies:
         protocol: rest
         enforcement: enforce
         access: read-only
-      - host: "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com"
+      - host: "gcs.ci.openshift.org"
         port: 443
         protocol: rest
         enforcement: enforce

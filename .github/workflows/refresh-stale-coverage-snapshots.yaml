@@ -217,11 +217,15 @@ jobs:
               # jq program is static and the workspace arrives via --arg. Built
               # by interpolation it went into test(), which is a REGEX — a name
               # containing `.` or `+` would over-match a different workspace.
+              # Two header shapes, the same pair e2e-comment.cjs reads: the
+              # backticked name posted until openshift/release#82960 and the
+              # `(-w <workspace>)` argument form posted since.
               body=$(gh api "repos/${GITHUB_REPOSITORY}/issues/$candidate/comments?per_page=100" --paginate \
                 | jq -r --arg ws "$ws" \
                   '[.[] | select(.user.login == "rhdh-test-bot")
                         | select(.body | contains("Passed E2E Tests"))
-                        | select(.body | contains("`" + $ws + "`"))
+                        | select((.body | contains("`" + $ws + "`"))
+                                 or (.body | contains("(-w " + $ws + ")")))
                         | .body] | .[-1] // empty')
               if [[ -n "$body" ]]; then
                 pr="$candidate"
@@ -234,12 +238,14 @@ jobs:
             fi
 
             # The comment body is data, so the URL is pinned to the real
-            # gcsweb host in full — an unanchored `[a-z0-9.-]+` after
-            # `gcsweb-ci.apps.` would also match an attacker-controlled domain.
+            # gcsweb hosts in full — an unanchored `[a-z0-9.-]+` would also
+            # match an attacker-controlled domain. Two hosts: the vanity one
+            # DPTP-5236 moved public browsing to, and the app.ci router host it
+            # replaced, which comments on older merged PRs still carry.
             # Anchored inside the markdown link parens for the same reason
             # refresh-coverage-snapshot.yaml's parse step does it: a URL in
             # prose is not the artifact link. Keep both in step.
-            log_url=$(grep -oE '\(https://gcsweb-ci\.apps\.ci\.l2s4\.p1\.openshiftapps\.com/gcs/[^)[:space:]]+/build-log\.txt\)' <<<"$body" | head -1 | tr -d '()')
+            log_url=$(grep -oE '\(https://(gcs\.ci\.openshift\.org|gcsweb-ci\.apps\.ci\.l2s4\.p1\.openshiftapps\.com)/gcs/[^)[:space:]]+/build-log\.txt\)' <<<"$body" | head -1 | tr -d '()')
             if [[ -z "$log_url" ]]; then
               echo "[WARN] $ws: PR #$pr comment did not yield a build-log URL — skipping (format may have drifted)."
               continue

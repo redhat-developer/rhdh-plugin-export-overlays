@@ -42,7 +42,15 @@ async function withRetry(fn, { maxAttempts = 3, baseDelay = 1000 } = {}) {
 // Refusals worth telling someone about. `not-a-pass` is deliberately absent:
 // most of the bot's comments on a PR are failures or reruns, so warning on
 // those would bury the two that mean the comment's format has drifted.
-const REPORTABLE = new Set(["bad-workspace", "no-build-log", "multi-section"]);
+// `multi-workspace` is here rather than counted as drift: a run that tested
+// several workspaces is an ordinary outcome, but it is also the one shape a
+// reader would expect to publish and it cannot.
+const REPORTABLE = new Set([
+  "bad-workspace",
+  "multi-workspace",
+  "no-build-log",
+  "multi-section",
+]);
 
 // A failure report that announces itself the way the bot does — on the comment's
 // FIRST line — however malformed the rest of it is. Only used to tell "not an

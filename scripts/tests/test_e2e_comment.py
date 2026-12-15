@@ -30,11 +30,17 @@ pytestmark = pytest.mark.skipif(
 )
 
 ARTIFACTS = (
-    "https://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/test-platform-results-public"
+    "https://gcs.ci.openshift.org/gcs/test-platform-results-public"
     "/pr-logs/pull/redhat-developer_rhdh-plugin-export-overlays/3241"
     "/pull-ci-redhat-developer-rhdh-plugin-export-overlays-main-e2e-ocp-helm"
     "/2087320237446795264/artifacts/e2e-ocp-helm"
     "/redhat-developer-rhdh-plugin-export-overlays-ocp-helm"
+)
+
+# The app.ci router host the vanity host replaced in DPTP-5236. Comments on
+# merged PRs still carry it, so the parser reads both.
+LEGACY_ARTIFACTS = ARTIFACTS.replace(
+    "gcs.ci.openshift.org", "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com"
 )
 
 PASSING_COMMENT = f"""### ✅ Passed E2E Tests - `extensions`
@@ -44,6 +50,13 @@ Passed: 11 | Failed: 0 | Flaky: 0 | Skipped: 3
 [Build Log]({ARTIFACTS}/build-log.txt) | \
 [Logs]({ARTIFACTS}/artifacts/e2e-test-results/logs/) | \
 [Artifacts]({ARTIFACTS}/artifacts)"""
+
+# The header the bot has posted since openshift/release#82960: the workspace
+# arrives as a `-w` argument rather than a backticked name, and the link moved
+# to the vanity gcsweb host in the same period.
+ARGS_HEADER_COMMENT = PASSING_COMMENT.replace(
+    "✅ Passed E2E Tests - `extensions`", "✅ Passed E2E Tests (-w extensions)"
+)
 
 EXPECTED_COVERAGE_URL = f"{ARTIFACTS}/artifacts/e2e-test-results/coverage/"
 
@@ -85,6 +98,49 @@ def test_a_real_passing_comment_yields_its_coverage_listing():
         "reason": None,
         "rejected": None,
     }
+
+
+def test_the_argument_header_shape_yields_the_same_coverage_listing():
+    """openshift/release#82960 replaced "E2E Tests - `<ws>`" with
+    "E2E Tests (-w <ws>)". The parser was not updated with it, so publishing
+    stopped silently — which is the failure this pins."""
+    assert parse(ARGS_HEADER_COMMENT) == {
+        "workspace": "extensions",
+        "coverageUrl": EXPECTED_COVERAGE_URL,
+        "reason": None,
+        "rejected": None,
+    }
+
+
+def test_a_comment_on_the_retired_router_host_still_parses():
+    """The link moved to the vanity host in DPTP-5236. Comments posted before
+    that are still on merged PRs, and a parser reading only one host would
+    refuse every one of them — the same silent no-op in a different disguise."""
+    body = PASSING_COMMENT.replace(ARTIFACTS, LEGACY_ARTIFACTS)
+    assert parse(body) == {
+        "workspace": "extensions",
+        "coverageUrl": f"{LEGACY_ARTIFACTS}/artifacts/e2e-test-results/coverage/",
+        "reason": None,
+        "rejected": None,
+    }
+
+
+def test_a_run_that_named_several_workspaces_is_refused():
+    """A multi-workspace run writes one combined report, so deriving a single
+    workspace's coverage URL from it would publish a number that belongs to
+    none of them. Refused explicitly rather than counted as format drift."""
+    body = ARGS_HEADER_COMMENT.replace(
+        "(-w extensions)", "(-w extensions -w theme)"
+    )
+    assert parse(body)["reason"] == "multi-workspace"
+
+
+def test_the_nightly_header_is_not_a_publish_target():
+    """The nightly job posts "Passed Nightly E2E Tests" with no workspace — it
+    tests a selection or all of them, so there is no single coverage listing to
+    publish."""
+    body = PASSING_COMMENT.replace("Passed E2E Tests", "Passed Nightly E2E Tests")
+    assert parse(body)["reason"] == "not-a-pass"
 
 
 def test_a_failed_run_is_not_a_publish_target():
@@ -142,23 +198,23 @@ def test_an_unrelated_comment_is_not_a_publish_target():
 
 
 def test_a_lookalike_host_is_refused():
-    """The comment body is data. Were the host pattern loose after
-    `gcsweb-ci.apps.`, a crafted link would decide which artifacts get published
-    under a Red Hat flag. refresh-coverage-snapshot.yaml used to carry a looser
-    form; it now calls this module, so this is the one place the rule lives."""
+    """The comment body is data. Were the host pattern loose, a crafted link
+    would decide which artifacts get published under a Red Hat flag.
+    refresh-coverage-snapshot.yaml used to carry a looser form; it now calls this
+    module, so this is the one place the rule lives."""
     body = PASSING_COMMENT.replace(
-        "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com",
-        "gcsweb-ci.apps.attacker.example.com",
+        "gcs.ci.openshift.org",
+        "gcs.ci.attacker.example.com",
     )
     assert parse(body)["reason"] == "no-build-log"
 
 
 def test_a_host_smuggled_through_userinfo_is_refused():
-    """`...openshiftapps.com@evil.example.com` is a URL whose real host is the
-    part after the `@`, and it reads as legitimate at a glance."""
+    """`...openshift.org@evil.example.com` is a URL whose real host is the part
+    after the `@`, and it reads as legitimate at a glance."""
     body = PASSING_COMMENT.replace(
-        "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com",
-        "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com@evil.example.com",
+        "gcs.ci.openshift.org",
+        "gcs.ci.openshift.org@evil.example.com",
     )
     assert parse(body)["reason"] == "no-build-log"
 
@@ -352,10 +408,22 @@ class TestAgreementWithTheShellCopy:
     def test_both_derive_the_same_coverage_url(self):
         assert self.shell_derivation(PASSING_COMMENT) == EXPECTED_COVERAGE_URL
 
+    def test_both_read_the_argument_header_shape(self):
+        """The two places that read a comment also have to agree on the header
+        shape, or the sweep skips a workspace the publish path would have
+        taken."""
+        assert self.shell_derivation(ARGS_HEADER_COMMENT) == EXPECTED_COVERAGE_URL
+
+    def test_both_read_the_retired_router_host(self):
+        body = PASSING_COMMENT.replace(ARTIFACTS, LEGACY_ARTIFACTS)
+        assert self.shell_derivation(body) == (
+            f"{LEGACY_ARTIFACTS}/artifacts/e2e-test-results/coverage/"
+        )
+
     def test_both_refuse_a_lookalike_host(self):
         body = PASSING_COMMENT.replace(
-            "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com",
-            "gcsweb-ci.apps.attacker.example.com",
+            "gcs.ci.openshift.org",
+            "gcs.ci.attacker.example.com",
         )
         assert parse(body)["reason"] == "no-build-log"
         # The shell copy yields only the rewritten suffix when nothing matched,
