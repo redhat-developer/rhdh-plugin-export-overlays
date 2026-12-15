@@ -22,10 +22,11 @@ export class RolesPage {
   }
 
   //Depending on the version of the Backstage, it can be 'Permission Policies' or 'Accessible Plugins'
-  // Accepts either term
+  // Accepts either term. Source column landed in plugin-rbac 2.5.0.
   static getRolesListColumnsText() {
     return [
       /^Name$/,
+      /^Source$/,
       /^Users and groups$/,
       /Permission Policies|Accessible plugins/,
     ];
