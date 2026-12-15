@@ -128,10 +128,18 @@ jobs:
             // The job-level `if` already confirmed this is a bot "Passed E2E
             // Tests" comment, so any refusal here means the comment format
             // drifted — warn so it surfaces instead of the refresh silently going
-            // quiet and snapshots never updating again.
+            // quiet and snapshots never updating again. The one exception is a
+            // run that named several workspaces: that shape is expected, it just
+            // cannot be attributed to one workspace, and calling it drift would
+            // teach readers to ignore the warning that matters. Same split as
+            // refusalWarning in scripts/resolve-publish-targets.cjs.
             const parsed = parsePassedE2eComment(body);
             if (parsed.reason !== null) {
               const named = parsed.rejected ? ` naming '${parsed.rejected}'` : "";
+              if (parsed.reason === "multi-workspace") {
+                skip(`Passed-e2e comment${named} named several workspaces — its combined report belongs to no single one; skipping.`, "info");
+                return;
+              }
               skip(`Passed-e2e comment${named} could not be read (${parsed.reason}); skipping (comment format may have drifted).`);
               return;
             }

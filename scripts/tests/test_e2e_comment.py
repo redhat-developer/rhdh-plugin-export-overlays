@@ -16,6 +16,7 @@ helper here is deliberately the same shape as that file's.
 """
 
 import json
+import re
 import shutil
 import subprocess
 
@@ -41,6 +42,13 @@ ARTIFACTS = (
 # merged PRs still carry it, so the parser reads both.
 LEGACY_ARTIFACTS = ARTIFACTS.replace(
     "gcs.ci.openshift.org", "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com"
+)
+
+# Comments posted between the host move (DPTP-5236, 2026-09-03) and the bucket
+# move (2026-09-15) point at the vanity host and the OLD bucket. Only the second
+# of those is reachable, and only the second needs no normalisation.
+OLD_BUCKET_ARTIFACTS = ARTIFACTS.replace(
+    "test-platform-results-public", "test-platform-results"
 )
 
 PASSING_COMMENT = f"""### ✅ Passed E2E Tests - `extensions`
@@ -112,17 +120,48 @@ def test_the_argument_header_shape_yields_the_same_coverage_listing():
     }
 
 
-def test_a_comment_on_the_retired_router_host_still_parses():
+def test_a_comment_on_the_retired_router_host_is_rewritten_to_the_live_host():
     """The link moved to the vanity host in DPTP-5236. Comments posted before
     that are still on merged PRs, and a parser reading only one host would
-    refuse every one of them — the same silent no-op in a different disguise."""
+    refuse every one of them — the same silent no-op in a different disguise.
+
+    Parsing them is not enough. The app.ci nginx that answered the retired host
+    with a 301 to the vanity host was deleted with the rest of app.ci's
+    zero-replica gcsweb manifests (openshift/release#90367); the host answers
+    503 now, so returning the URL unchanged would hand the refresh a target
+    that always fails."""
     body = PASSING_COMMENT.replace(ARTIFACTS, LEGACY_ARTIFACTS)
     assert parse(body) == {
         "workspace": "extensions",
-        "coverageUrl": f"{LEGACY_ARTIFACTS}/artifacts/e2e-test-results/coverage/",
+        "coverageUrl": EXPECTED_COVERAGE_URL,
         "reason": None,
         "rejected": None,
     }
+
+
+def test_a_comment_on_the_vanity_host_and_the_old_bucket_is_rewritten():
+    """Comments posted between 2026-09-03 and 2026-09-15 carry the vanity host
+    and the private bucket. The vanity host serves a bare build-log there as
+    404 and a directory listing as 303 to the GCP console, which `curl -sf`
+    reads as success — the refresh reports "no coverage JSONs" and the workspace
+    quietly keeps its stale number. Normalising only the host leaves exactly
+    this window broken."""
+    body = PASSING_COMMENT.replace(ARTIFACTS, OLD_BUCKET_ARTIFACTS)
+    assert parse(body) == {
+        "workspace": "extensions",
+        "coverageUrl": EXPECTED_COVERAGE_URL,
+        "reason": None,
+        "rejected": None,
+    }
+
+
+def test_the_oldest_shape_is_rewritten_on_both_axes_at_once():
+    """Both migrations applied to one URL: retired host AND private bucket."""
+    oldest = OLD_BUCKET_ARTIFACTS.replace(
+        "gcs.ci.openshift.org", "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com"
+    )
+    body = PASSING_COMMENT.replace(ARTIFACTS, oldest)
+    assert parse(body)["coverageUrl"] == EXPECTED_COVERAGE_URL
 
 
 def test_a_run_that_named_several_workspaces_is_refused():
@@ -228,6 +267,102 @@ def test_a_url_in_prose_is_not_the_artifact_link():
         f"see {ARTIFACTS}/build-log.txt for details"
     )
     assert parse(body)["reason"] == "no-build-log"
+
+
+def test_prose_that_mentions_a_run_is_not_a_second_result():
+    """The multi-result count reads the whole body, so its argument branch has
+    to require a real header. As a bare `\\(` it matched "Failed E2E Tests (see
+    run N)" in a sentence and refused a comment that carried exactly one
+    result."""
+    body = (
+        f"{ARGS_HEADER_COMMENT}\n\n"
+        "Earlier Failed E2E Tests (see run 12) were flaky and were re-run."
+    )
+    assert parse(body)["reason"] is None
+    assert parse(body)["workspace"] == "extensions"
+
+
+def test_failed_workspaces_read_the_legacy_header():
+    payload, _ = run_node(
+        f"""
+        const m = require({str(MODULE)!r});
+        process.stdout.write(JSON.stringify(m.failedWorkspacesOf(
+          "### ❌ Failed E2E Tests - `extensions`\\n[Build Log](x)")));
+        """
+    )
+    assert payload == ["extensions"]
+
+
+def test_failed_workspaces_read_the_argument_header():
+    """The gap that failed open: publishing started reading argument-shape
+    PASSES while the failing side still returned null, so a red re-run in the
+    shape the bot posts today could not retract the green one it superseded."""
+    payload, _ = run_node(
+        f"""
+        const m = require({str(MODULE)!r});
+        process.stdout.write(JSON.stringify(m.failedWorkspacesOf(
+          "### ❌ Failed E2E Tests (-w extensions)\\n[Build Log](x)")));
+        """
+    )
+    assert payload == ["extensions"]
+
+
+def test_failed_workspaces_names_every_workspace_a_combined_run_covered():
+    """One combined run produced one number across all of them, so a red one
+    supersedes an earlier green for any of them, not just the first named."""
+    payload, _ = run_node(
+        f"""
+        const m = require({str(MODULE)!r});
+        process.stdout.write(JSON.stringify(m.failedWorkspacesOf(
+          "### ❌ Failed E2E Tests (-w extensions -w theme)")));
+        """
+    )
+    assert payload == ["extensions", "theme"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "### ❌ Failed E2E Tests - `NOT A SLUG`",
+        "### ❌ Failed E2E Tests (-w ../etc)",
+        "### ❌ Failed E2E Tests (-w extensions -w NOT A SLUG)",
+        "### ❌ Failed E2E Tests (-w extensions --project foo)",
+        "### ❌ Failed E2E Tests",
+        # Two results: the body cannot be attributed to one run, so a failure in
+        # it retracts nothing rather than the wrong thing.
+        "### ❌ Failed E2E Tests (-w extensions)\n\n### ✅ Passed E2E Tests (-w theme)",
+    ],
+)
+def test_failed_workspaces_refuses_what_it_cannot_attribute(body):
+    payload, _ = run_node(
+        f"""
+        const m = require({str(MODULE)!r});
+        process.stdout.write(JSON.stringify(m.failedWorkspacesOf({json.dumps(body)})));
+        """
+    )
+    assert payload is None
+
+
+def test_the_normaliser_is_the_one_rule_both_paths_use():
+    """Exported so the dispatch guard and the comment parser cannot disagree
+    about what a live URL is."""
+    payload, _ = run_node(
+        f"""
+        const m = require({str(MODULE)!r});
+        process.stdout.write(JSON.stringify([
+          m.normalizeGcswebUrl({json.dumps(ARTIFACTS + "/build-log.txt")}),
+          m.normalizeGcswebUrl({json.dumps(LEGACY_ARTIFACTS + "/build-log.txt")}),
+          m.normalizeGcswebUrl({json.dumps(OLD_BUCKET_ARTIFACTS + "/build-log.txt")}),
+          m.isCoverageListingUrl({json.dumps(OLD_BUCKET_ARTIFACTS + "/artifacts/e2e-test-results/coverage/")}),
+        ]));
+        """
+    )
+    assert payload == [
+        f"{ARTIFACTS}/build-log.txt",
+        f"{ARTIFACTS}/build-log.txt",
+        f"{ARTIFACTS}/build-log.txt",
+        True,
+    ]
 
 
 @pytest.mark.parametrize(
@@ -383,16 +518,49 @@ class TestAgreementWithTheShellCopy:
 
     WORKFLOW = SCRIPTS_DIR.parent / ".github/workflows/refresh-stale-coverage-snapshots.yaml"
 
+    def step_lines(self):
+        return self.WORKFLOW.read_text().splitlines()
+
     def shell_derivation(self, body):
-        """Run the workflow's own grep + suffix rewrite over a comment body."""
-        pattern = None
-        for line in self.WORKFLOW.read_text().splitlines():
-            if "grep -oE" in line and "build-log" in line:
-                pattern = line.split("grep -oE", 1)[1].strip().split("<<<")[0].strip()
-                break
-        assert pattern, "the shell copy's build-log grep was not found"
+        """Run the workflow's own grep line, its URL normalisation and the
+        suffix rewrite, taken verbatim from the workflow.
+
+        The script runs under the step's own `set -euo pipefail` for the same
+        reason the lines are extracted rather than restated: the grep line's
+        `|| true` only matters under those options, and a test that lacks them
+        would pass while the workflow aborted the whole batch on the first
+        comment with no build-log link.
+        """
+        lines = self.step_lines()
+        grep_index = next(
+            (
+                i
+                for i in range(len(lines))
+                if lines[i].strip().startswith("log_url=$(grep -oE")
+            ),
+            None,
+        )
+        assert grep_index is not None, "the shell copy's build-log grep was not found"
+        sed_index = next(
+            (
+                i
+                for i in range(grep_index, len(lines))
+                if lines[i].strip().startswith("log_url=$(sed")
+            ),
+            None,
+        )
+        assert sed_index is not None, (
+            "the shell copy's URL normalisation was not found; update this test with it"
+        )
+        # The sed runs over two lines in the workflow; take them verbatim.
+        normalisation = [lines[sed_index].strip()]
+        while normalisation[-1].endswith("\\"):
+            sed_index += 1
+            normalisation.append(lines[sed_index].strip())
         script = (
-            f"log_url=$(grep -oE {pattern} <<<\"$BODY\" | head -1 | tr -d '()')\n"
+            "set -euo pipefail\n"
+            f"{lines[grep_index].strip()}\n"
+            f"{chr(10).join(normalisation)}\n"
             'printf "%s" "${log_url%build-log.txt}artifacts/e2e-test-results/coverage/"\n'
         )
         result = subprocess.run(
@@ -400,7 +568,13 @@ class TestAgreementWithTheShellCopy:
             capture_output=True,
             text=True,
             timeout=60,
-            env={"BODY": body, "PATH": "/usr/bin:/bin:/usr/local/bin"},
+            # `body` as well as `BODY`: the extracted line is run verbatim, and
+            # the workflow's own variable is lower-case.
+            env={
+                "BODY": body,
+                "body": body,
+                "PATH": "/usr/bin:/bin:/usr/local/bin",
+            },
         )
         assert result.returncode == 0, result.stderr
         return result.stdout
@@ -414,18 +588,176 @@ class TestAgreementWithTheShellCopy:
         taken."""
         assert self.shell_derivation(ARGS_HEADER_COMMENT) == EXPECTED_COVERAGE_URL
 
-    def test_both_read_the_retired_router_host(self):
+    def test_both_rewrite_the_retired_router_host(self):
         body = PASSING_COMMENT.replace(ARTIFACTS, LEGACY_ARTIFACTS)
-        assert self.shell_derivation(body) == (
-            f"{LEGACY_ARTIFACTS}/artifacts/e2e-test-results/coverage/"
-        )
+        assert parse(body)["coverageUrl"] == EXPECTED_COVERAGE_URL
+        assert self.shell_derivation(body) == EXPECTED_COVERAGE_URL
 
-    def test_both_refuse_a_lookalike_host(self):
-        body = PASSING_COMMENT.replace(
-            "gcs.ci.openshift.org",
-            "gcs.ci.attacker.example.com",
-        )
-        assert parse(body)["reason"] == "no-build-log"
+    def test_both_rewrite_the_old_bucket(self):
+        body = PASSING_COMMENT.replace(ARTIFACTS, OLD_BUCKET_ARTIFACTS)
+        assert parse(body)["coverageUrl"] == EXPECTED_COVERAGE_URL
+        assert self.shell_derivation(body) == EXPECTED_COVERAGE_URL
+
+    @pytest.mark.parametrize(
+        "live,lookalike",
+        [
+            ("gcs.ci.openshift.org", "gcs.ci.attacker.example.com"),
+            (
+                "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com",
+                "gcsweb-ci.apps.attacker.example.com",
+            ),
+        ],
+    )
+    def test_both_refuse_a_lookalike_host(self, live, lookalike):
+        """One case per accepted host: the retired host is still read, so it is
+        still a shape a crafted link can imitate. The body has to carry the
+        host being imitated, which is not the live one in the second case."""
+        # The body has to carry the host being imitated, which is only the live
+        # one when the case is about the live host.
+        if live in ARTIFACTS:
+            body = PASSING_COMMENT.replace(live, lookalike)
+        else:
+            body = PASSING_COMMENT.replace(
+                ARTIFACTS, LEGACY_ARTIFACTS.replace(live, lookalike)
+            )
+        assert lookalike in body, "the lookalike case did not swap the host it imitates"
+        result = parse(body)
+        # The host pattern is anchored inside the build-log link's parentheses
+        # and a lookalike is not one. Either the link is refused or the URL it
+        # yields still points at the lookalike host — never at the real one.
+        assert result["reason"] == "no-build-log", result
         # The shell copy yields only the rewritten suffix when nothing matched,
         # which is what its own caller checks for.
         assert self.shell_derivation(body) == "artifacts/e2e-test-results/coverage/"
+
+
+class TestAgreementWithTheJqCopy:
+    """The workspace lookup runs in jq, not in either language above, because
+    the sweep picks a comment per merged PR inside one GitHub API loop.
+
+    That copy is the one nothing ran: the only test touching the workflow ran
+    its build-log grep, so a jq filter that stopped matching the header would
+    skip every workspace and report success. This runs the program verbatim,
+    with `--slurp` and page-shaped input, because `gh api --paginate` hands jq
+    one array per page and un-slurped jq takes `.[-1]` per page — which selects
+    the OLDEST page's last comment, not the newest comment overall.
+    """
+
+    WORKFLOW = SCRIPTS_DIR.parent / ".github/workflows/refresh-stale-coverage-snapshots.yaml"
+
+    def jq_program(self):
+        """The comment filter's jq program, extracted from the sweep verbatim.
+
+        It is the single-quoted argument of `jq -sr --arg ws "$ws"`, closed by
+        `')` at the end of the statement. Taking it as a slice rather than
+        re-quoting it is what makes the test run the workflow's own program.
+        """
+        text = self.WORKFLOW.read_text()
+        found = None
+        for occurrence in re.finditer(r"jq -s?r? --arg ws \"\$ws\" \\\n", text):
+            opening = text.find("'", occurrence.end())
+            assert opening != -1, "the jq program is not single-quoted"
+            closing = text.find("')", opening + 1)
+            assert closing != -1, "unterminated jq program in the sweep"
+            if "Passed E2E Tests" in text[opening:closing]:
+                found = text[opening + 1 : closing]
+                break
+        assert found is not None, "the sweep's jq comment filter was not found"
+        return found
+
+    def jq_flags(self):
+        """The flags the workflow passes, so `-s` cannot be dropped silently."""
+        text = self.WORKFLOW.read_text()
+        match = re.search(r"jq (-s?r?) --arg ws \"\$ws\" \\\n", text)
+        assert match, "the sweep's jq invocation was not found"
+        return match.group(1)
+
+    def select(self, pages, workspace):
+        """Run the workflow's program over pages shaped as `--paginate` emits.
+
+        `pages` is a list of pages, each a list of comments. They are written
+        out as CONCATENATED JSON documents, not one nested array, because that
+        is what `gh api --paginate` produces and what `jq -s` then collects
+        into `[page1, page2, ...]`.
+        """
+        program = self.jq_program()
+        result = subprocess.run(
+            [
+                "jq",
+                self.jq_flags(),
+                "--arg",
+                "ws",
+                workspace,
+                program,
+            ],
+            input="".join(json.dumps(page) for page in pages),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, result.stderr
+        return result.stdout.strip()
+
+    def test_it_finds_a_legacy_shape_comment(self):
+        body = passing_body("### ✅ Passed E2E Tests - `extensions`")
+        assert self.select([[bot(body)]], "extensions") == body
+
+    def test_it_finds_an_argument_shape_comment(self):
+        body = passing_body("### ✅ Passed E2E Tests (-w extensions)")
+        assert self.select([[bot(body)]], "extensions") == body
+
+    def test_it_finds_a_comment_from_a_combined_run(self):
+        """A combined run writes `-w a -w b`, so neither workspace's header is
+        `(-w <ws>)`. The sweep reads `-w <ws> -w` for the first and
+        `-w <ws>)` for the last for that reason; both workspaces have to be
+        findable, because the nightly-pr-scoped lane posts exactly this shape
+        for every change."""
+        body = passing_body("### ✅ Passed E2E Tests (-w extensions -w theme)")
+        assert self.select([[bot(body)]], "extensions") == body
+        assert self.select([[bot(body)]], "theme") == body
+
+    def test_it_does_not_read_one_workspace_as_another(self):
+        """`extensions` must not be found through a header that names
+        `extensions-next`: the sweep would then refresh the wrong workspace's
+        snapshot from a run that never covered it."""
+        body = passing_body("### ✅ Passed E2E Tests (-w extensions-next)")
+        assert self.select([[bot(body)]], "extensions") == ""
+
+    def test_it_does_not_read_a_run_narrowed_by_another_flag(self):
+        """The JS parser refuses an argument list holding anything but `-w` as
+        attributable to nobody, and the jq copy has to agree — otherwise the
+        sweep refreshes a committed snapshot from a measurement the publish
+        path rejects."""
+        body = passing_body("### ✅ Passed E2E Tests (-w extensions --project foo)")
+        assert parse(body)["reason"] == "multi-workspace"
+        assert self.select([[bot(body)]], "extensions") == ""
+
+    def test_it_ignores_a_failed_run(self):
+        body = passing_body("### ❌ Failed E2E Tests (-w extensions)")
+        assert self.select([[bot(body)]], "extensions") == ""
+
+    def test_it_ignores_anyone_but_the_bot(self):
+        body = passing_body("### ✅ Passed E2E Tests (-w extensions)")
+        assert (
+            self.select([[{"user": {"login": "someone"}, "body": body}]], "extensions")
+            == ""
+        )
+
+    def test_the_newest_page_wins(self):
+        """The regression `--paginate` invites: one array per page means
+        `.[-1]` is per page, and the shell's `head -1` then keeps the oldest
+        page's comment — a superseded run. Only a two-page fixture shows it."""
+        old = passing_body("### ✅ Passed E2E Tests (-w extensions)").replace(
+            "3241", "3241-old"
+        )
+        new = passing_body("### ✅ Passed E2E Tests (-w extensions)")
+        assert self.select([[bot(old)], [bot(new)]], "extensions") == new
+        assert self.select([[bot(new)], [bot(old)]], "extensions") == old
+
+
+def passing_body(header):
+    return f"{header}\n[Build Log]({ARTIFACTS}/build-log.txt)"
+
+
+def bot(body):
+    return {"user": {"login": "rhdh-test-bot"}, "body": body}

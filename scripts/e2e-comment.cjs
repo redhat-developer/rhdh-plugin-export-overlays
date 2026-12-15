@@ -39,6 +39,9 @@ const E2E_BOT_LOGIN = "rhdh-test-bot";
 // artifacts under another workspace's name, with every guard here reporting
 // success.
 const HEADER_LEGACY = /^[^\n]*Passed E2E Tests\s*-\s*`([^`]+)`/;
+// ` \(`, not `\s*\(`: the argument form is a header, and matching it loosely
+// made a passing comment that merely mentions a run in prose look like a second
+// result to ANY_HEADER below.
 const HEADER_ARGS = /^[^\n]*Passed E2E Tests \(([^)]*)\)/;
 
 // Any result header, passing or failing, in either shape. More than one means
@@ -46,11 +49,21 @@ const HEADER_ARGS = /^[^\n]*Passed E2E Tests \(([^)]*)\)/;
 // which link belongs to which — so it refuses instead of pairing them by
 // position. One comment per result is the shape the bot posts today; this is
 // what notices if that ever changes.
-const ANY_HEADER = /(?:Passed|Failed) E2E Tests(?:\s*-\s*`|\s*\()/g;
+//
+// The argument branch requires a leading `-w`. Left as a bare `\(` it matched
+// prose — "Failed E2E Tests (see run N)" inside an otherwise single-result
+// comment counted as a second header and refused a result that had parsed.
+const ANY_HEADER = /(?:Passed|Failed) E2E Tests(?:\s*-\s*`|\s*\(-w\s)/g;
 
 // The public gcsweb hosts an artifact link may use. `gcs.ci.openshift.org` is
 // the vanity host that replaced the app.ci router hostname in DPTP-5236; the
 // old one stays listed because comments already on merged PRs carry it.
+//
+// The old host does not redirect. The app.ci nginx that answered it with a 301
+// to the vanity host was deleted along with the rest of app.ci's zero-replica
+// gcsweb manifests (openshift/release#90367), and what is left answers 503 — so
+// an old link is only usable if it is rewritten, which is what
+// normalizeGcswebUrl below does rather than refusing it.
 //
 // Spelled out in full and the URL is anchored inside the markdown link's
 // parentheses. An unanchored `[a-z0-9.-]+` would also match an
@@ -58,9 +71,34 @@ const ANY_HEADER = /(?:Passed|Failed) E2E Tests(?:\s*-\s*`|\s*\()/g;
 // link.
 const GCSWEB_HOST =
   "(?:gcs\\.ci\\.openshift\\.org|gcsweb-ci\\.apps\\.ci\\.l2s4\\.p1\\.openshiftapps\\.com)";
-const BUILD_LOG = new RegExp(
-  `\\(https://${GCSWEB_HOST}/gcs/[^)\\s]+/build-log\\.txt\\)`,
-);
+const GCSWEB_URL = `https://${GCSWEB_HOST}/gcs/[^)\\s]+/build-log\\.txt`;
+const BUILD_LOG = new RegExp(`\\(${GCSWEB_URL}\\)`);
+
+// Where an artifact link has to point to be readable at all, whatever host the
+// comment was posted with.
+const LIVE_HOST = "gcs.ci.openshift.org";
+// The bucket whose objects render anonymously. `test-platform-results` is the
+// private original: the vanity host answers 404 for a bare build-log there and
+// 303-redirects a directory listing to the GCP console, which `curl -sf` reads
+// as success — the refresh then reports "no coverage JSONs" instead of an
+// error. Comments posted between 2026-09-03 and 2026-09-15 carry exactly that
+// pair, so normalising only the host would still leave them unreadable.
+const LIVE_BUCKET = "test-platform-results-public";
+const DEAD_BUCKET_PATH = "/gcs/test-platform-results/";
+
+// One canonical, downloadable URL for an artifact link in any shape it has been
+// posted in. Refusing the old host outright would be the stricter answer, but
+// it silently drops every comment on a merged PR older than the migration —
+// which is most of the history this pipeline exists to backfill. Rewriting them
+// costs one function and publishes the same coverage.
+function normalizeGcswebUrl(url) {
+  return url
+    .replace(
+      /^https:\/\/gcsweb-ci\.apps\.ci\.l2s4\.p1\.openshiftapps\.com\//,
+      `https://${LIVE_HOST}/`,
+    )
+    .replace(DEAD_BUCKET_PATH, `/gcs/${LIVE_BUCKET}/`);
+}
 
 // The workspace name is interpolated into a filesystem path and passed as a
 // script argument downstream, so it is constrained here rather than trusted
@@ -85,6 +123,41 @@ const isWorkspaceName = (name) => WORKSPACE.test(name) && !name.endsWith("-");
 // exists to prevent, and one copy of that rule is enough.
 const carriesMoreThanOneResult = (body) => (body.match(ANY_HEADER) ?? []).length > 1;
 
+// The `-w <name>` values a header's argument list names, or null when it names
+// any other flag — a run that was narrowed by something this does not
+// understand cannot be attributed to a workspace safely.
+//
+// The bot writes the workspace once per run (`-w <ws>`, and `-w a -w b` for a
+// combined run), so counting the `-w` flags is the whole rule. Held to exactly
+// one by the passing side and to all of them by the failing side.
+function workspaceArgsIn(header) {
+  const flags = header[1].trim().split(/\s+/);
+  const names = [];
+  for (let i = 0; i < flags.length; i++) {
+    if (flags[i] !== "-w") return null;
+    if (i + 1 >= flags.length) return null;
+    names.push(flags[++i]);
+  }
+  return names.length ? names : null;
+}
+
+// The workspace a passing header names, or the reason it names none. Both
+// header shapes are read; the argument form is held to exactly one `-w`, because
+// a run that tested several workspaces wrote one combined report and deriving a
+// single workspace's coverage URL from it would publish a number that belongs to
+// none of them.
+function workspaceOfHeader(body) {
+  const legacy = HEADER_LEGACY.exec(body);
+  if (legacy) return { workspace: legacy[1] };
+
+  const args = HEADER_ARGS.exec(body);
+  if (!args) return { reason: "not-a-pass" };
+
+  const names = workspaceArgsIn(args);
+  if (!names || names.length !== 1) return { reason: "multi-workspace" };
+  return { workspace: names[0] };
+}
+
 // Returns `{ workspace, coverageUrl, reason }`. On success `reason` is null; on
 // a refusal both other fields are null and `reason` says which, because they
 // call for different actions:
@@ -102,23 +175,6 @@ const carriesMoreThanOneResult = (body) => (body.match(ANY_HEADER) ?? []).length
 // down, and is null otherwise. Kept separate from `workspace` on purpose: a
 // caller may want it in a log so the refusal can be traced back to a comment,
 // and must not be able to reach for it as though it had passed the guard.
-
-// The workspace a passing header names, or the reason it names none. Both
-// header shapes are read; the argument form is held to exactly one `-w`, because
-// a run that tested several workspaces wrote one combined report and deriving a
-// single workspace's coverage URL from it would publish a number that belongs to
-// none of them.
-function workspaceOfHeader(body) {
-  const legacy = HEADER_LEGACY.exec(body);
-  if (legacy) return { workspace: legacy[1] };
-
-  const args = HEADER_ARGS.exec(body);
-  if (!args) return { reason: "not-a-pass" };
-
-  const single = /^-w\s+(\S+)$/.exec(args[1].trim());
-  if (!single) return { reason: "multi-workspace" };
-  return { workspace: single[1] };
-}
 
 function parsePassedE2eComment(body) {
   const miss = (reason, rejected = null) => ({
@@ -148,7 +204,11 @@ function parsePassedE2eComment(body) {
 
   // Strip the parens the pattern anchored on, then swap the log file for the
   // coverage listing that sits beside it in the same artifacts directory.
-  const buildLog = link[0].slice(1, -1);
+  //
+  // Normalised on the way out: the build-log link is what the comment carried,
+  // but the listing has to be on the host and bucket that serve it anonymously
+  // or every legacy comment ends in a download failure.
+  const buildLog = normalizeGcswebUrl(link[0].slice(1, -1));
   return {
     workspace,
     coverageUrl: buildLog.replace(
@@ -160,41 +220,60 @@ function parsePassedE2eComment(body) {
   };
 }
 
-// Same shape as HEADER, for the failing side. Anchored and charset-guarded for
-// the same reasons; a name this rejects cannot retract anything, which is the
-// safe direction.
-const FAILED_HEADER = /^[^\n]*Failed E2E Tests\s*-\s*`([^`]+)`/;
+// The failing side, in both shapes the passing one is read in. Anchored and
+// charset-guarded for the same reasons; a name this rejects cannot retract
+// anything, which is the safe direction.
+const FAILED_HEADER_LEGACY = /^[^\n]*Failed E2E Tests\s*-\s*`([^`]+)`/;
+const FAILED_HEADER_ARGS = /^[^\n]*Failed E2E Tests \(([^)]*)\)/;
 
-// The workspace a FAILING comment reports on, or null.
+// The workspaces a FAILING comment reports on, or null.
 //
 // Needed because a passing comment is not evidence on its own — it is evidence
 // only if nothing later contradicts it. e2e here is on-demand rather than
 // per-push, so a PR can carry a green comment from an early commit and a red
 // one from a re-run, and publishing the green one would put a failed run's
 // predecessor on a shared upstream project as the plugin's record.
-function failedWorkspaceOf(body) {
+//
+// Reads the same two shapes the passing side does. It did not at first, and the
+// gap failed open in exactly the direction this guard exists to stop: the
+// parser started publishing argument-shape passes while argument-shape failures
+// still returned null, so a red re-run could not retract them.
+//
+// A combined run that names several workspaces retracts every one it names: the
+// one number it produced covers all of them, and none of them should publish
+// from an earlier green run. A name that cannot be a directory refuses the whole
+// comment, again because a partial retraction is the wrong direction.
+function failedWorkspacesOf(body) {
   if (typeof body !== "string") return null;
   if (carriesMoreThanOneResult(body)) return null;
-  const header = FAILED_HEADER.exec(body);
-  if (!header || !isWorkspaceName(header[1])) return null;
-  return header[1];
+
+  const legacy = FAILED_HEADER_LEGACY.exec(body);
+  if (legacy) return isWorkspaceName(legacy[1]) ? [legacy[1]] : null;
+
+  const args = FAILED_HEADER_ARGS.exec(body);
+  if (!args) return null;
+
+  const names = workspaceArgsIn(args);
+  if (!names || !names.every(isWorkspaceName)) return null;
+  return names;
 }
 
 // The coverage listing a publish may be pointed at. Derived URLs satisfy this
 // by construction — it is the build-log link with its tail swapped — so its
 // real job is the dispatch path, where an operator types the URL and nothing
-// else would check the host.
+// else would check the host. The URL is normalised before it gets here.
 const COVERAGE_LISTING = new RegExp(
-  `^https://${GCSWEB_HOST}/gcs/[^\\s]+/artifacts/e2e-test-results/coverage/$`,
+  `^https://${LIVE_HOST.replace(/\./g, "\\.")}/gcs/[^\\s]+/artifacts/e2e-test-results/coverage/$`,
 );
 
 const isCoverageListingUrl = (url) =>
-  typeof url === "string" && COVERAGE_LISTING.test(url);
+  typeof url === "string" && COVERAGE_LISTING.test(normalizeGcswebUrl(url));
 
 module.exports = {
   E2E_BOT_LOGIN,
   isCoverageListingUrl,
   isWorkspaceName,
+  normalizeGcswebUrl,
   parsePassedE2eComment,
-  failedWorkspaceOf,
+  failedWorkspacesOf,
 };

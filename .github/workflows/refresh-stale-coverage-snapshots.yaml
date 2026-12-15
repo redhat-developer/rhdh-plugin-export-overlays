@@ -219,13 +219,26 @@ jobs:
               # containing `.` or `+` would over-match a different workspace.
               # Two header shapes, the same pair e2e-comment.cjs reads: the
               # backticked name posted until openshift/release#82960 and the
-              # `(-w <workspace>)` argument form posted since.
+              # `(-w <workspace>)` argument form posted since. The argument form
+              # is matched up to the closing paren so a name that PREFIXES
+              # another (`theme` against `(-w theme-next)`) cannot stand in for
+              # it, and a combined run (`-w a -w b`) is read per workspace so the
+              # nightly-pr-scoped lane's comments stay refreshable. Extracted and
+              # run verbatim by TestAgreementWithTheJqCopy, so a change here the
+              # JS parser does not share fails a test rather than skipping a
+              # workspace quietly.
+              #
+              # `--paginate` emits ONE JSON ARRAY PER PAGE, and un-slurped jq
+              # runs the filter once per array — so `.[-1]` would be the last
+              # comment of every page and the oldest page's pick would win the
+              # `head -1` below. `-s` with `.[][]` makes it one list of all
+              # comments and the newest match wins, which is what the publish
+              # path does.
               body=$(gh api "repos/${GITHUB_REPOSITORY}/issues/$candidate/comments?per_page=100" --paginate \
-                | jq -r --arg ws "$ws" \
-                  '[.[] | select(.user.login == "rhdh-test-bot")
+                | jq -sr --arg ws "$ws" \
+                  '[.[][] | select(.user.login == "rhdh-test-bot")
                         | select(.body | contains("Passed E2E Tests"))
-                        | select((.body | contains("`" + $ws + "`"))
-                                 or (.body | contains("(-w " + $ws + ")")))
+                        | select((.body | contains("`" + $ws + "`")) or (.body | contains("-w " + $ws + ")")) or (.body | contains("-w " + $ws + " -w")))
                         | .body] | .[-1] // empty')
               if [[ -n "$body" ]]; then
                 pr="$candidate"
@@ -245,7 +258,22 @@ jobs:
             # Anchored inside the markdown link parens for the same reason
             # refresh-coverage-snapshot.yaml's parse step does it: a URL in
             # prose is not the artifact link. Keep both in step.
-            log_url=$(grep -oE '\(https://(gcs\.ci\.openshift\.org|gcsweb-ci\.apps\.ci\.l2s4\.p1\.openshiftapps\.com)/gcs/[^)[:space:]]+/build-log\.txt\)' <<<"$body" | head -1 | tr -d '()')
+            #
+            # Then normalised to the host AND bucket that actually serve the
+            # object: the old host answers 503, and the vanity host answers 404
+            # for a bare build-log under `test-platform-results` and
+            # 303-redirects a listing to the GCP console. Matches
+            # normalizeGcswebUrl in scripts/e2e-comment.cjs — keep the two in
+            # step, which TestAgreementWithTheShellCopy pins.
+            #
+            # `|| true` inside the substitution, not after the assignment: under
+            # this step's `set -euo pipefail` a grep that matches nothing exits
+            # 1, and `set -e` would take the whole batch down before the WARN
+            # below could skip one workspace. The test runs this line verbatim
+            # under the same shell options, so removing it fails there.
+            log_url=$(grep -oE '\(https://(gcs\.ci\.openshift\.org|gcsweb-ci\.apps\.ci\.l2s4\.p1\.openshiftapps\.com)/gcs/[^)[:space:]]+/build-log\.txt\)' <<<"$body" | head -1 | tr -d '()' || true)
+            log_url=$(sed -e 's|gcsweb-ci\.apps\.ci\.l2s4\.p1\.openshiftapps\.com|gcs.ci.openshift.org|' \
+                          -e 's|/gcs/test-platform-results/|/gcs/test-platform-results-public/|' <<<"$log_url")
             if [[ -z "$log_url" ]]; then
               echo "[WARN] $ws: PR #$pr comment did not yield a build-log URL — skipping (format may have drifted)."
               continue

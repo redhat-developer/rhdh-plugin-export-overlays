@@ -61,6 +61,17 @@ def args_passing_comment(workspace, artifacts=ARTIFACTS):
     )
 
 
+def args_failing_comment(*workspaces):
+    """A failing report in the shape the bot posts today, naming one or more."""
+    flags = " ".join(f"-w {workspace}" for workspace in workspaces)
+    return f"### ❌ Failed E2E Tests ({flags})"
+
+
+def failing_comment(workspace):
+    """A failing report in the legacy backtick shape."""
+    return f"### ❌ Failed E2E Tests - `{workspace}`"
+
+
 # The head commit's timestamp and the comment's are what the staleness gate
 # compares. Defaults put every comment AFTER the merged commit, which is the
 # ordinary case: a run that measured the tree being merged.
@@ -290,6 +301,56 @@ def test_the_last_passing_comment_for_a_workspace_wins():
     ]
 
 
+def test_a_failure_in_the_argument_shape_retracts_an_argument_shape_pass():
+    """The fail-open the shape mismatch caused: once publishing read
+    argument-shape passes, an argument-shape failure that still returned null
+    could not retract them, so a red re-run published its superseded green
+    predecessor. No test covered this before because the failing side was only
+    ever exercised in the legacy shape."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": args_passing_comment("extensions")},
+            {"user": {"login": BOT}, "body": args_failing_comment("extensions")},
+        ],
+    )
+    assert out["targets"] == []
+    assert any("superseded" in m for m in out["warnings"])
+    assert not any("cannot retract anything" in m for m in out["warnings"])
+
+
+def test_a_combined_failure_retracts_every_workspace_it_names():
+    """A combined run produced one number across every workspace it named, so a
+    red one supersedes an earlier green for any of them. Retracting only the
+    first would publish the others from the superseded run."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": args_passing_comment("extensions")},
+            {"user": {"login": BOT}, "body": args_passing_comment("theme")},
+            {
+                "user": {"login": BOT},
+                "body": args_failing_comment("extensions", "theme"),
+            },
+        ],
+    )
+    assert out["targets"] == []
+    assert sum("superseded" in m for m in out["warnings"]) == 2
+
+
+def test_a_legacy_failure_still_retracts_a_legacy_pass():
+    """The shape that already worked has to keep working — comments from before
+    the header change are still on merged PRs."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": passing_comment("extensions")},
+            {"user": {"login": BOT}, "body": failing_comment("extensions")},
+        ],
+    )
+    assert out["targets"] == []
+
+
 def test_a_failed_run_produces_no_target_and_no_noise():
     """Most of the bot's comments on a PR are failures or reruns. Warning on
     each would bury the two refusals that mean the format has drifted."""
@@ -345,6 +406,22 @@ def test_a_multi_workspace_run_is_not_treated_as_format_drift():
     )
     assert out["targets"] == []
     assert not any("matched no e2e result" in m for m in out["warnings"])
+
+
+def test_a_multi_workspace_run_is_warned_about_in_its_own_words():
+    """It is still reportable — it is the one shape a reader would expect to
+    publish. But the wording has to say what actually happened: the comment
+    format did not drift, the run simply covers several workspaces."""
+    body = args_passing_comment("extensions").replace(
+        "(-w extensions)", "(-w extensions -w theme)"
+    )
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[{"user": {"login": BOT}, "body": body}],
+    )
+    assert len(out["warnings"]) == 1
+    assert "named several workspaces" in out["warnings"][0]
+    assert "may have drifted" not in out["warnings"][0]
 
 
 def test_nothing_to_publish_is_reported_rather_than_left_silent():
@@ -628,6 +705,30 @@ def test_the_url_the_push_path_derives_is_accepted_by_the_dispatch_guard():
     out = resolve(
         event="workflow_dispatch",
         inputs={"workspace": "extensions", "coverage-url": coverage_url()},
+    )
+    assert out["error"] is None
+    assert out["targets"][0]["coverageUrl"] == coverage_url()
+
+
+@pytest.mark.parametrize(
+    "artifacts",
+    [
+        # The retired app.ci router host, which answers 503.
+        ARTIFACTS.replace(
+            "gcs.ci.openshift.org", "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com"
+        ),
+        # The private bucket, which the vanity host 404s (file) or 303s
+        # (listing) — and the 303 is what `curl -sf` reads as success.
+        ARTIFACTS.replace("test-platform-results-public", "test-platform-results"),
+    ],
+)
+def test_a_dispatch_url_from_an_older_comment_is_normalised(artifacts):
+    """An operator pasting a link out of an older comment is the ordinary way a
+    manual backfill starts. Accepting it and handing the downloader a dead URL
+    is how a backfill reports success having published nothing."""
+    out = resolve(
+        event="workflow_dispatch",
+        inputs={"workspace": "extensions", "coverage-url": coverage_url(artifacts)},
     )
     assert out["error"] is None
     assert out["targets"][0]["coverageUrl"] == coverage_url()

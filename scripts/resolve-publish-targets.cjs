@@ -19,8 +19,9 @@ const {
   E2E_BOT_LOGIN,
   isCoverageListingUrl,
   isWorkspaceName,
+  normalizeGcswebUrl,
   parsePassedE2eComment,
-  failedWorkspaceOf,
+  failedWorkspacesOf,
 } = require("./e2e-comment.cjs");
 
 // Retries a function call with exponential backoff on transient failures (5xx
@@ -44,13 +45,23 @@ async function withRetry(fn, { maxAttempts = 3, baseDelay = 1000 } = {}) {
 // those would bury the two that mean the comment's format has drifted.
 // `multi-workspace` is here rather than counted as drift: a run that tested
 // several workspaces is an ordinary outcome, but it is also the one shape a
-// reader would expect to publish and it cannot.
+// reader would expect to publish and it cannot. It gets its own wording below
+// for the same reason — reported as "the format may have drifted" it reads as a
+// fault, and this is not one.
 const REPORTABLE = new Set([
   "bad-workspace",
   "multi-workspace",
   "no-build-log",
   "multi-section",
 ]);
+
+// What a refusal means, in words that say what to do about it. `multi-workspace`
+// is an ordinary run shape and says so; the rest mean something changed.
+function refusalWarning(reason) {
+  return reason === "multi-workspace"
+    ? "(multi-workspace) — the run named several workspaces, so its combined report belongs to no single one; skipping."
+    : `(${reason}) — skipping (the bot's comment format may have drifted).`;
+}
 
 // A failure report that announces itself the way the bot does — on the comment's
 // FIRST line — however malformed the rest of it is. Only used to tell "not an
@@ -79,8 +90,8 @@ function classifyComment(comment, headCommittedAt) {
   if (comment.user?.login !== E2E_BOT_LOGIN) return { kind: "not-bot" };
 
   const body = comment.body ?? "";
-  const failed = failedWorkspaceOf(body);
-  if (failed) return { kind: "retract", workspace: failed };
+  const failed = failedWorkspacesOf(body);
+  if (failed) return { kind: "retract", workspaces: failed };
   // A refusal means the opposite thing on each side. On the passing side it
   // means "do not publish", which is safe. On the failing side it means "do not
   // retract" — so a failure report this cannot read leaves an earlier pass
@@ -180,12 +191,18 @@ async function collectPullRequestTargets({ github, context, core, pr, targets })
         // Scoped to the PR that reported it. `targets` spans every merged PR
         // this commit is associated with, so deleting globally would let one
         // PR's red run retract a different PR's green one.
-        if (fromThisPr.has(found.workspace) && targets.delete(found.workspace)) {
-          fromThisPr.delete(found.workspace);
-          core.warning(
-            `PR #${pr.number}: ${found.workspace} passed earlier and failed later — ` +
-              "not publishing the superseded run.",
-          );
+        //
+        // Every workspace the failure names, not the first: a combined run that
+        // went red measured one number across all of them, and a green comment
+        // from an earlier run of any of them is superseded by it.
+        for (const workspace of found.workspaces) {
+          if (fromThisPr.has(workspace) && targets.delete(workspace)) {
+            fromThisPr.delete(workspace);
+            core.warning(
+              `PR #${pr.number}: ${workspace} passed earlier and failed later — ` +
+                "not publishing the superseded run.",
+            );
+          }
         }
       } else if (found.kind === "unreadable-failure") {
         core.warning(
@@ -198,7 +215,7 @@ async function collectPullRequestTargets({ github, context, core, pr, targets })
           const named = found.rejected ? ` naming '${found.rejected}'` : "";
           core.warning(
             `PR #${pr.number}: a passing e2e comment${named} could not be read ` +
-              `(${found.reason}) — skipping (the bot's comment format may have drifted).`,
+              refusalWarning(found.reason),
           );
         }
       } else if (found.kind === "stale") {
@@ -245,14 +262,17 @@ async function resolvePublishTargets({ github, context, core }) {
     if (!isWorkspaceName(workspace)) {
       throw new Error(`'${workspace}' is not a usable workspace name.`);
     }
-    // Held to the host the push path pins by construction. A dispatcher needs
+    // Held to the host and bucket the push path produces. A dispatcher needs
     // write access, so this is not the main defence — but the two paths feeding
     // one uploader should not disagree about what a coverage URL is, and the
     // typed-in one is the only one nothing else checks.
-    const coverageUrl = inputs["coverage-url"] ?? "";
+    //
+    // Normalised before it is returned: an operator pasting a link from an
+    // older comment gets the canonical URL, not the one that answers 503.
+    const coverageUrl = normalizeGcswebUrl(inputs["coverage-url"] ?? "");
     if (!isCoverageListingUrl(coverageUrl)) {
       throw new Error(
-        `'${coverageUrl}' is not a gcsweb e2e coverage listing URL.`,
+        `'${inputs["coverage-url"] ?? ""}' is not a gcsweb e2e coverage listing URL.`,
       );
     }
     return [{ workspace, coverageUrl }];
