@@ -3,6 +3,7 @@ name: Label stale PRs and issues
 on:
   schedule:
     - cron: "30 1 * * *" # Runs daily at 1:30 AM UTC
+  workflow_dispatch:
 
 jobs:
   stale:
@@ -11,20 +12,74 @@ jobs:
     permissions:
       issues: write
       pull-requests: write
+      actions: write # let the stale state cache save; without this every save 403s
+      contents: write # delete head branches of stale-closed PRs
 
     steps:
       - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-          days-before-issue-stale: 30
-          days-before-issue-close: -1 # never automatically close stale issues
+          operations-per-run: 300 # ~2 ops/item; sweeps the whole backlog in one nightly run
+          ascending: true # oldest-created first; default walks newest-first and starves the oldest items
+          days-before-issue-stale: 14 # 1 sprint
+          days-before-issue-close: 14 # counted from the stale label: 28 days end-to-end
           stale-issue-label: "stale"
           stale-issue-message: "This issue has been automatically marked as stale due to inactivity."
-          exempt-issue-labels: "stale"
-          # close-issue-message: 'Closing this issue due to prolonged inactivity.'
-          days-before-pr-stale: 30
-          days-before-pr-close: -1 # never automatically close stale PRs
+          close-issue-message: "Closing this issue due to prolonged inactivity. Feel free to reopen if it becomes relevant again."
+          exempt-issue-labels: "keep-open,under-review,pinned"
+          days-before-pr-stale: 14 # 1 sprint
+          days-before-pr-close: 14 # counted from the stale label: 28 days end-to-end
           stale-pr-label: "stale"
           stale-pr-message: "This pull request has been automatically marked as stale due to inactivity."
-          # close-pr-message: 'Closing this pull request due to prolonged inactivity.'
-          exempt-pr-labels: "stale,help wanted to test"
+          close-pr-message: "Closing this pull request due to prolonged inactivity and deleting its branch. Feel free to recreate it if work resumes."
+          exempt-pr-labels: "keep-open,under-review,pinned,help wanted to test"
+
+      - name: Delete branches with no open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # no checkout in this job: gh resolves the repo from git, which fails
+          # with "not a git repository" unless the repo is named explicitly
+          GH_REPO: redhat-developer/rhdh-plugin-export-overlays
+        shell: bash
+        run: |
+          set -eu
+          # branch-driven, not PR-driven: deletes heads of PRs closed as stale,
+          # heads of PRs closed any other way, and orphaned branches that never
+          # had a PR — but only branches whose tip commit is older than 4 weeks
+          # (28 days), matching the stale-at-14 / close-at-28 cadence. open-PR
+          # heads are excluded explicitly; main and release-* are skipped here
+          # and rejected by branch protection anyway.
+          gh pr list --state open --limit 500 \
+            --json headRefName --jq '.[].headRefName' | sort -u > /tmp/keep.txt
+          gh api graphql --paginate -f query='query($endCursor: String) {
+            repository(owner: "redhat-developer", name: "rhdh-plugin-export-overlays") {
+              refs(refPrefix: "refs/heads/", first: 100, after: $endCursor) {
+                # required by gh api --paginate: without pageInfo the sweep
+                # silently sees only the first 100 branches (total is 300+)
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  name
+                  target { ... on Commit { committedDate } }
+                }
+              }
+            }
+          }' \
+            --jq '.data.repository.refs.nodes[]
+                  | select((.target.committedDate // "1970-01-01T00:00:00Z" | fromdateiso8601) > (now - (28 * 86400)) | not)
+                  | .name' \
+            | grep -vE '^(main|release-|template-for-releases$)' > /tmp/branches.txt || true # template-for-releases: kept as the release template; its ruleset forbids deletion
+          while IFS= read -r b; do
+            [ -n "$b" ] || continue
+            grep -qx "$b" /tmp/keep.txt && continue
+            echo -n "deleting branch $b "
+            # {branch} is NOT filled from -f fields: gh api expands it from the
+            # repo's HEAD branch, which fails with "unable to expand placeholder"
+            # when there is no checkout. URL-encode the name instead so names
+            # containing '/' (e.g. agent/123) still resolve. Also, the branches
+            # DELETE endpoint 404s for both GITHUB_TOKEN and PATs here, so use
+            # the git-refs endpoint, which works.
+            bb=$(jq -rn --arg v "$b" '$v|@uri'); echo "($bb)"
+            if ! gh api --method DELETE "repos/{owner}/{repo}/git/refs/heads/$bb"; then
+              echo "  $b already gone or protected; skipping"
+            fi
+          done < /tmp/branches.txt

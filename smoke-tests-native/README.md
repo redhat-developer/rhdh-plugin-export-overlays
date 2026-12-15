@@ -152,8 +152,8 @@ The gatherer drops a schema in four ways, which is what the states below mirror:
 if (!await fs.pathExists(schemaLocation)) continue;   // missing -> silent
 if (!serialized) continue;                            // null    -> silent
 if (isEmpty(serialized)) continue;                    // {}      -> silent
-if (serialized?.backstageConfigSchemaVersion === 1) { // wrapped form: merged first,
-  serialized = mergeConfigSchemas(serialized.schemas.map(_ => _.value)); //  not modelled here
+if (serialized?.backstageConfigSchemaVersion === 1) { // wrapped form: merged first
+  serialized = mergeConfigSchemas(serialized.schemas.map(_ => _.value));
 }
 if (!serialized?.$schema || serialized?.type !== "object") {
   logger.error("Serialized configuration schema is invalid for plugin ...");
@@ -162,9 +162,10 @@ if (!serialized?.$schema || serialized?.type !== "object") {
 ```
 
 Only the last is not silent, and a line in a backend log is not much louder than nothing for
-an artifact published weeks earlier — the config is dropped either way. The wrapped form is
-not modelled here: `export-dynamic-plugin` never writes it, and judging it would mean
-reimplementing the merge.
+an artifact published weeks earlier — the config is dropped either way. The wrapped form is what
+`backstage-cli package bundle` writes, and `export-dynamic-plugin` uses that command for
+backend plugins since `@red-hat-developer-hub/cli` 2.2.1; the harness merges it with the same
+`mergeConfigSchemas` from `@backstage/config-loader` before applying the guard.
 
 `declared` is `configSchema` on the shipped `package.json`, Backstage's own signal, with
 `declaredError` beside it for when `package.json` could not be read at all — a failure to
@@ -172,7 +173,8 @@ look must not be published as `declared: false`, the same reason `mf.nfsFeatures
 exists. `files` carries one entry per path `export-dynamic-plugin` writes for this package —
 RHDH's own, per the table above, plus the upstream default when a `dist/` exists to hold
 it — each tagged with its `consumer` and carrying a state of `ok`, `missing`, `unreadable`,
-`empty` or `invalid`, plus its `propertyCount`.
+`empty`, `invalid` or `unmergeable`, plus its `propertyCount`. `unmergeable` is a wrapped
+schema the merge throws on; the gatherer does not catch that, so it is not a silent drop.
 
 Note what `ok` does and does not establish. The export writes the schema MERGED across the
 package and its filtered dependency tree, so `ok` means some schema survived, not that this
@@ -191,7 +193,7 @@ messages keep "declares no configuration" and "declares configuration and shippe
 schema" apart.
 
 The backend half follows the same declaration rule. Only packages that declare
-`configSchema` fail for a missing, empty, unreadable, or invalid
+`configSchema` fail for a missing, empty, unreadable, invalid, or unmergeable
 `dist/.config-schema.json`; a package that declares no configuration is reported but does
 not fail the check.
 
@@ -434,6 +436,84 @@ Patterns match the npm package name, and see through the dynamic export's `-dyna
 suffix so one pattern is valid at both scopes (metadata says `@scope/plugin-a`, the
 installed `package.json` says `@scope/plugin-a-dynamic`).
 
+### Release sanity (real RHDH image)
+
+The modes above boot plugins in process with `startTestBackend`. `yarn release-sanity`
+instead boots the **real RHDH image of a release** in a container (docker, or podman as
+docker), with every catalog index package and every community plugin enabled. A red run
+means one of these:
+
+- an installed plugin is missing from `/api/dynamic-plugins-info/loaded-plugins`. A
+  plugin directory without a `package.json` (a wrong `!path`) counts as installed and
+  not loaded;
+- a requested package was never installed, or the registry could not serve it;
+- two packages were extracted into one directory (RHDHBUGS-3837), read from the
+  `!plugin-path` the install CLI logs for each OCI package. Only one of them ends up on
+  disk, so this fails **with every plugin loaded**;
+- the number of plugin directories differs from the number of requested packages, the
+  backstop for the same defect when a package logs no path;
+- the backend did not start, or a plugin failed startup;
+- a community frontend package fails in the app itself (below).
+
+It replaces the manual sanity plugin check done on each RC.
+
+**Frontend render check.** Once the backend has loaded every plugin, the harness opens the
+app the container serves in headless Chromium, signs in as guest, and waits for the sidebar:
+the positive DOM fact that the signed-in shell rendered. The RHDH app loads every dynamic
+frontend plugin through `@backstage/frontend-dynamic-feature-loader`, which logs one line per
+exposed module, `Remote module '…' of dynamic plugin '<package>' loaded` or `Failed loading
+remote module '…' of dynamic plugin '<package>': <error>`. Those lines, and failed requests
+under `/.backstage/dynamic-features/remotes`, give each installed community frontend package
+(`spec.backstage.role` `frontend-plugin` or `frontend-plugin-module`) one outcome:
+
+| Outcome      | Meaning                                                                                                       | Fails the run |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ------------- |
+| rendered     | every module evaluated, at least one exports a frontend feature                                               | no            |
+| failed       | a module threw while loading, or one of its assets was not served                                             | yes           |
+| not reported | served as a remote, but the loader never mentioned it                                                         | yes           |
+| not served   | installed, but the backend does not serve it as a remote: no module federation build, or a malformed manifest | no, listed    |
+| no feature   | loaded, but no module exports a frontend feature (translations only, for example)                             | no            |
+
+The shell not rendering, or the loader failing to fetch the remotes or start module
+federation, also fails the run, with a screenshot in `frontend-shell.png`. "Not served" is a
+migration state the community sweep's bundle check already tracks, not a crash, so it is
+listed rather than failed. This is a load/render sanity check, the community tier's ceiling:
+it does not navigate to each plugin's pages. `--skip-frontend` skips it; otherwise it needs a
+Chromium for playwright-core (`yarn playwright-core install chromium`).
+
+No plugin version is written anywhere. The image and the catalog index come from a CI chart
+(`helm show values oci://quay.io/rhdh/chart --version <X.Y-N-CI>`), which pins both by
+digest: the same pair the chart's `install.sh` deploys. Community plugins come from each
+package's `spec.dynamicArtifact`.
+
+```bash
+yarn release-sanity                               # newest CI chart of the newest stream
+yarn release-sanity --chart-version 2.2-79-CI     # one RC
+yarn release-sanity --stream 2.1                  # newest CI chart of the 2.1 stream
+yarn release-sanity --keep                        # leave the container running to inspect it
+yarn release-sanity --skip-frontend               # backend checks only, no browser
+```
+
+Needs docker, helm, skopeo, jq and tar, plus Chromium for the frontend render check. The report, summary and container log land in
+`release-sanity-out/` (`--out`, which must stay inside the working directory).
+
+Config layers, in merge order: `smoke-tests/app-config.yaml`,
+every installed community plugin's first `appConfigExamples` entry (as app-config, not
+pluginConfig: the install CLI rejects two plugins setting one key differently), the dummies
+from `src/plugin-config.ts`, each workspace's `smoke-tests/app-config.test.yaml`,
+and guest sign-in (with `signInPage: guest` for the browser). Each workspace's `test.env`
+applies, and every `${VAR}` still unset gets an `.invalid` URL. Exclusions live in
+`release-sanity-excludes.txt`: `install` scope leaves a package out entirely, `render`
+scope installs it but leaves it out of the frontend render check.
+
+In CI, `.github/workflows/release-plugin-sanity.yaml` runs it daily and when an org member
+or collaborator comments `/sanity <CI chart version>` on the issue labelled
+`release-sanity`; the result is posted back on the issue. A chart runs with the harness,
+exclusions and community metadata of its own branch: `release-X.Y` when that branch exists,
+`main` otherwise. The daily run covers `main` and each branch listed in the workflow's
+`RELEASE_BRANCHES`. A release branch must carry this harness: without it a `/sanity` for
+its stream is refused and the daily run skips it with a warning.
+
 ### Test config (parity with the Docker smoke)
 
 Workspaces that ship `smoke-tests/app-config.test.yaml` and/or `smoke-tests/test.env`
@@ -458,11 +538,11 @@ yarn smoke --dynamic-plugins dp.yaml \
 `yarn test` runs the unit tests (`node:test` over `src/*.test.ts` — workspace and
 support-level resolution, shard planning, exclusion parsing, path containment, report
 schema guards, config merging, aggregation and Markdown rendering, env/app-config
-substitution, frontend bundle matrix); `yarn check` runs `tsc --noEmit` + lint +
+substitution, frontend bundle matrix, release-sanity planning and reporting); `yarn check` runs `tsc --noEmit` + lint +
 prettier + the tests.
 
-The two CLIs keep their logic in `src/sweep-plan.ts` and `src/aggregate-report.ts`
-rather than beside their entry points: a module ending in `process.exit(main())` cannot
+The sweep, aggregate and release-sanity CLIs keep their logic in `src/sweep-plan.ts`,
+`src/aggregate-report.ts` and `src/release-sanity-logic.ts` rather than beside their entry points: a module ending in `process.exit(main())` cannot
 be imported by a test, so anything living there is untestable by construction. This is a standalone tool dir, not a
 `workspaces/*/e2e-tests` one, so it is outside `e2e-code-quality.yaml` (which only scans
 `workspaces/*/e2e-tests/**`).
@@ -551,6 +631,11 @@ The harness also reproduces the parts of RHDH's backend loader that plugins depe
   which RHDH's backend does not ship. An exported plugin that imports them without
   embedding them now resolves them here and would fail in RHDH, so this harness no longer
   catches that case.
+- **Packages RHDH's backend ships as dependencies.** `@backstage-community/plugin-rbac-common`
+  is a dependency of the harness because orchestrator-backend declares it only as a peer,
+  and RHDH satisfies it through `packages/backend`'s static rbac-backend. The version
+  follows RHDH's `yarn.lock` (RHIDP-15961); orchestrator-backend's `^1.28.0` peer range
+  is older than what RHDH ships.
 - **`core.dynamicplugins`.** The extensions plugins depend on it; the harness provides an
   empty implementation, since it loads plugins itself and has no manager to expose.
 - **Feature loaders are expanded before boot.** `startTestBackend` adds a placeholder

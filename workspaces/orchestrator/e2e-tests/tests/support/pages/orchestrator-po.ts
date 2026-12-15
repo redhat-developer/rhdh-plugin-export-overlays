@@ -171,9 +171,26 @@ export class OrchestratorPO {
     await expect(runButton).toBeDisabled();
   }
 
-  async runWorkflowInDetailsPage(): Promise<void> {
-    const runButton = ORCHESTRATOR_COMPONENTS.runButton(this.page);
-    await expect(runButton).toBeVisible();
+  async runWorkflowInDetailsPage(readyTimeoutMs = 180_000): Promise<void> {
+    const runButton = ORCHESTRATOR_COMPONENTS.runSubmitButton(
+      this.page,
+    ).first();
+    await expect(runButton).toBeVisible({ timeout: 60_000 });
+    try {
+      await expect(runButton).toBeEnabled({ timeout: readyTimeoutMs });
+    } catch (err) {
+      const status =
+        (
+          await ORCHESTRATOR_COMPONENTS.workflowUnavailable(this.page)
+            .first()
+            .textContent()
+            .catch(() => null)
+        )?.trim() ?? "the run button stayed disabled";
+      throw new Error(
+        `Workflow never became runnable before ${readyTimeoutMs}ms: ${status}`,
+        { cause: err },
+      );
+    }
     await runButton.click();
   }
 
@@ -210,13 +227,60 @@ export class OrchestratorPO {
     });
   }
 
-  async runLockFlowAsEvent(): Promise<void> {
+  /**
+   * Why an attempt produced no run status. `count()` first: a locator that waits
+   * for a text that never renders throws its own timeout, which would replace the
+   * assertion failure and stop the retry loop after the first attempt.
+   */
+  private async runAsEventAttemptDiagnostic(): Promise<string> {
+    const alert = ORCHESTRATOR_COMPONENTS.kafkaClientError(this.page).first();
+    if ((await alert.count()) === 0) {
+      return "no Kafka client error alert; the run never reached the data index";
+    }
+    return (
+      (await alert.textContent().catch(() => null))?.trim() ??
+      "Kafka client error reported"
+    );
+  }
+
+  /**
+   * Run as Event, retried when no run status appears. The retry waits for the
+   * peer pod to be Ready again rather than for the plugin's Kafka alert to
+   * clear: the alert stays in the DOM after the broker is back.
+   */
+  async runLockFlowAsEvent({
+    attempts = 3,
+    attemptTimeoutMs = 90_000,
+    waitForBrokerReady = () => Promise.resolve(),
+  }: {
+    attempts?: number;
+    attemptTimeoutMs?: number;
+    waitForBrokerReady?: () => Promise<void>;
+  } = {}): Promise<void> {
     await this.openLockFlowWorkflowFromSidebar();
     await this.runWorkflowInDetailsPage();
-    await this.clickRunAsEvent();
-    // Keep assertion budget under the 600s test timeout so failures surface as
-    // locator errors instead of generic "Test timeout exceeded".
-    await this.verifyEventTriggeredOrRunVisible(300_000);
+
+    // The broker is a fresh deployment, so a reconnect delay shows up as a
+    // missing run status rather than an error.
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      await this.clickRunAsEvent();
+      try {
+        await this.verifyEventTriggeredOrRunVisible(attemptTimeoutMs);
+        return;
+      } catch (err) {
+        const diagnostic = await this.runAsEventAttemptDiagnostic();
+        console.warn(
+          `[Run as Event] attempt ${attempt}/${attempts} produced no run status: ${diagnostic}`,
+        );
+        if (attempt === attempts) {
+          if (err instanceof Error) {
+            err.message = `${err.message}\nLast attempt: ${diagnostic}`;
+          }
+          throw err;
+        }
+        await waitForBrokerReady();
+      }
+    }
   }
 
   async runGreetingWorkflow(
@@ -232,7 +296,8 @@ export class OrchestratorPO {
     await this.page.getByLabel("Language").click();
     await this.page.getByRole("option", { name: language }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    await this.page.getByRole("button", { name: "Run" }).click();
+    // exact: with Kafka configured the dialog also renders "Run as Event".
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(
       this.page.getByText(`${status}`, { exact: true }).first(),
     ).toBeVisible({ timeout: 600_000 });
@@ -247,7 +312,7 @@ export class OrchestratorPO {
     await this.page.getByLabel("Language").click();
     await this.page.getByRole("option", { name: language }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    await this.page.getByRole("button", { name: "Run" }).click();
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(
       this.page.getByText(`${status}`, { exact: true }).first(),
     ).toBeVisible({ timeout: 600_000 });
@@ -263,7 +328,7 @@ export class OrchestratorPO {
     await this.page.getByLabel(/switch/i).click();
     await this.page.getByRole("option", { name: input }).click();
     await this.page.getByRole("button", { name: "Next" }).click();
-    await this.page.getByRole("button", { name: "Run" }).click();
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
     switch (input) {
       case "OK":
         await this.validateCurrentWorkflowStatus("Completed");
@@ -275,6 +340,15 @@ export class OrchestratorPO {
         await this.validateCurrentWorkflowStatus("Running");
         break;
     }
+  }
+
+  async reRunFailSwitchWorkflow(input = "OK"): Promise<void> {
+    await expect(this.page.getByText("Run again")).toBeVisible();
+    await this.page.getByText("Run again").click();
+    await this.page.getByLabel(/switch/i).click();
+    await this.page.getByRole("option", { name: input }).click();
+    await this.page.getByRole("button", { name: "Next" }).click();
+    await this.page.getByRole("button", { name: "Run", exact: true }).click();
   }
 
   async validateCurrentWorkflowStatus(
@@ -548,7 +622,9 @@ export class OrchestratorPO {
       this.page,
     );
     const startOver = ORCHESTRATOR_COMPONENTS.startOverButton(this.page);
-    return viewInCatalog.or(openWorkflowRun).or(startOver);
+    // `.or()` is strict, and a completed run can render two of these at once,
+    // so pin the first match.
+    return viewInCatalog.or(openWorkflowRun).or(startOver).first();
   }
 
   async openWorkflowsTabIfVisible(): Promise<boolean> {

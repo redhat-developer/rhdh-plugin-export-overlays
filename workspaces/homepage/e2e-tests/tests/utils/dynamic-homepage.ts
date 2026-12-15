@@ -9,42 +9,32 @@ import {
 } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import { KeycloakHelper } from "@red-hat-developer-hub/e2e-test-utils/keycloak";
 
-const EXPECTED_CARD_TEXTS = [
-  "Good (morning|afternoon|evening)",
-  "Explore Your Software Catalog",
-  "Recently Visited",
-  "Top Visited",
-] as const;
-
-/** Add-widget dialog labels on the NFS (Backstage app) home page. */
-export const AVAILABLE_WIDGETS = [
-  "Red Hat Developer Hub - Onboarding",
-  "Red Hat Developer Hub - Software Catalog",
-  "Recently Visited",
-  "Top Visited",
-] as const;
-
-/** Map stable test labels to NFS AddWidgetDialog button names. */
-const WIDGET_DIALOG_LABELS = new Map<string, string>([
-  ["Onboarding Section", "Red Hat Developer Hub - Onboarding"],
-  ["Entity Section", "Red Hat Developer Hub - Software Catalog"],
-  ["Entity section", "Red Hat Developer Hub - Software Catalog"],
-  ["Recently Visited", "Recently Visited"],
-  ["Top Visited", "Top Visited"],
-]);
-
-const COMMON = ["Explore Your Software Catalog"];
-const ADMIN_ONLY = ["Explore Templates", "Quick Access"];
-const DEVELOPER_ONLY = ["Recently Visited", "Top Visited"];
-
-/** Expected default widgets per persona based on if.groups config. */
-export const DEFAULT_WIDGETS = {
-  admin: [...COMMON, ...ADMIN_ONLY, ...DEVELOPER_ONLY],
-  developer: [...COMMON, ...DEVELOPER_ONLY],
-  guest: [...COMMON],
-  adminOnly: ADMIN_ONLY,
-  developerOnly: DEVELOPER_ONLY,
+type Widget = {
+  title: string | RegExp;
+  label: string;
 };
+
+export const DEFAULT_WIDGETS: Widget[] = [
+  {
+    title: /Good (morning|afternoon|evening)/,
+    label: "Red Hat Developer Hub - Onboarding",
+  },
+  {
+    title: "Explore Your Software Catalog",
+    label: "Red Hat Developer Hub - Software Catalog",
+  },
+  {
+    title: "Explore Templates",
+    label: "Red Hat Developer Hub - Explore templates",
+  },
+];
+
+export const EXTRA_WIDGETS: Widget[] = [
+  { title: "Recently Visited", label: "Recently Visited" },
+  { title: "Top Visited", label: "Top Visited" },
+];
+
+export const ALL_WIDGETS = DEFAULT_WIDGETS.concat(EXTRA_WIDGETS);
 
 export const HOMEPAGE_ADMIN = {
   username: "homepage-admin",
@@ -148,15 +138,6 @@ export class DynamicHomePagePo {
     this.baseURL = url;
   }
 
-  /** Widget labels shown in the Add widget dialog. */
-  get availableWidgets(): readonly string[] {
-    return AVAILABLE_WIDGETS;
-  }
-
-  private widgetDialogLabel(widgetType: string): string {
-    return WIDGET_DIALOG_LABELS.get(widgetType) ?? widgetType;
-  }
-
   /**
    * Clears the CustomHomepageGrid storage bucket used by the home plugin.
    * Layout is stored under storageApi bucket `home.customHomepage` (often
@@ -243,24 +224,20 @@ export class DynamicHomePagePo {
         this.page.locator('[class*="react-grid-item"]').first(),
       ).toBeVisible({ timeout: 15_000 });
     }
-    await this.dismissQuickstart();
   }
 
-  private async dismissQuickstart(): Promise<void> {
-    const hideBtn = this.page.getByRole("button", { name: "Hide" });
-    if (await hideBtn.isVisible()) {
-      await hideBtn.click();
+  async verifyCardsDisplayed(widgets: Widget[]) {
+    for (const card of widgets) {
+      await this.ui.verifyText(card.title);
     }
+  }
+
+  async verifyDefaultCardsDisplayed() {
+    await this.verifyCardsDisplayed(DEFAULT_WIDGETS);
   }
 
   async verifyAllCardsDisplayed(): Promise<void> {
-    for (const card of EXPECTED_CARD_TEXTS) {
-      if (card.startsWith("Good")) {
-        await expect(this.greetingText()).toBeVisible();
-      } else {
-        await this.ui.verifyText(card);
-      }
-    }
+    await this.verifyCardsDisplayed(ALL_WIDGETS);
   }
 
   async verifyEditButtonVisible(): Promise<void> {
@@ -271,20 +248,17 @@ export class DynamicHomePagePo {
    * Adds the default home cards through Add widget (dialog labels must match the UI).
    * Used when tests need a full grid without relying on restore-defaults (skipped / broken).
    */
-  async seedHomePageWidgets(): Promise<void> {
+  async seedHomePageWidgets(widgets = ALL_WIDGETS): Promise<void> {
     await this.enterEditMode();
     await this.deleteAllCards();
-    await this.addWidget("Entity Section");
-    await this.addWidget("Onboarding Section");
-    await this.addWidget("Recently Visited");
-    await this.addWidget("Top Visited");
+    for (const widget of widgets) {
+      await this.addWidget(widget.label);
+    }
     await this.exitEditMode();
   }
 
   async enterEditMode(): Promise<void> {
     await this.ui.clickButton("Edit");
-    // NFS edit mode shows both Cancel and Save; .or() + toBeVisible() hits strict mode
-    // when both match — wait for either via .first().
     await this.saveButton()
       .or(this.cancelButton())
       .first()
@@ -293,7 +267,6 @@ export class DynamicHomePagePo {
 
   async exitEditMode(save = true): Promise<void> {
     await this.dismissAddWidgetDialog();
-
     if (save) {
       await this.saveButton().click();
     } else {
@@ -310,22 +283,6 @@ export class DynamicHomePagePo {
       await this.page.waitForTimeout(1000);
       await expect(dialog).toBeHidden({ timeout: 5_000 });
     }
-  }
-
-  /** Small resize so NFS edit toolbar exposes Save after widget add/remove. */
-  private async nudgeLayoutToEnableSave(): Promise<void> {
-    const gridItem = this.editableGridItem();
-    if ((await gridItem.count()) === 0) {
-      return;
-    }
-    const handle = gridItem
-      .locator(".react-resizable-handle-se, .react-resizable-handle")
-      .last();
-    if (!(await handle.isVisible())) {
-      return;
-    }
-    await this.dragResizeHandle(handle, { widthDelta: 0, heightDelta: 40 });
-    await this.saveButton().waitFor({ state: "visible", timeout: 10_000 });
   }
 
   /** Grid item that contains a real widget (not an empty placeholder row). */
@@ -390,14 +347,10 @@ export class DynamicHomePagePo {
   }
 
   async deleteAllCards(): Promise<void> {
-    await this.dismissQuickstart();
-    for (let n = 0; n < 50; n++) {
-      if ((await this.deleteButtons().count()) === 0) {
-        break;
-      }
+    while ((await this.deleteButtons().count()) > 0) {
       await this.deleteButtons().last().click();
       // eslint-disable-next-line playwright/no-wait-for-timeout -- wait for DOM to stabilize after card removal
-      await this.page.waitForTimeout(2000);
+      await this.page.waitForTimeout(1000);
     }
   }
 
@@ -429,22 +382,7 @@ export class DynamicHomePagePo {
     await this.page.waitForTimeout(2000);
   }
 
-  async resetToDefaults(): Promise<void> {
-    await this.dismissQuickstart();
-    await this.enterEditMode();
-    await this.clearAllCardsWithButton();
-    await expect(this.restoreDefaultsButton()).toBeVisible({ timeout: 5_000 });
-    await this.restoreDefaultCards();
-    await this.exitEditMode();
-  }
-
-  async verifyCardsRestored(): Promise<void> {
-    await this.verifyAllCardsDisplayed();
-    await expect(this.editButton()).toBeVisible();
-  }
-
-  async addWidget(widgetType: string): Promise<void> {
-    const label = this.widgetDialogLabel(widgetType);
+  async addWidget(label: string): Promise<void> {
     const gridItems = this.page.locator('[class*="react-grid-item"]');
     const countBefore = await gridItems.count();
 
@@ -466,7 +404,9 @@ export class DynamicHomePagePo {
   }
 
   /** Verifies that exactly the given widget titles are visible on the homepage. */
-  async verifySpecificCardsDisplayed(cardTexts: string[]): Promise<void> {
+  async verifySpecificCardsDisplayed(
+    cardTexts: (string | RegExp)[],
+  ): Promise<void> {
     for (const text of cardTexts) {
       await expect(
         this.page.getByText(text, { exact: true }).first(),
@@ -475,7 +415,7 @@ export class DynamicHomePagePo {
   }
 
   /** Verifies a specific card text is NOT visible on the homepage. */
-  async verifyCardNotDisplayed(cardText: string): Promise<void> {
+  async verifyCardNotDisplayed(cardText: string | RegExp): Promise<void> {
     await expect(this.page.getByText(cardText, { exact: true })).toBeHidden();
   }
 
@@ -484,22 +424,11 @@ export class DynamicHomePagePo {
     await this.ui.clickButton("Add widget");
     // eslint-disable-next-line playwright/no-wait-for-timeout -- dialog open
     await this.page.waitForTimeout(1000);
-    for (const widget of this.availableWidgets) {
+    for (const widget of ALL_WIDGETS) {
       await expect(
-        this.page.getByRole("button", { name: widget }),
+        this.page.getByRole("button", { name: widget.label }),
       ).toBeVisible();
     }
     await this.page.keyboard.press("Escape");
-  }
-
-  /** Verifies default widgets from server config are displayed on first load. */
-  async verifyDefaultWidgetsFromConfig(
-    expectedTitles: string[] = [],
-  ): Promise<void> {
-    for (const title of expectedTitles) {
-      await expect(
-        this.page.getByText(title, { exact: true }).first(),
-      ).toBeVisible({ timeout: 15_000 });
-    }
   }
 }

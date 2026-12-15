@@ -62,9 +62,9 @@ export function registerOrchestratorCoreWorkflowTests(
       await orchestratorPo.openFailswitchWorkflowFromSidebar();
       await orchestratorPo.runFailSwitchWorkflow("OK");
       await orchestratorPo.validateCurrentWorkflowStatus("Completed");
-      await orchestrator.reRunFailSwitchWorkflow("Wait");
+      await orchestratorPo.reRunFailSwitchWorkflow("Wait");
       await orchestratorPo.abortWorkflow();
-      await orchestrator.reRunFailSwitchWorkflow("KO");
+      await orchestratorPo.reRunFailSwitchWorkflow("KO");
       await orchestratorPo.validateCurrentWorkflowStatus("Failed");
       await orchestratorPo.openFailswitchWorkflowFromSidebar();
       await orchestratorPo.runFailSwitchWorkflow("Wait");

@@ -9,6 +9,7 @@ import pytest
 
 from bootstrapPluginBuilds import (
     clear_fallback_markers,
+    clear_stale_enrichment,
     construct_registry_reference,
     get_outdated_workspaces,
     remove_stale_plugin_builds,
@@ -265,3 +266,41 @@ class TestClearFallbackMarkers:
         entry = {"registryReference": "quay.io/rhdh/plugin:2.2.0--1.0.0"}
         clear_fallback_markers(entry)
         assert entry == {"registryReference": "quay.io/rhdh/plugin:2.2.0--1.0.0"}
+
+
+class TestClearStaleEnrichment:
+    def test_drops_enrichment_fields_when_reference_changes(self):
+        entry = {
+            "registryReference": "quay.io/rhdh/plugin:1.11--1.5.4",
+            "digest": "sha256:" + "a" * 64,
+            "build-date": "2026-11-03",
+            "vcs-ref": "abc123",
+            "upstream": "https://example.com/up",
+            "midstream": "https://example.com/mid",
+            "io.backstage.dynamic-packages": "W10=",
+        }
+        clear_stale_enrichment(entry, "quay.io/rhdh/plugin:1.12--1.5.4")
+        assert entry == {"registryReference": "quay.io/rhdh/plugin:1.11--1.5.4"}
+
+    def test_keeps_enrichment_fields_when_reference_unchanged(self):
+        entry = {
+            "registryReference": "quay.io/rhdh/plugin:1.11--1.5.4",
+            "digest": "sha256:" + "a" * 64,
+            "build-date": "2026-11-03",
+        }
+        clear_stale_enrichment(entry, "quay.io/rhdh/plugin:1.11--1.5.4")
+        assert entry["digest"] == "sha256:" + "a" * 64
+        assert entry["build-date"] == "2026-11-03"
+
+    def test_noop_when_no_previous_reference(self):
+        entry = {"digest": "sha256:" + "a" * 64}
+        clear_stale_enrichment(entry, "quay.io/rhdh/plugin:1.11--1.5.4")
+        assert entry == {"digest": "sha256:" + "a" * 64}
+
+    def test_noop_when_new_reference_empty(self):
+        entry = {
+            "registryReference": "quay.io/rhdh/plugin:1.11--1.5.4",
+            "digest": "sha256:" + "a" * 64,
+        }
+        clear_stale_enrichment(entry, "")
+        assert entry["digest"] == "sha256:" + "a" * 64

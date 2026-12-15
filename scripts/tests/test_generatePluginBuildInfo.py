@@ -6,6 +6,7 @@ import re
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
 SHA256_DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
@@ -150,17 +151,25 @@ GHCR_REAL_TAGS = [
 ]
 
 
-def _mock_response(tags):
-    resp = MagicMock()
-    resp.status_code = 200
-    resp.json.return_value = {"tags": tags}
-    return resp
+def _skopeo_completed(tags):
+    proc = MagicMock()
+    proc.returncode = 0
+    proc.stdout = json.dumps({"Tags": tags})
+    proc.stderr = ""
+    return proc
 
 
-@patch("generatePluginBuildInfo.requests.get")
-def test_list_tags_quay_prefix_filters_garbage(mock_get):
+@pytest.fixture(autouse=True)
+def _clear_skopeo_tag_cache():
+    generatePluginBuildInfo._SKOPEO_TAG_CACHE.clear()
+    yield
+    generatePluginBuildInfo._SKOPEO_TAG_CACHE.clear()
+
+
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_quay_prefix_filters_garbage(mock_run):
     """Verify only clean version tags survive from real quay.io Konflux output."""
-    mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+    mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
 
     result = generatePluginBuildInfo.list_tags_with_prefix(
         "quay.io", "rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator",
@@ -169,10 +178,10 @@ def test_list_tags_quay_prefix_filters_garbage(mock_get):
     assert result == ["1.10--1.3.2", "1.10--1.3.3", "1.10--1.5.3", "1.10--1.5.4"]
 
 
-@patch("generatePluginBuildInfo.requests.get")
-def test_list_tags_quay_three_part_prefix(mock_get):
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_quay_three_part_prefix(mock_run):
     """Verify three-part version prefix (1.10.0--) also works."""
-    mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+    mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
 
     result = generatePluginBuildInfo.list_tags_with_prefix(
         "quay.io", "rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator",
@@ -181,10 +190,10 @@ def test_list_tags_quay_three_part_prefix(mock_get):
     assert result == ["1.10.0--1.3.2", "1.10.0--1.3.3", "1.10.0--1.5.3", "1.10.0--1.5.4"]
 
 
-@patch("generatePluginBuildInfo.requests.get")
-def test_list_tags_ghcr_prefix_filters_other_families(mock_get):
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_ghcr_prefix_filters_other_families(mock_run):
     """Verify only bs_1.45.3__ tags returned, not next__/pr__ tags."""
-    mock_get.return_value = _mock_response(GHCR_REAL_TAGS)
+    mock_run.return_value = _skopeo_completed(GHCR_REAL_TAGS)
 
     result = generatePluginBuildInfo.list_tags_with_prefix(
         "ghcr.io", "redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-scaffolder-backend-module-quay",
@@ -193,10 +202,10 @@ def test_list_tags_ghcr_prefix_filters_other_families(mock_get):
     assert result == ["bs_1.45.3__2.11.0", "bs_1.45.3__2.14.0"]
 
 
-@patch("generatePluginBuildInfo.requests.get")
-def test_list_tags_no_matching_prefix(mock_get):
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_no_matching_prefix(mock_run):
     """Prefix that doesn't exist in the registry returns empty list."""
-    mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+    mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
 
     result = generatePluginBuildInfo.list_tags_with_prefix(
         "quay.io", "rhdh/plugin", "1.12--", None, {}
@@ -204,9 +213,9 @@ def test_list_tags_no_matching_prefix(mock_get):
     assert result == []
 
 
-@patch("generatePluginBuildInfo.requests.get")
-def test_list_tags_empty_response(mock_get):
-    mock_get.return_value = _mock_response([])
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_empty_response(mock_run):
+    mock_run.return_value = _skopeo_completed([])
 
     result = generatePluginBuildInfo.list_tags_with_prefix(
         "quay.io", "rhdh/plugin", "1.11--", None, {}
@@ -214,10 +223,10 @@ def test_list_tags_empty_response(mock_get):
     assert result == []
 
 
-@patch("generatePluginBuildInfo.requests.get")
-def test_list_tags_version_sort_order(mock_get):
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_version_sort_order(mock_run):
     """Verify ascending version sort — latest tag is last."""
-    mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+    mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
 
     result = generatePluginBuildInfo.list_tags_with_prefix(
         "quay.io", "rhdh/red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator",
@@ -225,6 +234,45 @@ def test_list_tags_version_sort_order(mock_get):
     )
     assert result == ["1.9--1.1.0", "1.9--1.3.1"]
     assert result[-1] == "1.9--1.3.1"
+
+
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_list_tags_keeps_only_xyz_release_tags(mock_run):
+    """SHA and attestation tags are dropped. Only x.y.z--a.b.c for the prefix remains."""
+    mock_run.return_value = _skopeo_completed([
+        "sha256-000c59163f40769db932c1d4ecb2871e5cdd1e3437510776f7ad00fadaa44290",
+        "sha256-000c59163f40769db932c1d4ecb2871e5cdd1e3437510776f7ad00fadaa44290.att",
+        "207c0117f535de0eccd735c458086807165a243c",
+        "2.2.0--6.2.4",
+        "2.1.0--6.2.4",
+        "2.2--6.2.4",
+    ])
+
+    result = generatePluginBuildInfo.list_tags_with_prefix(
+        "quay.io", "rhdh/red-hat-developer-hub-backstage-plugin-orchestrator",
+        "2.2.0--", None, {}
+    )
+    assert result == ["2.2.0--6.2.4"]
+    mock_run.assert_called_once()
+
+
+@patch("generatePluginBuildInfo.subprocess.run")
+def test_alias_prefix_reuses_one_skopeo_list(mock_run):
+    """A missing 2.2.0-- tag falls through to 2.2-- without a second skopeo call."""
+    mock_run.return_value = _skopeo_completed([
+        "sha256-abc.att",
+        "2.2--6.2.4",
+        "2.1.0--6.2.1",
+    ])
+
+    result = generatePluginBuildInfo.resolve_fallback_tag(
+        "quay.io/rhdh/plugin:2.2.0--6.2.4"
+    )
+    assert result == {
+        "reference": "quay.io/rhdh/plugin:2.2--6.2.4",
+        "alias": True,
+    }
+    mock_run.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -447,47 +495,51 @@ class TestResolveFallbackTag:
 class TestResolveFallbackTagAlias:
     """Tests for RHDH version alias resolution in resolve_fallback_tag."""
 
-    @patch("generatePluginBuildInfo.requests.get")
-    def test_quay_xyz_prefix_resolves_via_alias(self, mock_get):
+    @patch("generatePluginBuildInfo.subprocess.run")
+    def test_quay_xyz_prefix_resolves_via_alias(self, mock_run):
         """Request 1.10.2--1.5.4, registry has 1.10--1.5.4 -> alias, not fallback."""
-        mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+        mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
         ref = "quay.io/rhdh/plugin:1.10.2--1.5.4"
         result = generatePluginBuildInfo.resolve_fallback_tag(ref)
         assert result is not None
         assert result['reference'] == "quay.io/rhdh/plugin:1.10--1.5.4"
         assert result['alias'] is True
+        mock_run.assert_called_once()
 
-    @patch("generatePluginBuildInfo.requests.get")
-    def test_quay_xyz_prefix_no_exact_version_under_xy_returns_none(self, mock_get):
+    @patch("generatePluginBuildInfo.subprocess.run")
+    def test_quay_xyz_prefix_no_exact_version_under_xy_returns_none(self, mock_run):
         """Request 1.10.2--9999.99.9, no 1.10.2-- tags, 1.10-- has tags but not 9999.99.9 -> None (needs new build)."""
-        mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+        mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
         ref = "quay.io/rhdh/plugin:1.10.2--9999.99.9"
         result = generatePluginBuildInfo.resolve_fallback_tag(ref)
         assert result is None
+        mock_run.assert_called_once()
 
-    @patch("generatePluginBuildInfo.requests.get")
-    def test_quay_xyz_prefix_no_xy_tags_returns_none(self, mock_get):
+    @patch("generatePluginBuildInfo.subprocess.run")
+    def test_quay_xyz_prefix_no_xy_tags_returns_none(self, mock_run):
         """Request 1.12.0--1.5.4, no 1.12.0-- or 1.12-- tags exist -> None."""
-        mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+        mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
         ref = "quay.io/rhdh/plugin:1.12.0--1.5.4"
         result = generatePluginBuildInfo.resolve_fallback_tag(ref)
         assert result is None
+        mock_run.assert_called_once()
 
-    @patch("generatePluginBuildInfo.requests.get")
-    def test_ghcr_does_not_use_alias(self, mock_get):
+    @patch("generatePluginBuildInfo.subprocess.run")
+    def test_ghcr_does_not_use_alias(self, mock_run):
         """ghcr.io with nonexistent bs_1.50.0__ prefix should NOT try bs_1.50__ alias."""
-        mock_get.return_value = _mock_response(GHCR_REAL_TAGS)
+        mock_run.return_value = _skopeo_completed(GHCR_REAL_TAGS)
         ref = "ghcr.io/org/repo/plugin:bs_1.50.0__2.18.0"
         result = generatePluginBuildInfo.resolve_fallback_tag(ref)
         assert result is None
 
-    @patch("generatePluginBuildInfo.requests.get")
-    def test_quay_two_part_prefix_does_not_use_alias(self, mock_get):
+    @patch("generatePluginBuildInfo.subprocess.run")
+    def test_quay_two_part_prefix_does_not_use_alias(self, mock_run):
         """Request 1.12--1.5.4, prefix is already two-part, no alias resolution attempted."""
-        mock_get.return_value = _mock_response(QUAY_REAL_TAGS)
+        mock_run.return_value = _skopeo_completed(QUAY_REAL_TAGS)
         ref = "quay.io/rhdh/plugin:1.12--1.5.4"
         result = generatePluginBuildInfo.resolve_fallback_tag(ref)
         assert result is None
+        mock_run.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -526,6 +578,36 @@ class TestGetImageMetadataAlias:
         assert metadata.get('fallback') is True
         assert metadata['requestedTag'] == '1.11--1.6.0'
         assert metadata['registryReference'] == 'quay.io/rhdh/plugin:1.11--1.5.4'
+
+
+class TestFailedMetadataDropsStaleDigest:
+    """A missed tag must not keep the digest from an older successful fetch."""
+
+    @patch("generatePluginBuildInfo.get_image_metadata", return_value=None)
+    def test_clears_digest_and_image_fields(self, _mock_metadata):
+        image = "red-hat-developer-hub-backstage-plugin-orchestrator"
+        data = {
+            image: {
+                "workspacePath": "orchestrator/plugins/orchestrator",
+                "registryReference": f"quay.io/rhdh/{image}:2.2.0--6.2.5",
+                "digest": "sha256:" + "ab" * 32,
+                "build-date": "2026-10-21T16:57:24Z",
+                "fallback": True,
+                "requestedTag": "2.2.0--6.2.4",
+            }
+        }
+        modified, fallback_count, _last, _unreachable = generatePluginBuildInfo._enrich_plugins_in_build_file(
+            data, "orchestrator", None, [], []
+        )
+        plugin = data[image]
+        assert modified is True
+        assert fallback_count == 0
+        assert "digest" not in plugin
+        assert "build-date" not in plugin
+        assert "fallback" not in plugin
+        assert "requestedTag" not in plugin
+        assert plugin["registryReference"] == f"quay.io/rhdh/{image}:2.2.0--6.2.5"
+        assert plugin["workspacePath"] == "orchestrator/plugins/orchestrator"
 
 
 # ---------------------------------------------------------------------------
@@ -594,7 +676,7 @@ class TestFallbackRebuildCta:
         assert "./build/ci/update-index.sh" not in out
         fetch_version.assert_not_called()
 
-    def test_cta_includes_midstream_steps_when_in_midstream(self, capsys):
+    def test_cta_includes_midstream_steps_when_in_midstream(self, capsys, tmp_path):
         with patch("generatePluginBuildInfo.current_midstream_branch", return_value="main"), \
              patch("generatePluginBuildInfo.fetch_rhdh_package_version", return_value="2.0.0"), \
              patch("generatePluginBuildInfo._in_midstream_repo", return_value=True):
@@ -606,40 +688,123 @@ class TestFallbackRebuildCta:
                         "2.0.0--0.19.1",
                         "extensions",
                     ),
-                ]
+                ],
+                repo_root=tmp_path,
             )
         out = capsys.readouterr().out
         assert "sync-midstream.sh --force-clone 'extensions' --yes" in out
-        assert (
-            "-p 'red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions' "
-            "-v 2.0.0 --next"
-        ) in out
+        assert "-p 'red-hat-developer-hub-backstage-plugin-catalog-backend-module-extensions$'" in out
+        assert "-v 2.0.0 --next" in out
         assert "./build/ci/update-index.sh" in out
 
-    def test_cta_uses_package_version_on_release_branch(self, capsys):
+    def test_cta_uses_package_version_on_release_branch(self, capsys, tmp_path):
         with patch("generatePluginBuildInfo.current_midstream_branch", return_value="rhdh-1.10-rhel-9"), \
              patch("generatePluginBuildInfo.fetch_rhdh_package_version", return_value="1.10.3"), \
              patch("generatePluginBuildInfo._in_midstream_repo", return_value=True):
             generatePluginBuildInfo.print_fallback_rebuild_cta(
-                [("backstage-community-plugin-topology", "1.10--1.5.4", "1.10--1.6.0", "topology")]
+                [("backstage-community-plugin-topology", "1.10--1.5.4", "1.10--1.6.0", "topology")],
+                repo_root=tmp_path,
             )
         out = capsys.readouterr().out
-        assert "-p 'backstage-community-plugin-topology' -v 1.10.3" in out
+        assert "-p 'backstage-community-plugin-topology$'" in out
+        assert "-v 1.10.3" in out
         assert "--next" not in out
         assert "sync-midstream.sh --force-clone 'topology' --yes" in out
         assert "./build/ci/update-index.sh" in out
 
-    def test_cta_uses_release_version_without_next_on_release_branch(self, capsys):
+    def test_cta_uses_release_version_without_next_on_release_branch(self, capsys, tmp_path):
         with patch("generatePluginBuildInfo.current_midstream_branch", return_value="release-2.1"), \
              patch("generatePluginBuildInfo.fetch_rhdh_package_version", return_value="2.1.0") as fetch_version, \
              patch("generatePluginBuildInfo._in_midstream_repo", return_value=True):
             generatePluginBuildInfo.print_fallback_rebuild_cta(
-                [("backstage-community-plugin-topology", "2.1.0--1.5.4", "2.1.0--1.6.0", "topology")]
+                [("backstage-community-plugin-topology", "2.1.0--1.5.4", "2.1.0--1.6.0", "topology")],
+                repo_root=tmp_path,
             )
         out = capsys.readouterr().out
-        assert "-p 'backstage-community-plugin-topology' -v 2.1.0" in out
+        assert "-p 'backstage-community-plugin-topology$'" in out
+        assert "-v 2.1.0" in out
         assert "--next" not in out
         fetch_version.assert_called_once_with("release-2.1")
+
+    def test_cta_skips_sync_when_package_json_already_matches(self, capsys, tmp_path):
+        orchestrator = tmp_path / "workspaces" / "orchestrator" / "plugins" / "orchestrator"
+        widgets = tmp_path / "workspaces" / "orchestrator" / "plugins" / "orchestrator-form-widgets"
+        nested = tmp_path / "workspaces" / "orchestrator" / "node_modules" / "old"
+        orchestrator.mkdir(parents=True)
+        widgets.mkdir(parents=True)
+        nested.mkdir(parents=True)
+        (orchestrator / "package.json").write_text('{"version": "6.2.5"}\n')
+        (widgets / "package.json").write_text('{"version": "2.2.2"}\n')
+        (nested / "package.json").write_text('{"version": "0.0.1"}\n')
+        with patch("generatePluginBuildInfo._in_midstream_repo", return_value=True), \
+             patch("generatePluginBuildInfo.fetch_rhdh_package_version") as fetch_version:
+            generatePluginBuildInfo.print_fallback_rebuild_cta(
+                [
+                    (
+                        "red-hat-developer-hub-backstage-plugin-orchestrator",
+                        "2.2.0--6.2.4",
+                        "2.2.0--6.2.5",
+                        "orchestrator",
+                    ),
+                    (
+                        "red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets",
+                        "2.2.0--2.2.1",
+                        "2.2.0--2.2.2",
+                        "orchestrator",
+                    ),
+                ],
+                repo_root=tmp_path,
+            )
+        out = capsys.readouterr().out
+        assert "No midstream sync is required" in out
+        assert "sync-midstream.sh" not in out
+        assert "updatePLRs.sh" not in out
+        assert "./build/ci/update-index.sh" not in out
+        fetch_version.assert_not_called()
+
+    def test_cta_syncs_only_the_workspace_missing_the_requested_version(self, capsys, tmp_path):
+        ready = tmp_path / "workspaces" / "orchestrator" / "plugins" / "orchestrator"
+        ready.mkdir(parents=True)
+        (ready / "package.json").write_text('{"version": "6.2.5"}\n')
+        with patch("generatePluginBuildInfo.current_midstream_branch", return_value="main"), \
+             patch("generatePluginBuildInfo.fetch_rhdh_package_version", return_value="2.2.0"), \
+             patch("generatePluginBuildInfo._in_midstream_repo", return_value=True):
+            generatePluginBuildInfo.print_fallback_rebuild_cta(
+                [
+                    (
+                        "red-hat-developer-hub-backstage-plugin-orchestrator",
+                        "2.2.0--6.2.4",
+                        "2.2.0--6.2.5",
+                        "orchestrator",
+                    ),
+                    (
+                        "backstage-community-plugin-topology",
+                        "2.2.0--1.5.4",
+                        "2.2.0--1.6.0",
+                        "topology",
+                    ),
+                ],
+                repo_root=tmp_path,
+            )
+        out = capsys.readouterr().out
+        assert "sync-midstream.sh --force-clone 'topology' --yes" in out
+        assert "orchestrator" not in out.split("sync-midstream.sh", 1)[1].split("\n", 1)[0]
+        assert "-p 'backstage-community-plugin-topology$'" in out
+        assert "-v 2.2.0 --next" in out
+        assert "red-hat-developer-hub-backstage-plugin-orchestrator|" not in out
+        assert "without a sync" in out
+
+    def test_node_modules_version_does_not_count_as_synced(self, tmp_path):
+        nested = tmp_path / "workspaces" / "orchestrator" / "node_modules" / "orchestrator"
+        nested.mkdir(parents=True)
+        (nested / "package.json").write_text('{"version": "6.2.5"}\n')
+        ready, manual, stale = generatePluginBuildInfo.split_fallback_rebuild(
+            [("plugin", "2.2.0--6.2.4", "2.2.0--6.2.5", "orchestrator")],
+            tmp_path,
+        )
+        assert ready == []
+        assert manual == ["plugin"]
+        assert stale == {"orchestrator"}
 
 
 class TestRecordImageMetadataReport:
@@ -879,6 +1044,57 @@ spec:
         assert json_path.stat().st_mtime_ns == before_mtime
 
 
+class TestMetadataWriteBackKeepsPluginPath:
+    """The digest write-back must not drop a metadata ref's !plugin-path selector."""
+
+    RESOLVED = f"oci://registry.access.redhat.com/rhdh/{_TEST_PLUGIN}@{_TEST_DIGEST}"
+    TAG_REF = (
+        "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/"
+        f"{_TEST_PLUGIN}:bs_1.49.4__1.0.0"
+    )
+
+    @pytest.fixture(autouse=True)
+    def _rarc_registry(self, monkeypatch):
+        monkeypatch.setattr(
+            generatePluginBuildInfo,
+            "REGISTRY_BASE",
+            "registry.access.redhat.com/rhdh",
+        )
+
+    def _sync(self, mock_get_metadata, tmp_path, body):
+        mock_get_metadata.return_value = _stable_image_metadata()
+        _, metadata_dir = _write_plugin_build_fixtures(tmp_path)
+        meta_path = metadata_dir / f"{_TEST_PLUGIN}.yaml"
+        meta_path.write_text(body, encoding="utf-8")
+        _, _, _, changes, _, _ = generatePluginBuildInfo.update_plugin_build_files(
+            tmp_path / "plugin_builds", tmp_path, None
+        )
+        return changes, meta_path.read_text(encoding="utf-8")
+
+    @patch("generatePluginBuildInfo.get_image_metadata")
+    def test_selector_is_kept(self, mock_get_metadata, tmp_path):
+        _, text = self._sync(
+            mock_get_metadata, tmp_path, _metadata_yaml_body(f"{self.TAG_REF}!{_TEST_PLUGIN}-x")
+        )
+        assert f'  dynamicArtifact: "{self.RESOLVED}!{_TEST_PLUGIN}-x"\n' in text
+
+    @patch("generatePluginBuildInfo.get_image_metadata")
+    def test_pathless_ref_stays_pathless(self, mock_get_metadata, tmp_path):
+        _, text = self._sync(mock_get_metadata, tmp_path, _metadata_yaml_body(self.TAG_REF))
+        assert f'  dynamicArtifact: "{self.RESOLVED}"\n' in text
+        assert "!" not in text
+
+    @patch("generatePluginBuildInfo.get_image_metadata")
+    def test_rerun_on_written_back_metadata_changes_nothing(self, mock_get_metadata, tmp_path):
+        body = _metadata_yaml_body(f'"{self.RESOLVED}!{_TEST_PLUGIN}"').replace(
+            "  dynamicArtifact:",
+            f"  # Tag: 1.10--1.0.0, Build date: {_TEST_BUILD_DATE}\n  dynamicArtifact:",
+        )
+        changes, text = self._sync(mock_get_metadata, tmp_path, body)
+        assert changes == 0
+        assert text == body
+
+
 # ---------------------------------------------------------------------------
 # decode_dynamic_packages / empty-annotation detection
 # ---------------------------------------------------------------------------
@@ -1047,3 +1263,154 @@ class TestDynamicPackagesInBuildReport:
         stage = self._stage(None, tmp_path)
         assert "dynamicPackages" not in stage
         assert "dynamicPackagesUnreadable" not in stage
+
+
+# ---------------------------------------------------------------------------
+# _fetch_image_metadata — transient registry failures (RHIDP-18206)
+#
+# A quay manifest GET can follow a redirect to S3 and fail on DNS in the
+# runner. That is a network failure, not a missing image: it must be retried
+# and, once retries are exhausted, raise RegistryUnreachable so callers keep
+# the last-known digest instead of recording "Image not found in registry".
+# ---------------------------------------------------------------------------
+
+
+def _manifest_response(status_code, digest="sha256:" + "a" * 64):
+    response = MagicMock()
+    response.status_code = status_code
+    response.headers = {"Docker-Content-Digest": digest}
+    response.json.return_value = {}
+    response.content = b"{}"
+    return response
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_transient_connection_error_retries_then_succeeds(mock_get, mock_sleep):
+    mock_get.side_effect = [
+        requests.exceptions.ConnectionError("Name or service not known"),
+        requests.exceptions.ConnectionError("Name or service not known"),
+        _manifest_response(200),
+    ]
+    metadata = generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert metadata is not None
+    assert SHA256_DIGEST_RE.match(metadata["digest"])
+    assert mock_get.call_count == 3
+    assert mock_sleep.call_count == 2
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_transient_connection_error_exhausted_raises(mock_get, mock_sleep):
+    mock_get.side_effect = requests.exceptions.ConnectionError("Name or service not known")
+    with pytest.raises(generatePluginBuildInfo.RegistryUnreachable):
+        generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert mock_get.call_count == generatePluginBuildInfo.REGISTRY_RETRY_ATTEMPTS
+
+
+@patch("generatePluginBuildInfo.requests.get")
+def test_missing_tag_returns_none_without_retry(mock_get):
+    mock_get.return_value = _manifest_response(404)
+    assert generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF) is None
+    assert mock_get.call_count == 1
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_server_error_retries_then_raises(mock_get, mock_sleep):
+    mock_get.return_value = _manifest_response(503)
+    with pytest.raises(generatePluginBuildInfo.RegistryUnreachable):
+        generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert mock_get.call_count == generatePluginBuildInfo.REGISTRY_RETRY_ATTEMPTS
+
+
+def test_enrich_keeps_last_known_fields_when_registry_unreachable(tmp_path):
+    """The digest must survive an unreachable registry (no cascade into
+    not-digest-pinned / unresolved-image findings and a needless rebuild)."""
+    report = BuildReport(tmp_path / "report.json")
+    digest = "sha256:" + "b" * 64
+    data = {
+        "backstage-plugin-signals-backend": {
+            "registryReference": "quay.io/rhdh/backstage-plugin-signals-backend:2.1.0--0.3.18",
+            "digest": digest,
+            "build-date": "2026-11-03",
+        }
+    }
+    missing_refs: list[str] = []
+    with patch("generatePluginBuildInfo.get_image_metadata") as mock_metadata:
+        mock_metadata.side_effect = generatePluginBuildInfo.RegistryUnreachable("dns")
+        modified, fallback_count, _, unreachable = generatePluginBuildInfo._enrich_plugins_in_build_file(
+            data, "backstage", report, missing_refs, []
+        )
+    assert modified is False
+    assert fallback_count == 0
+    assert missing_refs == []
+    assert unreachable == {"backstage-plugin-signals-backend"}
+    assert data["backstage-plugin-signals-backend"]["digest"] == digest
+    assert data["backstage-plugin-signals-backend"]["build-date"] == "2026-11-03"
+    stage = report._data["plugins"]["backstage-plugin-signals-backend"]["stages"]["image-metadata-fetch"]
+    assert stage["status"] == "fail"
+    assert stage["reason"].startswith("Registry unreachable: ")
+
+
+def test_report_does_not_overwrite_unreachable_fail_with_pass(tmp_path):
+    """The pass sweep must skip plugins whose fetch failed on network.
+
+    An unreachable plugin still carries its kept digest, and
+    `_record_image_metadata_report` marks every digested plugin pass — without
+    the skip, the recorded "Registry unreachable" fail becomes a green stage
+    and build-report.json contradicts what happened.
+    """
+    report = BuildReport(tmp_path / "report.json")
+    data = {
+        "plugin-a": {"registryReference": "quay.io/rhdh/plugin-a:1.0", "digest": "sha256:" + "a" * 64},
+        "plugin-b": {"registryReference": "quay.io/rhdh/plugin-b:1.0", "digest": "sha256:" + "b" * 64},
+    }
+    report.set_stage("plugin-a", "image-metadata-fetch", "fail", reason="Registry unreachable: quay.io/rhdh/plugin-a:1.0")
+    generatePluginBuildInfo._record_image_metadata_report(report, data, {"plugin-a"})
+    assert report.get_stage("plugin-a", "image-metadata-fetch")["status"] == "fail"
+    assert report.get_stage("plugin-b", "image-metadata-fetch")["status"] == "pass"
+
+
+def _manifest_response_with_config(status_code, digest="sha256:" + "a" * 64, config_digest="sha256:" + "c" * 64):
+    response = _manifest_response(status_code, digest)
+    response.json.return_value = {"config": {"digest": config_digest}}
+    return response
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_transient_blob_failure_raises_after_manifest_succeeds(mock_get, mock_sleep):
+    """A config-blob GET must get the same retry as the manifest GET.
+
+    A blob exception that slipped through as ``None`` metadata would record
+    the image as missing and strip a known-good digest — the exact cascade
+    this PR fixes (RHIDP-18206).
+    """
+    mock_get.side_effect = [
+        _manifest_response_with_config(200),
+        requests.exceptions.ConnectionError("Name or service not known"),
+        requests.exceptions.ConnectionError("Name or service not known"),
+        requests.exceptions.ConnectionError("Name or service not known"),
+    ]
+    with pytest.raises(generatePluginBuildInfo.RegistryUnreachable):
+        generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert mock_get.call_count == 1 + generatePluginBuildInfo.REGISTRY_RETRY_ATTEMPTS
+
+
+@patch("generatePluginBuildInfo.time.sleep")
+@patch("generatePluginBuildInfo.requests.get")
+def test_blob_retry_then_success_keeps_labels(mock_get, mock_sleep):
+    manifest = _manifest_response_with_config(200)
+    blob = MagicMock()
+    blob.status_code = 200
+    blob.json.return_value = {"config": {"Labels": {"build-date": "2026-11-03"}, "Env": ["UPSTREAM_REPO=https://example.com"]}}
+    mock_get.side_effect = [
+        manifest,
+        requests.exceptions.ConnectionError("Name or service not known"),
+        blob,
+    ]
+    metadata = generatePluginBuildInfo._fetch_image_metadata(QUAY_KNOWN_REF)
+    assert metadata is not None
+    assert metadata["build-date"] == "2026-11-03"
+    assert metadata["upstream"] == "https://example.com"

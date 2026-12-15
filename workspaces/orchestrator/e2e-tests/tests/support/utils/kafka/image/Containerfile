@@ -1,0 +1,50 @@
+# Kafka on UBI 10.2 for the PQC TLS lane: OpenSSL 3.5.x and Java 25 both support
+# X25519MLKEM768, which the stock Kafka images do not.
+
+FROM registry.access.redhat.com/ubi10/ubi:10.2 AS build
+
+ARG KAFKA_VERSION=3.9.0
+ARG SCALA_VERSION=2.13
+
+RUN dnf -y install \
+      tar java-25-openjdk-devel \
+    && dnf clean all
+
+COPY kafka_2.13-3.9.0.tgz /tmp/kafka.tgz
+
+RUN mkdir -p /opt/kafka \
+    && tar -xzf /tmp/kafka.tgz -C /opt/kafka --strip-components=1 \
+    && rm -rf /tmp/kafka.tgz
+
+FROM registry.access.redhat.com/ubi10/ubi:10.2
+
+LABEL name="rhdh-e2e-kafka-pq" \
+      summary="Apache Kafka on UBI 10.2 with OpenSSL 3.5.x for RHDH PQC e2e" \
+      description="Kafka powered by Java 25 and OpenSSL 3.5.x on UBI 10.2 for post-quantum TLS testing"
+
+RUN dnf -y install \
+      java-25-openjdk-headless \
+      java-25-openjdk-devel \
+      openssl openssl-libs shadow-utils curl \
+    && dnf clean all \
+    && openssl version \
+    && useradd --uid 1001 --gid 0 --home-dir /opt/kafka --no-create-home --shell /sbin/nologin kafka
+
+COPY --from=build /opt/kafka /opt/kafka
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY openssl-pq.cnf /opt/kafka/openssl-pq.cnf
+
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && mkdir -p /var/lib/kafka/data /certs \
+    && chown -R 1001:0 /opt/kafka /var/lib/kafka /certs \
+    && chmod -R g=u /opt/kafka /var/lib/kafka /certs
+
+ENV PATH="/opt/kafka/bin:${PATH}" \
+    OPENSSL_CONF="/opt/kafka/openssl-pq.cnf" \
+    KAFKA_NODE_ID="1" \
+    KAFKA_LOG_DIRS="/var/lib/kafka/data"
+
+USER 1001
+WORKDIR /opt/kafka
+EXPOSE 9092 9093 9094
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

@@ -59,7 +59,25 @@ test.describe("Test Quay.io plugin", () => {
       await page.getByTestId("quay-repo-table").waitFor({ state: "visible" });
       // Verify cells with the adjusted selector
       const allCellsIdentifier = ImageRegistry.getAllCellsIdentifier();
-      await uiHelper.verifyCellsInTable(allCellsIdentifier);
+
+      // https://redhat.atlassian.net/browse/RHIDP-18180
+      // TODO: use uiHelper again when this works with BUI tables
+      // await uiHelper.verifyCellsInTable(allCellsIdentifier);
+      for (const text of allCellsIdentifier) {
+        const cellLocator = page.locator("td").filter({ hasText: text });
+        const count = await cellLocator.count();
+
+        if (count === 0) {
+          throw new Error(
+            `Expected at least one cell with text matching ${text}, but none were found.`,
+          );
+        }
+
+        // Checks if all matching cells are visible.
+        for (let i = 0; i < count; i++) {
+          await expect(cellLocator.nth(i)).toBeVisible();
+        }
+      }
     });
 
     test("Check Security Scan details", async ({ page }) => {

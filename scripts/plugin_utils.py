@@ -6,6 +6,7 @@
 # and multi-format package list handling (YAML npm names + txt workspace paths).
 
 import atexit
+import base64
 import json
 import subprocess
 import sys
@@ -49,6 +50,26 @@ def log_error(message: str) -> None:
     print(f"{Colors.RED}[ERROR]{Colors.NORM} {message}")
 
 
+def decode_dynamic_packages(annotation: str | None) -> list | None:
+    """Decode the ``io.backstage.dynamic-packages`` annotation into its package list.
+
+    Returns the list, ``[]`` when the annotation declares nothing, or ``None`` when it
+    cannot be read. Callers act on those three differently, so they stay distinct.
+
+    Lives here rather than in generatePluginBuildInfo.py so that readers which only
+    decode annotations (validateCatalogIndex.py) do not import that module's registry
+    client, and with it ``requests``.
+    """
+    if not annotation:
+        return []
+    try:
+        decoded = base64.b64decode("".join(annotation.split()), validate=True)
+        packages = json.loads(decoded)
+    except ValueError:
+        return None
+    return packages if isinstance(packages, list) else None
+
+
 def parse_image_reference(registry_reference: str) -> tuple[str, str, str]:
     """Split a container image reference into its name, tag, and digest components.
 
@@ -90,6 +111,28 @@ def parse_image_reference(registry_reference: str) -> tuple[str, str, str]:
 
 class PathNotContainedError(ValueError):
     """A CLI-supplied path resolved outside the directory it is confined to."""
+
+
+class RegistryUnreachable(Exception):
+    """A registry check failed for network reasons after retries.
+
+    DNS, TLS, timeouts, HTTP 429/5xx — as opposed to a definitive 404. The image
+    may exist, so callers must keep last-known state instead of treating the
+    reference as missing (RHIDP-18206: a transient DNS failure recorded
+    "Image not found in registry" for an image built two days earlier).
+    """
+
+
+# Same retry shape as the kfuxRelease.sh skopeo retry (RHIDP-13856): three
+# tries, three seconds apart. Module constants so tests can shrink the delay.
+REGISTRY_RETRY_ATTEMPTS = 3
+REGISTRY_RETRY_DELAY_SECONDS = 3.0
+
+
+def is_retryable_status(status_code: int) -> bool:
+    """True for HTTP statuses worth retrying: 429 and 5xx are transient."""
+    return status_code == 429 or status_code >= 500
+
 
 
 def require_contained(flag: str, arg: str, root: Path | None = None) -> Path:

@@ -2,6 +2,13 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { Agent } from "undici";
 import { $ } from "@red-hat-developer-hub/e2e-test-utils/utils";
+import {
+  describeWorkflowLogTimeout,
+  LOKI_CANARY_DEFAULT_IMAGE,
+  parseLokiQueryRangeLines,
+  runLokiIngestionCanary,
+  type LokiQueryFn,
+} from "./loki-ingestion-checks.js";
 import { runOc, runOcOptional } from "./oc-helpers.js";
 
 const lokiHelpersDir = import.meta.dirname;
@@ -32,6 +39,7 @@ const lokiHttpsDispatcher = new Agent({
 async function fetchLokiApi(
   probeUrl: string,
   token: string,
+  signal?: AbortSignal,
 ): Promise<{ status: number; body: string }> {
   if (!probeUrl.startsWith("https://")) {
     throw new Error(`Loki API probe requires https URL: ${probeUrl}`);
@@ -42,6 +50,7 @@ async function fetchLokiApi(
       dispatcher: lokiHttpsDispatcher,
       headers: { Authorization: `Bearer ${token}` },
       redirect: "manual",
+      signal,
     } as RequestInit & { dispatcher: Agent });
     return { status: response.status, body: await response.text() };
   } catch (error) {
@@ -333,12 +342,85 @@ async function countLokiLogLinesForInstance(
   );
 }
 
+/** LogQL query_range client for the ingestion canary and timeout diagnostics. */
+function lokiQueryClient(baseUrl: string, token: string): LokiQueryFn {
+  return async (query, lookbackSeconds, limit, signal) => {
+    const probeUrl = lokiQueryRangeUrl(baseUrl, query, lookbackSeconds, limit);
+    const { status, body } = await fetchLokiApi(probeUrl, token, signal);
+    if (status < 200 || status >= 300) {
+      const detail = body.trim().slice(0, 200);
+      throw new Error(
+        `Loki query returned HTTP ${status} for ${query}${detail ? `: ${detail}` : ""}`,
+      );
+    }
+    return parseLokiQueryRangeLines(body);
+  };
+}
+
+/** Tail of the collector pods: the only place forwarding errors are visible. */
+function collectorLogs(namespace: string): string {
+  const selector = "app.kubernetes.io/component=collector";
+  const podNames = runOcOptional([
+    "get",
+    "pods",
+    "-n",
+    namespace,
+    "-l",
+    selector,
+    "-o",
+    "jsonpath={.items[*].metadata.name}",
+  ]).stdout;
+  const names = (podNames ?? "").split(/\s+/).filter(Boolean).slice(0, 2);
+  if (names.length === 0) {
+    return `$ oc get pods -n ${namespace} -l ${selector}\nno collector pods found`;
+  }
+  return names
+    .map((name) => {
+      const logs = runOcOptional(["logs", name, "-n", namespace, "--tail=30"]);
+      return `$ oc logs ${name} -n ${namespace} --tail=30\n${logs.stdout?.trim() || "(empty)"}`;
+    })
+    .join("\n");
+}
+
+function collectLokiPipelineDiagnostics(): string {
+  const ns = process.env.LOKI_NAMESPACE ?? "openshift-logging";
+  const commands: string[][] = [
+    ["get", "clusterlogforwarder", "-A", "-o", "wide"],
+    [
+      "get",
+      "clusterlogforwarder",
+      "-A",
+      "-o",
+      "jsonpath={.items[*].status.conditions}",
+    ],
+    ["get", "pods", "-n", ns],
+    [
+      "get",
+      "lokistack",
+      "-n",
+      ns,
+      "-o",
+      "jsonpath={.items[*].status.conditions}",
+    ],
+  ];
+  const sections = commands.map((args) => {
+    const result = runOcOptional(args);
+    const output =
+      result.exitCode === 0 ? result.stdout || "(empty)" : "(oc failed)";
+    return `$ oc ${args.join(" ")}\n${output}`;
+  });
+  sections.push(collectorLogs(ns));
+  return sections.join("\n");
+}
+
 /**
  * Discovers cluster Loki (openshift-logging/logging-loki) and sets env vars consumed
  * by rhdh-secrets.yaml (envsubst) and orchestrator-backend-module-loki plugin config.
  * @see https://docs.redhat.com/en/documentation/red_hat_developer_hub/1.9/html/orchestrator_in_red_hat_developer_hub/integrate-loki-logs-to-debug-orchestrator-workflows_orchestrator-in-rhdh
  */
-export async function configureOrchestratorLoki(): Promise<void> {
+export async function configureOrchestratorLoki(
+  namespace: string,
+): Promise<void> {
   process.env.AUTH_TOKEN = await resolveOpenShiftAuthToken();
 
   try {
@@ -347,6 +429,11 @@ export async function configureOrchestratorLoki(): Promise<void> {
     if (result.exitCode !== 0) {
       throw new Error(
         output || `install-orchestrator-loki.sh exited with ${result.exitCode}`,
+      );
+    }
+    if (result.stderr.trim()) {
+      console.warn(
+        `[configureOrchestratorLoki] install-orchestrator-loki.sh output:\n${result.stderr.trimEnd()}`,
       );
     }
     const externalUrl =
@@ -361,6 +448,17 @@ export async function configureOrchestratorLoki(): Promise<void> {
       externalUrl,
       process.env.AUTH_TOKEN ?? "",
     );
+    await runLokiIngestionCanary({
+      namespace,
+      query: lokiQueryClient(
+        process.env.LOKI_BASE_URL,
+        process.env.AUTH_TOKEN ?? "",
+      ),
+      oc: (args) => runOc(args, 60_000),
+      image: process.env.LOKI_CANARY_IMAGE?.trim() || LOKI_CANARY_DEFAULT_IMAGE,
+      diagnostics: collectLokiPipelineDiagnostics,
+      log: (message) => console.warn(`[configureOrchestratorLoki] ${message}`),
+    });
   } catch (error) {
     if (process.env.LOKI_ALLOW_PLACEHOLDER === "true") {
       console.warn(
@@ -386,13 +484,19 @@ export async function configureOrchestratorLoki(): Promise<void> {
  */
 export async function waitForLokiWorkflowLogs(
   instanceId: string,
+  namespace: string,
+  workflow: string,
   timeoutMs = 120_000,
 ): Promise<void> {
   const token = await resolveOpenShiftAuthToken();
   const clusterUrl = await resolveLokiUrlFromCluster();
+  const envUrl = process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
+  // The probe only speaks https, while LOKI_BASE_URL defaults to the in-cluster
+  // http gateway, so prefer a cluster-derived https candidate.
   const baseUrl =
-    process.env.LOKI_BASE_URL?.trim().replace(/\/+$/, "") ||
-    clusterUrl?.replace(/\/+$/, "");
+    (envUrl.startsWith("https://") ? envUrl : undefined) ||
+    clusterUrl?.replace(/\/+$/, "") ||
+    envUrl;
   if (!baseUrl) {
     throw new Error(
       "waitForLokiWorkflowLogs: LOKI_BASE_URL is not configured (run configureOrchestratorLoki first)",
@@ -421,12 +525,24 @@ export async function waitForLokiWorkflowLogs(
   }
 
   const errorMessage =
-    lastError instanceof Error && lastError.message
-      ? lastError.message
-      : String(lastError);
-  throw new Error(
-    `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}`,
+    lastError === undefined
+      ? "none (queries succeeded with no matching lines)"
+      : lastError instanceof Error && lastError.message
+        ? lastError.message
+        : String(lastError);
+  const timeoutFailure = `Timed out after ${timeoutMs}ms waiting for Loki logs for workflow instance ${instanceId}. Last probe error: ${errorMessage}.`;
+  // Bounded and never expected to reject; the catch keeps the timeout failure regardless.
+  const ingestionStatus = await describeWorkflowLogTimeout({
+    namespace,
+    workflow,
+    instanceId,
+    query: lokiQueryClient(baseUrl, token),
+    oc: (args) => runOc(args, 10_000),
+  }).catch(
+    (error: unknown) =>
+      `Loki ingestion diagnostics failed: ${error instanceof Error ? error.message : String(error)}`,
   );
+  throw new Error(`${timeoutFailure}\n${ingestionStatus}`);
 }
 
 /** Patches workflow *-props ConfigMaps so stdout includes process instance IDs for Loki. */

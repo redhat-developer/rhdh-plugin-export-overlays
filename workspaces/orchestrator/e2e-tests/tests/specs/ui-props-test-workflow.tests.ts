@@ -1,9 +1,9 @@
 import { test, expect } from "@red-hat-developer-hub/e2e-test-utils/test";
 import { createDataIndexGuard } from "../support/utils/orchestrator-workflow-helpers.js";
-import { loginAsKeycloakUserWithRetry } from "./orchestrator-rbac.tests.js";
 import {
   PRIMARY_USER,
   setupAuthenticatedPage,
+  loginAsKeycloakUserWithRetry,
   createRoleWithPolicies,
   deleteRoleAndPolicies,
   globalWorkflowPolicies,
@@ -57,7 +57,7 @@ export function registerUiPropsTestWorkflowTests(): void {
       await deleteRoleAndPolicies(apiToken, UI_PROPS_RBAC_ROLE);
     });
 
-    test("ui:props test workflow", async ({ page, uiHelper }) => {
+    test("ui:props test workflow", async ({ page, uiHelper, rhdh }) => {
       test.setTimeout(300_000);
       const orchestratorPo = createOrchestratorPO(page, uiHelper);
       await orchestratorPo.openOrchestratorFromSidebar();
@@ -85,7 +85,7 @@ export function registerUiPropsTestWorkflowTests(): void {
         .fill('{"kind":"demo","id":42,"tags":["a","b"]}');
       await page.getByRole("button", { name: "Next" }).click();
       await expect(page.getByText("Run workflow")).toBeVisible();
-      await page.getByRole("button", { name: "Run" }).click();
+      await page.getByRole("button", { name: "Run", exact: true }).click();
       await expect(page.getByText("Run status Completed")).toBeVisible();
       await expect(page.getByText("ResultsRun completed")).toBeVisible();
       await expect(page.getByText("WorkflowTest object type")).toBeVisible();
@@ -101,7 +101,11 @@ export function registerUiPropsTestWorkflowTests(): void {
         page.getByRole("heading", { name: "Description" }),
       ).toBeVisible();
       const runId = await orchestratorPo.getCurrentRunId();
-      await waitForLokiWorkflowLogs(runId);
+      await waitForLokiWorkflowLogs(
+        runId,
+        rhdh.deploymentConfig.namespace,
+        "test-object-type-uiprops",
+      );
       const logsDialog = await orchestratorPo.openRunLogsDialog(
         "Test Object Type Support in ui:props",
       );

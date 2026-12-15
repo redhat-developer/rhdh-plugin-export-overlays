@@ -49,7 +49,9 @@ yarn-error.log*
 .env.*.local
 
 # IDE
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 *.swp
 *.swo
@@ -66,9 +68,13 @@ build/
 # Coverage
 coverage/
 .nyc_output/
+.vitest/
 
 # Python Caches
 **/__pycache__/
 **/.pytest_cache/
 **/.venv/
+
+# Kafka PQC image inputs: downloaded by build-image.sh, never committed
+**/kafka_*.tgz
 

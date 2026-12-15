@@ -34,7 +34,9 @@ export default defineConfig({
     {
       name: "scorecard-sonarqube",
       testMatch: "scorecard-sonarqube.spec.ts",
-      timeout: 20 * 60 * 1000,
+      // beforeAll deploys SonarQube, waits for its analyses (one rescan of
+      // lost ones), then deploys RHDH; setup errors must beat this timeout.
+      timeout: 30 * 60 * 1000,
     },
   ],
 });

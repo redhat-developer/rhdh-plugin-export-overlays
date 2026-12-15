@@ -15,8 +15,8 @@ backstage/plugins/scaffolder-backend-module-gerrit
 lighthouse/plugins/lighthouse
 pagerduty/plugins/backstage-plugin
 pagerduty/plugins/backstage-plugin-backend
-scaffolder-backend-module-servicenow/plugins/scaffolder-backend-module-servicenow
-scaffolder-backend-module-sonarqube/plugins/scaffolder-backend-module-sonarqube
+scaffolder/plugins/scaffolder-backend-module-servicenow
+scaffolder/plugins/scaffolder-backend-module-sonarqube
 roadie-backstage-plugins/plugins/frontend/backstage-plugin-datadog
 
 # 10/01 not compatible with NFS in BS 1.54, so removed https://redhat.atlassian.net/browse/RHIDP-16853

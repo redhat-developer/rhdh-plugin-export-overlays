@@ -88,3 +88,31 @@ test("two plugins contributing to one section concatenate rather than clobber", 
     { host: "extra.com", token: "t" },
   ]);
 });
+
+test("dynatrace frontend and dql backend dummies merge into one section", () => {
+  // dql writes dynatrace.environments; the community dynatrace frontend then requires
+  // dynatrace.baseUrl, and the app backend refuses to start without it.
+  const merged = buildMergedConfig([
+    loaded("backstage-community-plugin-dynatrace"),
+    loaded("dynatrace-backstage-plugin-dql-backend"),
+  ]);
+  const dynatrace = merged.dynatrace as JsonObject;
+  assert.equal(dynatrace.baseUrl, "http://localhost:8081");
+  assert.ok(Array.isArray(dynatrace.environments), "dql environments missing");
+});
+
+test("orchestrator backend and loki module dummies merge into one section", () => {
+  // Loaded together, neither plugin's required key may drop the other's.
+  const merged = buildMergedConfig([
+    loaded("red-hat-developer-hub-backstage-plugin-orchestrator-backend"),
+    loaded(
+      "red-hat-developer-hub-backstage-plugin-orchestrator-backend-module-loki",
+    ),
+  ]);
+  const orchestrator = merged.orchestrator as JsonObject;
+  assert.ok(orchestrator.dataIndexService, "backend dummy missing");
+  assert.ok(
+    (orchestrator.workflowLogProvider as JsonObject | undefined)?.loki,
+    "loki dummy missing",
+  );
+});

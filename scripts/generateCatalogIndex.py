@@ -12,12 +12,13 @@
 # - Use that file to update package files to oci:// refs
 
 import argparse
-import importlib.util
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import time
 from collections import OrderedDict
 from pathlib import Path
 import requests
@@ -26,6 +27,10 @@ import yaml
 from plugin_utils import (
     BuildReport,
     Colors,
+    REGISTRY_RETRY_ATTEMPTS,
+    REGISTRY_RETRY_DELAY_SECONDS,
+    RegistryUnreachable,
+    is_retryable_status,
     log_debug,
     log_info,
     log_warn,
@@ -224,7 +229,8 @@ def trailing_tag_comment_matches(new_lines: list[str], expected_comment: str | N
 
 def digest_from_oci_package_line(line: str) -> str | None:
     """Extract the sha256 digest from an OCI package line, or None if not matched."""
-    m = OCI_PACKAGE_DIGEST_RE.match(line)
+    # Drop a trailing !plugin-path selector; the regex expects the digest last.
+    m = OCI_PACKAGE_DIGEST_RE.match(line.split("!", 1)[0])
     return m.group(1) if m else None
 
 
@@ -247,17 +253,24 @@ def peek_digest_after(lines: list[str], idx: int) -> str | None:
 
 
 def inject_dpdy_tag_comments(output_dir: Path, plugin_builds_dir: Path) -> None:
-    """Delegate to injectDpdyTagComments.py to add Tag/Build date comments to dynamic-plugins.default.yaml."""
+    """Delegate to inject-dpdy-tag-comments to add Tag/Build date comments to dynamic-plugins.default.yaml."""
     dpdy = output_dir / "dynamic-plugins.default.yaml"
-    script = Path(__file__).resolve().parent / "injectDpdyTagComments.py"
-    if not dpdy.is_file() or not script.is_file():
+    if not dpdy.is_file():
         return
-    spec = importlib.util.spec_from_file_location("injectDpdyTagComments", script)
-    if spec is None or spec.loader is None:
-        return
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    if mod.inject(dpdy, plugin_builds_dir):
+    scripts_dir = Path(__file__).resolve().parent
+    before = dpdy.read_text(encoding="utf-8")
+    subprocess.run(
+        [
+            "vp",
+            "exec",
+            "inject-dpdy-tag-comments",
+            str(dpdy.resolve()),
+            str(plugin_builds_dir.resolve()),
+        ],
+        cwd=scripts_dir,
+        check=True,
+    )
+    if dpdy.read_text(encoding="utf-8") != before:
         log_debug(f"Injected Tag/Build date comments into {dpdy.name}")
 
 
@@ -429,15 +442,39 @@ def check_image_exists(registry_reference: str) -> bool:
             if username and password:
                 auth = (username, password)
 
-        response = requests.head(url, headers=headers, auth=auth, timeout=10, allow_redirects=True)
+        # A 404 means the image is missing; a network failure or 429/5xx is
+        # transient and retried, then reported as RegistryUnreachable so the
+        # caller can keep the last-known entry instead of dropping a plugin
+        # that exists (RHIDP-18206).
+        last_error = "no attempt made"
+        for attempt in range(1, REGISTRY_RETRY_ATTEMPTS + 1):
+            try:
+                response = requests.head(url, headers=headers, auth=auth, timeout=10, allow_redirects=True)
+            except requests.exceptions.RequestException as exc:
+                last_error = str(exc)
+                response = None
+            else:
+                if response.status_code == 200:
+                    return True
+                if response.status_code == 401:
+                    log_warn(f"Image {registry_reference} requires authentication")
+                    return False
+                if not is_retryable_status(response.status_code):
+                    return False
+                last_error = f"HTTP {response.status_code}"
+            if attempt < REGISTRY_RETRY_ATTEMPTS:
+                log_warn(
+                    f"Transient error checking image {registry_reference} "
+                    f"(attempt {attempt}/{REGISTRY_RETRY_ATTEMPTS}): {last_error}; "
+                    f"retrying in {REGISTRY_RETRY_DELAY_SECONDS:g}s"
+                )
+                time.sleep(REGISTRY_RETRY_DELAY_SECONDS)
+        raise RegistryUnreachable(
+            f"could not check {registry_reference} after {REGISTRY_RETRY_ATTEMPTS} attempts ({last_error})"
+        )
 
-        if response.status_code == 200:
-            return True
-        elif response.status_code == 401:
-            log_warn(f"Image {registry_reference} requires authentication")
-            return False
-        else:
-            return False
+    except RegistryUnreachable:
+        raise
 
     except requests.exceptions.Timeout:
         log_warn(f"Timeout checking image {registry_reference}")
@@ -539,7 +576,26 @@ def generate_index_json(plugin_builds_dir: Path, output_dir: Path, report: Build
                     continue
 
                 query_ref = get_query_registry_reference(registry_reference)
-                if check_image_exists(query_ref):
+                image_exists = True
+                unreachable_reason = ""
+                try:
+                    image_exists = check_image_exists(query_ref)
+                except RegistryUnreachable as exc:
+                    # Keep the last-known entry: the image is not known to be
+                    # missing, and dropping it here cascades into
+                    # unresolved-image findings and unnecessary rebuilds
+                    # (RHIDP-18206).
+                    unreachable_reason = str(exc)
+                if unreachable_reason:
+                    print(f"{Colors.YELLOW}[{i}/{len(json_files)}] {registry_reference} could not be checked ({unreachable_reason}); kept the last known entry{Colors.NORM}")
+                    combined_index[plugin_name] = plugin_data
+                    found_plugins.append(plugin_name)
+                    if report:
+                        report.set_stage(
+                            plugin_name, "catalog-index", "fail",
+                            reason=f"Registry unreachable: {registry_reference}",
+                        )
+                elif image_exists:
                     found_count += 1
                     print(f"[{i}/{len(json_files)}] {registry_reference} ({found_count})")
                     combined_index[plugin_name] = plugin_data
@@ -625,7 +681,7 @@ def update_package_files(output_dir: Path, index_data: dict[str, dict], found_pl
 
     Existing ``- package: oci://...`` lines in ``dynamic-plugins.default.yaml``
     and ``dynamicArtifact: oci://...`` scalars in package entities are replaced
-    with the current digest reference.
+    with the current digest reference, keeping any ``!plugin-path`` selector.
 
     Plugin name matching accounts for alternatives: the
     ``red-hat-developer-hub-`` vs ``rhdh-`` prefix.
@@ -735,9 +791,12 @@ def update_package_files(output_dir: Path, index_data: dict[str, dict], found_pl
                             plugin_name_alternative_with_dynamic,
                         )
                         if matched_oci:
+                            # Keep the !plugin-path selector: it picks the plugin inside the image.
+                            plugin_path = oci_value.partition("!")[2]
+                            selector = f"!{plugin_path}" if plugin_path else ""
                             expected_oci_line = (
                                 f"{oci_line_indent}{oci_line_key}: "
-                                f"{oci_line_quote}oci://{registry_reference_for_oci}{oci_line_quote}\n"
+                                f"{oci_line_quote}oci://{registry_reference_for_oci}{selector}{oci_line_quote}\n"
                             )
 
                     if matched_oci:
