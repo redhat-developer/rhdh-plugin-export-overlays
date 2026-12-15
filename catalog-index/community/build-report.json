@@ -700,13 +700,14 @@
           "status": "skip"
         },
         "catalog-index": {
-          "status": "pass"
+          "status": "fail",
+          "reason": "Image not found in registry: ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-argocd:bs_1.49.4__1.8.1"
         }
       },
       "package": "@roadiehq/scaffolder-backend-argocd",
       "version": "1.8.1",
       "workspace": "roadie-backstage-plugins",
-      "overall": "pass"
+      "overall": "fail"
     },
     "roadiehq-scaffolder-backend-module-utils": {
       "stages": {
@@ -1019,9 +1020,9 @@
   },
   "summary": {
     "total": 46,
-    "succeeded": 46,
-    "failed": 0,
+    "succeeded": 45,
+    "failed": 1,
     "outdated": 0
   },
-  "status": "success"
+  "status": "partial"
 }
