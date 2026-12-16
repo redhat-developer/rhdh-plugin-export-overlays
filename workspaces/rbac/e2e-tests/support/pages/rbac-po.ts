@@ -51,18 +51,33 @@ export class RbacPO {
     return `/rbac/roles/${kind}/${namespace}/${name}`;
   }
 
-  private async gotoKeepingSession(path: string): Promise<void> {
-    await this.page.goto(path);
-    await this.uiHelper.waitForLoad();
-    const signedOut = await this.page
+  private async isSignedOut(): Promise<boolean> {
+    return this.page
       .getByRole("heading", { name: SIGN_IN_HEADING })
       .isVisible()
       .catch(() => false);
-    if (signedOut && this.user) {
-      await loginAs(new LoginHelper(this.page), this.user);
+  }
+
+  /**
+   * Full `page.goto` reloads the document and often drops OIDC. Re-login and
+   * retry the navigation until the session sticks (a single re-goto can drop
+   * it again).
+   */
+  private async gotoKeepingSession(path: string): Promise<void> {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       await this.page.goto(path);
       await this.uiHelper.waitForLoad();
+      if (!(await this.isSignedOut())) {
+        return;
+      }
+      if (!this.user) {
+        throw new Error(
+          `Signed out navigating to ${path} and no user was provided to RbacPO`,
+        );
+      }
+      await loginAs(new LoginHelper(this.page), this.user);
     }
+    throw new Error(`Still signed out after retries navigating to ${path}`);
   }
 
   /** Roles list only. Role overview / create / edit URLs also contain `/rbac`. */
@@ -228,8 +243,20 @@ export class RbacPO {
   }
 
   private async clickOnRoleLink(role: string) {
-    // Avoid the row Link href (`../roles/...`) which 404s outside /rbac.
-    await this.gotoKeepingSession(this.roleOverviewPath(role));
+    // Row Link href is document-relative (`../roles/...` → `/roles/...` 404).
+    // Rewrite to the absolute NFS path and click so React Router navigates
+    // in-app — `page.goto` reloads the document and drops OIDC (CI overview
+    // edit tests landed on the sign-in page after gotoKeepingSession).
+    const path = this.roleOverviewPath(role);
+    const link = this.page.getByRole("link", { name: role, exact: true });
+    await link.evaluate((el, href) => {
+      el.setAttribute("href", href);
+    }, path);
+    await link.click();
+    await this.uiHelper.waitForLoad();
+    if (await this.isSignedOut()) {
+      await this.gotoKeepingSession(path);
+    }
   }
 
   public async verifyRoleAndSwitchToOverview(
