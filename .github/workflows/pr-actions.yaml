@@ -645,7 +645,13 @@ jobs:
     needs:
       - prepare
       - prepareSmokeTests
+    # `always()` is required here: for `/smoketest` the `publish` job is skipped,
+    # and skip propagation would otherwise skip this job too, even though
+    # `prepareSmokeTests` succeeded (it escapes via its own `always()`). Without
+    # it, `/smoketest` never runs the smoke tests and the result-comment job
+    # reports the skipped run as a failure.
     if: >-
+      always() &&
       needs.prepareSmokeTests.outputs.has-runnable-plugins == 'true' &&
       needs.prepareSmokeTests.outputs.skip-tests-missing-env != 'true'
     permissions:
