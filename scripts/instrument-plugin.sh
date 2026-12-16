@@ -33,13 +33,8 @@ WORKSPACE="${1:?Usage: $0 <workspace-path>}"
 # list comes from a build that ran PR-controlled code, so check every entry
 # before using it in podman commands or a generated Containerfile.
 if [[ -n "${EXPECTED_IMAGE_PREFIX:-}" || -n "${EXPECTED_PREVIEW_PR:-}" ]]; then
-  case "${EXPECTED_PREVIEW_PR:-}" in
-    ''|0*|*[!0-9]*)
-      echo "ERROR: Expected image prefix and positive PR number must be provided together" >&2
-      exit 1
-      ;;
-  esac
-  if [[ -z "${EXPECTED_IMAGE_PREFIX:-}" ]]; then
+  if [[ -z "${EXPECTED_IMAGE_PREFIX:-}" ]] ||
+     [[ ! "${EXPECTED_PREVIEW_PR:-}" =~ ^[1-9][0-9]*$ ]]; then
     echo "ERROR: Expected image prefix and positive PR number must be provided together" >&2
     exit 1
   fi
@@ -58,45 +53,40 @@ validate_image_reference() {
   [[ -z "${EXPECTED_IMAGE_PREFIX:-}" ]] && return 0
 
   # In CI, only this PR's image in this repository can be used as a base.
-  case "$image" in
-    "$EXPECTED_IMAGE_PREFIX"/*) ;;
-    *) return 1 ;;
-  esac
+  [[ "$image" == "$EXPECTED_IMAGE_PREFIX/"* ]] || return 1
   suffix="${image#"$EXPECTED_IMAGE_PREFIX"/}"
   plugin="${suffix%:*}"
   tag="${suffix##*:}"
   # The plugin must be one image-name component: start with a lowercase letter/digit, then use only a-z, 0-9, ._-.
-  case "$plugin" in
-    ''|*/*|[!a-z0-9]*|*[!a-z0-9._-]*) return 1 ;;
-  esac
+  if [[ -z "$plugin" || "$plugin" == */* ||
+        "$plugin" == [!a-z0-9]* || "$plugin" == *[!a-z0-9._-]* ]]; then
+    return 1
+  fi
   preview_tag_prefix="pr_${EXPECTED_PREVIEW_PR}__"
   # The tag must belong to this PR. The trailing * allows the version suffix,
   # which is checked separately below.
-  case "$tag" in
-    "$preview_tag_prefix"*) ;;
-    *) return 1 ;;
-  esac
+  [[ "$tag" == "$preview_tag_prefix"* ]] || return 1
   version="${tag#"$preview_tag_prefix"}"
   # Require a nonempty version starting with a letter, digit, or underscore;
   # the rest may also contain dots and hyphens.
-  case "$version" in
-    ''|[!A-Za-z0-9_]*|*[!A-Za-z0-9_.-]*) return 1 ;;
-  esac
+  if [[ -z "$version" || "$version" == [!A-Za-z0-9_]* ||
+        "$version" == *[!A-Za-z0-9_.-]* ]]; then
+    return 1
+  fi
 }
 
 validate_plugin_path() {
   local path="$1" segment
   # Check the complete value before splitting it: read -a would discard text
   # after a newline, which could otherwise reach a generated COPY instruction.
-  case "$path" in
-    ''|/*|*/|*//*|*[!A-Za-z0-9@._/-]*) return 1 ;;
-  esac
+  if [[ -z "$path" || "$path" == /* || "$path" == */ ||
+        "$path" == *//* || "$path" == *[!A-Za-z0-9@._/-]* ]]; then
+    return 1
+  fi
   local -a segments
   IFS='/' read -r -a segments <<< "$path"
   for segment in "${segments[@]}"; do
-    case "$segment" in
-      .*) return 1 ;;
-    esac
+    [[ "$segment" != .* ]] || return 1
   done
 }
 
