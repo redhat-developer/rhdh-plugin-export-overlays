@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { APIRequestContext, APIResponse, request } from "@playwright/test";
 
 import { bindGitLabClient } from "./gitlab-client.js";
+import { withGitLabConnectRetry } from "./gitlab-transport.js";
 
 /* eslint-disable @typescript-eslint/naming-convention --
    GitLab REST request bodies, query params, and headers follow API names (snake_case, PRIVATE-TOKEN). */
@@ -88,6 +89,18 @@ export class GitLabApiHelper {
    * Make a safe GitLab API request
    */
   private static async safeGitLabRequest(
+    method: string,
+    endpoint: string,
+    body?: string | object,
+  ): Promise<APIResponse> {
+    return withGitLabConnectRetry(
+      () => this.dispatchGitLabRequest(method, endpoint, body),
+      () => this.dispose(),
+      `${method.toUpperCase()} ${endpoint}`,
+    );
+  }
+
+  private static async dispatchGitLabRequest(
     method: string,
     endpoint: string,
     body?: string | object,
