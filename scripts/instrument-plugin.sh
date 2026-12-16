@@ -29,6 +29,77 @@ set -euo pipefail
 
 WORKSPACE="${1:?Usage: $0 <workspace-path>}"
 
+# The publish workflow supplies these values from trusted PR data. The image
+# list comes from a build that ran PR-controlled code, so check every entry
+# before using it in podman commands or a generated Containerfile.
+if [[ -n "${EXPECTED_IMAGE_PREFIX:-}" || -n "${EXPECTED_PREVIEW_PR:-}" ]]; then
+  case "${EXPECTED_PREVIEW_PR:-}" in
+    ''|0*|*[!0-9]*)
+      echo "ERROR: Expected image prefix and positive PR number must be provided together" >&2
+      exit 1
+      ;;
+  esac
+  if [[ -z "${EXPECTED_IMAGE_PREFIX:-}" ]]; then
+    echo "ERROR: Expected image prefix and positive PR number must be provided together" >&2
+    exit 1
+  fi
+fi
+
+# Bash regexes have no free-spacing mode, so compose named pieces without
+# inserting whitespace. The result is one tagged reference safe for a FROM line.
+readonly IMAGE_REGISTRY_PATTERN='[a-z0-9.-]+(:[0-9]+)?'
+readonly IMAGE_PATH_PATTERN='(/[a-z0-9._-]+)+'
+readonly IMAGE_TAG_PATTERN=':[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+readonly IMAGE_REFERENCE_PATTERN="^${IMAGE_REGISTRY_PATTERN}${IMAGE_PATH_PATTERN}${IMAGE_TAG_PATTERN}$"
+
+validate_image_reference() {
+  local image="$1" suffix plugin tag version preview_tag_prefix
+  [[ "$image" =~ $IMAGE_REFERENCE_PATTERN ]] || return 1
+  [[ -z "${EXPECTED_IMAGE_PREFIX:-}" ]] && return 0
+
+  # In CI, only this PR's image in this repository can be used as a base.
+  case "$image" in
+    "$EXPECTED_IMAGE_PREFIX"/*) ;;
+    *) return 1 ;;
+  esac
+  suffix="${image#"$EXPECTED_IMAGE_PREFIX"/}"
+  plugin="${suffix%:*}"
+  tag="${suffix##*:}"
+  # The plugin must be one image-name component: start with a lowercase letter/digit, then use only a-z, 0-9, ._-.
+  case "$plugin" in
+    ''|*/*|[!a-z0-9]*|*[!a-z0-9._-]*) return 1 ;;
+  esac
+  preview_tag_prefix="pr_${EXPECTED_PREVIEW_PR}__"
+  # The tag must belong to this PR. The trailing * allows the version suffix,
+  # which is checked separately below.
+  case "$tag" in
+    "$preview_tag_prefix"*) ;;
+    *) return 1 ;;
+  esac
+  version="${tag#"$preview_tag_prefix"}"
+  # Require a nonempty version starting with a letter, digit, or underscore;
+  # the rest may also contain dots and hyphens.
+  case "$version" in
+    ''|[!A-Za-z0-9_]*|*[!A-Za-z0-9_.-]*) return 1 ;;
+  esac
+}
+
+validate_plugin_path() {
+  local path="$1" segment
+  # Check the complete value before splitting it: read -a would discard text
+  # after a newline, which could otherwise reach a generated COPY instruction.
+  case "$path" in
+    ''|/*|*/|*//*|*[!A-Za-z0-9@._/-]*) return 1 ;;
+  esac
+  local -a segments
+  IFS='/' read -r -a segments <<< "$path"
+  for segment in "${segments[@]}"; do
+    case "$segment" in
+      .*) return 1 ;;
+    esac
+  done
+}
+
 # Zip-bomb guard threshold: must stay below RHDH's install-dynamic-plugins
 # per-entry limit (MAX_ENTRY_SIZE, currently 20 MB by default; the extensions
 # workspace overrides it to 40 MB in its e2e value_file.yaml).
@@ -72,10 +143,15 @@ cleanup_and_skip() {
 while IFS= read -r PROD_IMAGE; do
   [[ -z "$PROD_IMAGE" ]] && continue
 
+  if ! validate_image_reference "$PROD_IMAGE"; then
+    echo "ERROR: Unexpected preview image reference" >&2
+    exit 1
+  fi
+
   echo "--- Processing: $PROD_IMAGE ---"
 
   # Extract plugin name from image ref
-  PLUGIN_NAME=$(basename "${PROD_IMAGE%%:*}")
+  PLUGIN_NAME=$(basename "${PROD_IMAGE%:*}")
   echo "  Plugin: $PLUGIN_NAME"
 
   # Find the metadata file for this plugin by matching its packageName to the
@@ -120,6 +196,13 @@ while IFS= read -r PROD_IMAGE; do
     continue
   fi
 
+  # A downstream Containerfile executes ONBUILD instructions carried by its
+  # base image. PR images must not supply build instructions to this write-token job.
+  if ! podman image inspect "$PROD_IMAGE" | jq -e '([.[0].Config.OnBuild[]?] | length) == 0' >/dev/null; then
+    echo "ERROR: Preview image has ONBUILD instructions or cannot be inspected" >&2
+    exit 1
+  fi
+
   # Extract plugin path from OCI image labels (preferred method)
   # The io.backstage.dynamic-packages label contains base64-encoded JSON
   # with plugin metadata including the directory path inside the container
@@ -153,11 +236,9 @@ while IFS= read -r PROD_IMAGE; do
       echo "  Plugin path (default): $PLUGIN_PATH"
     fi
   fi
-
-  if [[ -z "$PLUGIN_PATH" ]]; then
-    echo "  ⚠️  Could not determine plugin path - skipping"
-    SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
-    continue
+  if ! validate_plugin_path "$PLUGIN_PATH"; then
+    echo "ERROR: Unexpected plugin directory inside preview image" >&2
+    exit 1
   fi
 
   # Create temp container to extract the plugin bundle(s)
@@ -274,7 +355,7 @@ while IFS= read -r PROD_IMAGE; do
   # original code and ignore our instrumented overlay layers. Squashing merges
   # the overlays into one layer (instrumented files win), so layers[0] carries
   # the instrumentation that actually reaches the browser.
-  if ! podman build --squash-all -t "$COVERAGE_IMAGE" -f "$WORK_DIR/Containerfile" "$WORK_DIR"; then
+  if ! podman build --pull=never --squash-all -t "$COVERAGE_IMAGE" -f "$WORK_DIR/Containerfile" "$WORK_DIR"; then
     echo "  ❌ Failed to build coverage image - skipping"
     cleanup_and_skip
     continue

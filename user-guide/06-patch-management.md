@@ -345,7 +345,7 @@ git rm workspaces/[workspace]/patches/[obsolete-patch].patch
 # Open PR and trigger build
 git commit -m "chore: remove obsolete patch [name] - fixed in upstream [version]"
 git push
-# Comment /publish on PR
+# Comment /publish <full PR head SHA> on PR
 ```
 
 ### Step 4: Document Removal

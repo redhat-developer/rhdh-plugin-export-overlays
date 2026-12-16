@@ -12,6 +12,10 @@ on:
         description: Command to execute (publish, update-versions, update-commit, smoketest, override-backstage)
         type: string
         required: true
+      commit-sha:
+        description: Full PR head commit SHA required for publish
+        type: string
+        required: false
       smoketest-tag:
         description: Optional RHDH tag override for `/smoketest <tag>`
         type: string
@@ -37,15 +41,20 @@ jobs:
       error-message: ${{ steps.extract.outputs.error-message }}
       pr-number: ${{ steps.extract.outputs.pr-number }}
       smoketest-tag: ${{ steps.extract.outputs.smoketest-tag }}
+      commit-sha: ${{ steps.extract.outputs.commit-sha }}
     steps:
       - name: Extract command from comment
         id: extract
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          INPUT_COMMIT_SHA: ${{ inputs.commit-sha }}
         with:
           script: |
             const SMOKETEST_TAG_RE = /^(?:pr-[0-9]+(?:-[0-9a-f]{7,40})?|next(?:-[0-9]+\.[0-9]+-[0-9a-f]{7,40}|-[0-9a-f]{7,40})?)$/;
             const SMOKETEST_HELP = 'Use /smoketest or /smoketest <tag>. Allowed tags: pr-<digits>, pr-<digits>-<hash>, next, next-<major>.<minor>-<hash>, next-<hash>.';
+            const PUBLISH_SHA_RE = /^[0-9a-f]{40}$/i;
             core.setOutput('smoketest-tag', '');
+            core.setOutput('commit-sha', '');
             if (context.eventName === 'workflow_dispatch') {
               const commandName = '${{ inputs.command-name }}';
               const allowed = new Set(['publish', 'update-versions', 'update-commit', 'smoketest', 'override-backstage']);
@@ -59,6 +68,15 @@ jobs:
               core.setOutput('command-name', commandName);
               core.setOutput('error-message', '');
               core.setOutput('pr-number', '${{ inputs.pr-number }}');
+              const commitSha = core.getInput('commit_sha').trim().toLowerCase();
+              if (commandName === 'publish' && !PUBLISH_SHA_RE.test(commitSha)) {
+                const errorMsg = 'A publish dispatch requires a full 40-character commit-sha.';
+                core.setOutput('error-message', errorMsg);
+                core.setOutput('command-name', '');
+                core.setFailed(errorMsg);
+                return;
+              }
+              core.setOutput('commit-sha', commandName === 'publish' ? commitSha : '');
               const smoketestTag = String('${{ inputs.smoketest-tag }}').trim();
               if (smoketestTag !== '' && commandName !== 'smoketest') {
                 const errorMsg = 'Input smoketest-tag is only valid with command-name=smoketest.';
@@ -85,13 +103,25 @@ jobs:
               .split(/\r?\n/)
               .map(l => l.trim())
               .filter(l => l.length > 0);
-            const allowed = new Set(['/publish', '/update-versions', '/update-commit', '/override-backstage']);
+            const allowed = new Set(['/update-versions', '/update-commit', '/override-backstage']);
             const matchingCommands = [];
             let smoketestTag = '';
             let malformedSmoketestCommand = '';
+            let publishSha = '';
+            let malformedPublishCommand = '';
             for (const line of lines) {
               if (allowed.has(line)) {
                 matchingCommands.push(line);
+                continue;
+              }
+              if (line.startsWith('/publish')) {
+                const publishMatch = line.match(/^\/publish\s+([0-9a-f]{40})$/i);
+                if (!publishMatch) {
+                  malformedPublishCommand = line;
+                  break;
+                }
+                matchingCommands.push('/publish');
+                publishSha = publishMatch[1].toLowerCase();
                 continue;
               }
               if (line.startsWith('/smoketest')) {
@@ -111,6 +141,13 @@ jobs:
             }
             if (malformedSmoketestCommand) {
               const errorMsg = `Invalid smoketest command: "${malformedSmoketestCommand}". ${SMOKETEST_HELP}`;
+              core.setOutput('error-message', errorMsg);
+              core.setOutput('command-name', '');
+              core.setFailed(errorMsg);
+              return;
+            }
+            if (malformedPublishCommand) {
+              const errorMsg = `Invalid publish command: "${malformedPublishCommand}". Use /publish <full 40-character PR head SHA>.`;
               core.setOutput('error-message', errorMsg);
               core.setOutput('command-name', '');
               core.setFailed(errorMsg);
@@ -162,6 +199,7 @@ jobs:
             const firstMatching = matchingCommands[0] || '';
             core.setOutput('command-name', firstMatching.startsWith('/') ? firstMatching.slice(1) : firstMatching);
             core.setOutput('smoketest-tag', firstMatching === '/smoketest' ? smoketestTag : '');
+            core.setOutput('commit-sha', firstMatching === '/publish' ? publishSha : '');
             core.setOutput('error-message', '');
 
   add_error_comment:
@@ -187,7 +225,7 @@ jobs:
           script: |
             const errorMessage = core.getInput('error_message');
             const prNumber = Number(core.getInput('pr_number'));
-            const body = `**Error**: ${errorMessage}\n\nValid commands are:\n- \`/publish\` - Publish dynamic plugin images\n- \`/update-versions\` - Update versions from release branch\n- \`/update-commit\` - Update commit from automatic discovery\n- \`/override-backstage\` - Override Backstage version compatibility\n- \`/smoketest\` - Run smoke tests with default image\n- \`/smoketest <tag>\` - Run smoke tests with \`quay.io/rhdh-community/rhdh:<tag>\`\n  - Allowed tags: \`pr-4907\`, \`pr-4929-90eff067\`, \`next\`, \`next-1.10-244a2755\`, \`next-8a0d43e7\``;
+            const body = `**Error**: ${errorMessage}\n\nValid commands are:\n- \`/publish <full PR head SHA>\` - Publish dynamic plugin images\n- \`/update-versions\` - Update versions from release branch\n- \`/update-commit\` - Update commit from automatic discovery\n- \`/override-backstage\` - Override Backstage version compatibility\n- \`/smoketest\` - Run smoke tests with default image\n- \`/smoketest <tag>\` - Run smoke tests with \`quay.io/rhdh-community/rhdh:<tag>\`\n  - Allowed tags: \`pr-4907\`, \`pr-4929-90eff067\`, \`next\`, \`next-1.10-244a2755\`, \`next-8a0d43e7\``;
             await github.rest.issues.createComment({
               issue_number: prNumber,
               owner: context.repo.owner,
@@ -225,6 +263,7 @@ jobs:
         env:
           INPUT_COMMAND_NAME: ${{ needs.parse.outputs.command-name }}
           INPUT_PR_NUMBER: ${{ needs.parse.outputs.pr-number }}
+          INPUT_EXPECTED_HEAD_SHA: ${{ needs.parse.outputs.commit-sha }}
         with:
           script: |
             const prNumber = Number(core.getInput('pr_number'));
@@ -241,6 +280,11 @@ jobs:
             core.setOutput('overlay-repo', prRepo);
             core.setOutput('pr-number', prNumber);
             const prCommit = currentPullRequest.data.head.sha;
+            if (core.getInput('command_name') === 'publish' &&
+                prCommit !== core.getInput('expected_head_sha')) {
+              core.setFailed(`PR head ${prCommit} does not match the approved commit; comment /publish with the current full SHA.`);
+              return;
+            }
             core.setOutput('overlay-commit', prCommit);
             let workspace = '';
 
@@ -299,6 +343,7 @@ jobs:
     uses: ./.github/workflows/auto-publish-pr.yaml
     with:
       pr-number: ${{ needs.prepare.outputs.pr-number }}
+      expected-head-sha: ${{ needs.parse.outputs.commit-sha }}
     permissions:
       contents: write
       attestations: write
@@ -1449,7 +1494,7 @@ jobs:
               body += `- Target version: \`${targetVersion}\`\n`;
               body += `- \`backstage.json\` created/updated (commit: ${commitSha})\n`;
               body += `- [Metadata refresh](${workflowRun.data.html_url}) completed (OCI tags + \`supportedVersions\`)\n\n`;
-              body += `You can now run \`/publish\` to build and publish the plugin images.`;
+              body += `You can now run \`/publish <full PR head SHA>\` to build and publish the plugin images.`;
             } else if (overrideSuccess && !refreshSuccess) {
               const targetVersion = core.getInput('target_version');
               const commitSha = core.getInput('commit_sha');
