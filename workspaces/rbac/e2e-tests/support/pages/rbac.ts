@@ -41,6 +41,7 @@ export class RolesPage {
   }
 
   static getPermissionPoliciesListColumnsText() {
-    return ["Plugin", "Permission", "Policies"];
+    // 2.7.0 RoleOverview PermissionsCard adds a Conditional column.
+    return ["Plugin", "Permission", "Policies", "Conditional"];
   }
 }

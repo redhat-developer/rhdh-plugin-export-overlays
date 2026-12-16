@@ -17,6 +17,13 @@ export const ROLES_PAGE_COMPONENTS = {
   getDisabledDeleteRoleButton: (page: Page, name: string): Locator =>
     page.getByTestId(`disable-delete-role-${name}`),
 
+  /**
+   * CSV / app-config roles: list EditRole uses action "edit" without an
+   * explicit dataTestId → disable-edit-role-{roleRef}.
+   */
+  getDisabledEditRoleButton: (page: Page, name: string): Locator =>
+    page.getByTestId(`disable-edit-role-${name}`),
+
   /** Roles-list Create control is a ButtonLink in plugin-rbac 2.7.0+. */
   getCreateRoleLink: (page: Page): Locator => page.getByTestId("create-role"),
 
