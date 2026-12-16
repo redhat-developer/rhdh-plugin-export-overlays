@@ -38,7 +38,8 @@ export class RbacPO {
   /** Roles list only. Role overview URLs also contain `/rbac`. */
   private onRolesList(): boolean {
     const pathname = new URL(this.page.url()).pathname.replace(/\/$/, "");
-    return pathname === "/rbac";
+    // 2.7.0+: list lives at /rbac/roles; /rbac redirects there.
+    return pathname === "/rbac" || pathname === "/rbac/roles";
   }
 
   /** NFS may render the 403 message across elements; use a partial match. */
@@ -166,15 +167,33 @@ export class RbacPO {
   }
 
   private async verifyRoleIsListed(role: string) {
-    await this.uiHelper.verifyLink(role);
+    await expect(
+      this.page.getByRole("link", { name: role, exact: true }),
+    ).toBeVisible();
   }
 
+  /**
+   * Prefer the roles-table link over uiHelper.clickLink (first matching `<a>`),
+   * which can miss BUI Link routing under `/rbac/roles`.
+   */
   private async clickOnRoleLink(role: string) {
-    await this.uiHelper.clickLink(role);
+    await this.page.getByRole("link", { name: role, exact: true }).click();
+    await this.uiHelper.waitForLoad();
+    await expect(this.page).toHaveURL(/\/rbac\/roles\/role\//);
   }
 
+  /**
+   * Legacy role pages had an Overview tab; 2.7.0+ renders About/members/policies
+   * on the role route itself. Only click the tab when it is present.
+   */
   private async switchToOverView() {
-    await this.uiHelper.clickTab("Overview");
+    const overviewTab = this.page.getByRole("tab", {
+      name: "Overview",
+      exact: true,
+    });
+    if (await overviewTab.isVisible().catch(() => false)) {
+      await overviewTab.click();
+    }
   }
 
   public async verifyRoleAndSwitchToOverview(
@@ -206,8 +225,9 @@ export class RbacPO {
     await this.uiHelper.clickButton("Next");
   }
 
+  /** Opens the create-role wizard from the roles list (ButtonLink in 2.7.0+). */
   private async create() {
-    await this.uiHelper.clickButton("Create");
+    await ROLES_PAGE_COMPONENTS.getCreateRoleLink(this.page).click();
   }
 
   public async openPluginsDropdown() {

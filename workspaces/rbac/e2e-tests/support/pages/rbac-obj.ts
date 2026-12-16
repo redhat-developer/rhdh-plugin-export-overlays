@@ -13,6 +13,13 @@ export const ROLES_PAGE_COMPONENTS = {
   getDeleteRoleButton: (page: Page, name: string): Locator =>
     page.getByTestId(`delete-role-${name}`),
 
+  /** CSV / app-config / legacy roles: delete control is disabled (plugin-rbac 2.4.0+). */
+  getDisabledDeleteRoleButton: (page: Page, name: string): Locator =>
+    page.getByTestId(`disable-delete-role-${name}`),
+
+  /** Roles-list Create control is a ButtonLink in plugin-rbac 2.7.0+. */
+  getCreateRoleLink: (page: Page): Locator => page.getByTestId("create-role"),
+
   getFilterInput: (page: Page): Locator => page.getByPlaceholder("Filter"),
 };
 
@@ -31,8 +38,14 @@ export const ROLE_OVERVIEW_COMPONENTS = {
   getUpdatePoliciesButton: (page: Page): Locator =>
     page.getByTestId("update-policies"),
 
+  getDisabledUpdatePoliciesButton: (page: Page): Locator =>
+    page.getByTestId("disable-update-policies"),
+
   getUpdateMembersButton: (page: Page): Locator =>
     page.getByTestId("update-members"),
+
+  getDisabledUpdateMembersButton: (page: Page): Locator =>
+    page.getByTestId("disable-update-members"),
 };
 
 /**
