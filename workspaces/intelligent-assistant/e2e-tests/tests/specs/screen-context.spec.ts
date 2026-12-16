@@ -7,12 +7,9 @@ import {
   selectDisplayMode,
 } from "../support/lightspeed-page";
 import {
-  disableScreenContextViaKebab,
   expectScreenContextChipHidden,
   expectScreenContextRecordingVisible,
-  openChatbotSettings,
-  selectEnableScreenContext,
-  verifyEnableScreenContextOption,
+  setScreenContextEnabled,
 } from "../support/screen-context";
 import {
   ensureLightspeedDeployment,
@@ -55,12 +52,10 @@ test.describe("Intelligent Assistant screen context smoke", () => {
     });
 
     await expectScreenContextChipHidden(page);
-    await openChatbotSettings(page);
-    await verifyEnableScreenContextOption(page);
-    await selectEnableScreenContext(page);
+    await setScreenContextEnabled(page, true);
     await expectScreenContextRecordingVisible(page);
 
-    await disableScreenContextViaKebab(page);
+    await setScreenContextEnabled(page, false);
     await expectScreenContextChipHidden(page);
   });
 });

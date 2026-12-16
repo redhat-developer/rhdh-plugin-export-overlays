@@ -18,6 +18,9 @@ on:
       pr-number:
         type: string
         required: true
+      target-branch:
+        type: string
+        required: true
       # Empty on a metadata-only PR: the refs are then checked as written.
       published-exports:
         type: string
@@ -95,6 +98,7 @@ jobs:
         env:
           WORKSPACE: ${{ inputs.workspace }}
           PUBLISHED_EXPORTS: ${{ inputs.published-exports }}
+          TARGET_BRANCH: ${{ inputs.target-branch }}
           # --published-images only reads under the cwd or the temp dir.
           TMPDIR: ${{ runner.temp }}
         # --allow-unpublished: an own ref /publish did not push (a failed
@@ -104,6 +108,10 @@ jobs:
           images="$RUNNER_TEMP/published-exports.txt"
           report="$RUNNER_TEMP/plugin-paths.txt"
           args=(--workspace "$WORKSPACE" --check-plugin-paths)
+          # The trusted Prepare job resolved the PR base through the GitHub API.
+          if [[ "$TARGET_BRANCH" == 'release-1.10' ]]; then
+            args+=(--allow-legacy-scalprum)
+          fi
           # Empty on a metadata-only PR: the refs are checked as written.
           if [[ -n "$PUBLISHED_EXPORTS" ]]; then
             printf '%s\n' "$PUBLISHED_EXPORTS" > "$images"

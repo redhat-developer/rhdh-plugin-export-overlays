@@ -89,7 +89,10 @@ export function legacyScalprumWiring(content: unknown): string | undefined {
 }
 
 /** Evaluates one metadata document. Pure — takes text, so it is easy to test. */
-export function evaluateDocument(text: string): StructuralResult {
+export function evaluateDocument(
+  text: string,
+  { allowLegacyScalprum = false }: { allowLegacyScalprum?: boolean } = {},
+): StructuralResult {
   let doc: unknown;
   try {
     doc = parseYaml(text);
@@ -125,7 +128,7 @@ export function evaluateDocument(text: string): StructuralResult {
   // verdict is about what the package publishes, not about which entry the
   // catalog shows by default.
   for (const [index, example] of examples.entries()) {
-    if (!isPlainObject(example)) {
+    if (!isPlainObject(example) || allowLegacyScalprum) {
       continue;
     }
     const wiring = legacyScalprumWiring(example.content);
@@ -168,7 +171,10 @@ export function evaluateDocument(text: string): StructuralResult {
   return { status: "PASS", detail: "has non-empty first example content", doc };
 }
 
-export async function evaluateFile(path: string): Promise<StructuralResult> {
+export async function evaluateFile(
+  path: string,
+  options: { allowLegacyScalprum?: boolean } = {},
+): Promise<StructuralResult> {
   let text: string;
   try {
     text = await readFile(path, "utf8");
@@ -181,7 +187,7 @@ export async function evaluateFile(path: string): Promise<StructuralResult> {
     }
     return { status: "FAIL", detail: `YAML error: ${String(error)}` };
   }
-  return evaluateDocument(text);
+  return evaluateDocument(text, options);
 }
 
 /** True for paths shaped like `workspaces/<ws>/metadata/<name>.yaml`. */

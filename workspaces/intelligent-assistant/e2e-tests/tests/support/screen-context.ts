@@ -1,12 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-
-export async function openChatbotSettings(page: Page): Promise<void> {
-  const options = page
-    .locator(".pf-chatbot__header")
-    .getByRole("button", { name: "Options" });
-  await expect(options).toBeVisible({ timeout: 15_000 });
-  await options.click();
-}
+import { closeSettingsPanel, openSettingsPanel } from "./lightspeed-page";
 
 export const screenContextChip = (page: Page) =>
   page.locator(".lightspeed-page-context-label");
@@ -31,46 +24,26 @@ export async function expectScreenContextPausedVisible(
   ).toBeVisible();
 }
 
-export async function verifyEnableScreenContextOption(
+export async function setScreenContextEnabled(
   page: Page,
+  enabled: boolean,
 ): Promise<void> {
-  await expect(
-    page.getByRole("menuitem", {
-      name: "Enable screen context Screen context sharing is currently disabled",
-    }),
-  ).toBeVisible();
-}
+  await openSettingsPanel(page);
+  const screenContextSwitch = page.getByRole("switch", {
+    name: "Screen context",
+    exact: true,
+  });
+  await expect(screenContextSwitch).toBeChecked({ checked: !enabled });
 
-export async function verifyDisableScreenContextOption(
-  page: Page,
-): Promise<void> {
-  await expect(
-    page.getByRole("menuitem", {
-      name: "Disable screen context Screen context sharing is currently enabled",
-    }),
-  ).toBeVisible();
-}
-
-export async function selectEnableScreenContext(page: Page): Promise<void> {
-  await page.getByRole("menuitem", { name: "Enable screen context" }).click();
-}
-
-export async function selectDisableScreenContext(page: Page): Promise<void> {
-  await page.getByRole("menuitem", { name: "Disable screen context" }).click();
-}
-
-export async function enableScreenContextViaKebab(page: Page): Promise<void> {
-  await openChatbotSettings(page);
-  await verifyEnableScreenContextOption(page);
-  await selectEnableScreenContext(page);
-  await expectScreenContextRecordingVisible(page);
-}
-
-export async function disableScreenContextViaKebab(page: Page): Promise<void> {
-  await openChatbotSettings(page);
-  await verifyDisableScreenContextOption(page);
-  await selectDisableScreenContext(page);
-  await expectScreenContextChipHidden(page);
+  // PatternFly's switch overlays the input; click the control inside its label.
+  await page
+    .locator("label")
+    .filter({ has: screenContextSwitch })
+    .locator("span")
+    .first()
+    .click();
+  await expect(screenContextSwitch).toBeChecked({ checked: enabled });
+  await closeSettingsPanel(page);
 }
 
 export async function pauseScreenContextChip(page: Page): Promise<void> {

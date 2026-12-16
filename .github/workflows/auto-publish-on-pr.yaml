@@ -764,13 +764,14 @@ jobs:
       (contains(fromJSON('["github-actions[bot]", "fullsend-ai-coder[bot]"]'), github.event.pull_request.user.login) ||
        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association))
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     permissions:
       pull-requests: write
       contents: write
       statuses: read
+      checks: read
     steps:
-      - name: Merge or arm auto-merge once this pipeline is green
+      - name: Merge or arm auto-merge once this pipeline is green and no test is running
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -845,13 +846,78 @@ jobs:
             // this workflow runs — they are not required checks on the branch,
             // so waiting for them here is what actually gates the merge.
             const contexts = ['publish'];
-            if ('${{ needs.publish.outputs.workspace }}' !== '') {
+            const workspace = '${{ needs.publish.outputs.workspace }}';
+            if (workspace !== '') {
               contexts.push('smoketest', 'plugin-paths');
             }
 
+            // Never merge while tests are still running on the head sha, even
+            // ones this pipeline does not own: Prow e2e lanes (requested by the
+            // smoke-result comment) post commit statuses and other Actions
+            // workflows post check runs, none of them branch-required, so a
+            // merge that only waits on `contexts` can land mid-test. This
+            // job's own check run is excluded — by its display name, since
+            // check runs carry the job's `name:` while context.job is the
+            // job id (`automerge`); it must stay in sync with the `name:`
+            // above, or the exclusion silently stops matching and the job
+            // would wait on itself forever.
+            const ownNames = new Set(['Auto-merge when green']);
+            const testsInFlight = (combined, checkRuns) => {
+              const pending = combined.statuses
+                .filter(s => s.state === 'pending' && !contexts.includes(s.context))
+                .map(s => s.context);
+              const running = checkRuns
+                .filter(c => (c.status === 'queued' || c.status === 'in_progress') && !ownNames.has(c.name))
+                .map(c => c.name);
+              return [...new Set(pending.concat(running))];
+            };
+
             const sha = pr.head.sha;
+
+            // A workspace with e2e tests is sent a '/test e2e-ocp-helm'
+            // request by the smoke-result comments below (keep the lane in
+            // sync with them). When that applies, the Prow status must not
+            // merely be absent-because-green: while the test has been
+            // triggered but has not started (and again once it fails), the
+            // sha shows nothing or red, and 'all green' must instead read as
+            // 'incomplete'. Waiting for the status to appear is what closes
+            // the trigger/merge race seen on #5065.
+            if (workspace !== '') {
+              try {
+                await github.rest.repos.getContent({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  path: `${workspace}/e2e-tests/package.json`,
+                  ref: sha,
+                });
+                contexts.push('ci/prow/e2e-ocp-helm');
+                // With needs-ok-to-test the smoke comment posts no /test, so
+                // this status never appears: waiting would burn the full
+                // window and end on a misleading timeout. Leave the merge to
+                // a human instead.
+                if (pr.labels.some(l => l.name === 'needs-ok-to-test')) {
+                  core.notice('E2E tests need /ok-to-test; leaving the merge to a human');
+                  return;
+                }
+              } catch (error) {
+                if (error.status !== 404) {
+                  core.warning(`Could not probe ${workspace}/e2e-tests/package.json: ${error.message}`);
+                }
+              }
+            }
+
             const seen = {};
-            const deadline = Date.now() + 45 * 60 * 1000;
+            let stillRunning = [];
+            let prowFailed = [];
+            let quiet = null;
+            const deadline = Date.now() + 55 * 60 * 1000;
+            // Cooling period before any merge: once everything reads green,
+            // the head sha must stay quiet for ten consecutive minutes, so a
+            // human has time to retrigger a test, push a fix, or label the
+            // PR do-not-automerge before the squash lands. Any noise below
+            // (pending status, queued or in-progress check run, ci/prow
+            // blip, label, moved head) resets it and re-enters the waits.
+            const QUIET_MS = 10 * 60 * 1000;
             while (Date.now() < deadline) {
               const { data: current } = await github.rest.repos.getCombinedStatusForRef({
                 owner: context.repo.owner,
@@ -861,7 +927,38 @@ jobs:
               for (const s of current.statuses) {
                 if (contexts.includes(s.context)) seen[s.context] = s.state;
               }
-              if (contexts.every(c => seen[c] && seen[c] !== 'pending')) break;
+              const checkRuns = await github.paginate(github.rest.checks.listForRef, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: sha,
+                per_page: 100,
+              });
+              stillRunning = testsInFlight(current, checkRuns);
+              prowFailed = current.statuses
+                .filter(s => s.context.startsWith('ci/prow/') && (s.state === 'failure' || s.state === 'error'))
+                .map(s => `${s.context}:${s.state}`);
+              // Fail fast: a red gate (smoke failure, red Prow lane) never
+              // clears on this sha without a retrigger, and with e2e
+              // awaiting a /test that failed smoke will never post, polling
+              // to the deadline only ends on a misleading "timed out".
+              const failedNow = contexts
+                .filter(c => ['failure', 'error'].includes(seen[c]))
+                .map(c => c)
+                .concat(prowFailed);
+              if (failedNow.length) {
+                core.notice(`Not merging: ${[...new Set(failedNow)].join(', ')}`);
+                return;
+              }
+              if (contexts.every(c => seen[c] && seen[c] !== 'pending') && stillRunning.length === 0) {
+                if (quiet === null) {
+                  quiet = Date.now();
+                  core.notice(`Head sha ${sha} is quiet; will merge in ${QUIET_MS / 60000} minutes unless new activity appears`);
+                } else if (Date.now() - quiet >= QUIET_MS) {
+                  break;
+                }
+              } else {
+                quiet = null;
+              }
               // A new push started a newer run of this workflow; that run owns
               // the merge decision from here on. A do-not-automerge label
               // added mid-wait disarms immediately.
@@ -891,6 +988,26 @@ jobs:
               core.notice(`Not merging: ${failed.join(', ')} did not pass`);
               return;
             }
+            // Prow lanes this pipeline does not request itself (e.g. a human
+            // /test e2e-ocp-operator on the PR) are covered by the in-flight
+            // wait while pending, but a failure on them is equally a reason
+            // to leave the merge to a human.
+            if (prowFailed.length) {
+              core.notice(`Prow tests failed (${[...new Set(prowFailed)].join(', ')}); not merging. The PR stays open for a manual merge.`);
+              return;
+            }
+            if (stillRunning.length) {
+              core.notice(`Tests still running after the wait window (${stillRunning.join(', ')}); not merging. The PR stays open for a manual merge.`);
+              return;
+            }
+
+            // The deadline can end the loop right after the clock was
+            // stamped (or before anything went quiet); without this the
+            // cooling period would not be enforced on that path.
+            if (quiet === null || Date.now() - quiet < QUIET_MS) {
+              core.notice('Wait window ended before the cooling period finished; not merging. The PR stays open for a manual merge.');
+              return;
+            }
 
             // One last look before merging: a push or a do-not-automerge
             // label that landed between the last status read and this call
@@ -913,33 +1030,35 @@ jobs:
               return;
             }
 
-            // Everything this pipeline owns is green. Merge now if GitHub
-            // allows it; otherwise arm auto-merge so GitHub merges once any
-            // remaining requirement (e.g. a required review) is met. Arming
-            // only works while the PR cannot merge yet, which is why the
-            // direct merge is attempted first. The sha pins the merge to the
-            // commit whose statuses were checked.
-            try {
-              await github.rest.pulls.merge({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: prNumber,
-                merge_method: 'squash',
-                sha,
-              });
-              core.notice(`PR #${prNumber} merged`);
-            } catch (mergeError) {
+            // Everything this pipeline owns is green and the head sha has
+            // been quiet. The only plausible failures left are transient
+            // (rate limits, 5xx) — branch protection requires nothing but
+            // `publish` — so try twice. If it still fails, log the error
+            // and leave the PR open: arming GitHub auto-merge instead would
+            // hand the merge to a path with none of this job's re-checks,
+            // and a PR GitHub won't merge directly (conflict, missing
+            // requirement) is one a human should finish anyway. The sha
+            // pins every attempt to the commit whose statuses were checked,
+            // and the 15s spacing needs no cooling window of its own.
+            let merged = false;
+            let lastError = null;
+            for (let attempt = 1; attempt <= 2 && !merged; attempt++) {
               try {
-                await github.graphql(
-                  `mutation($input: EnablePullRequestAutoMergeInput!) {
-                     enablePullRequestAutoMerge(input: $input) {
-                       pullRequest { number }
-                     }
-                   }`,
-                  { input: { pullRequestId: pr.node_id, mergeMethod: 'SQUASH' } }
-                );
-                core.notice(`Auto-merge (squash) armed for PR #${prNumber}; GitHub merges once remaining requirements are met (${mergeError.message})`);
-              } catch (armError) {
-                core.warning(`Could not merge (${mergeError.message}) or arm auto-merge (${armError.message}); the PR stays open`);
+                await github.rest.pulls.merge({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: prNumber,
+                  merge_method: 'squash',
+                  sha,
+                });
+                merged = true;
+                core.notice(`PR #${prNumber} merged`);
+              } catch (mergeError) {
+                lastError = mergeError;
+                core.warning(`Merge attempt ${attempt} of 2 failed: ${mergeError.message}`);
+                if (attempt < 2) await new Promise(r => setTimeout(r, 15_000));
               }
+            }
+            if (!merged) {
+              core.notice(`Merge still failing after 2 attempts (${lastError.message}); the PR stays open for a manual merge`);
             }
