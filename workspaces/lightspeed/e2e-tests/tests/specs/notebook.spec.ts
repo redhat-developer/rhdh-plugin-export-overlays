@@ -59,6 +59,10 @@ test.describe("Lightspeed notebooks", () => {
   });
 
   test("upload modal: drop zone, disabled add, and duplicate file prompt", async () => {
+    test.skip(
+      process.env.INSTALLATION_METHOD !== "operator",
+      "lightspeed-core image lacks libthrift-0.15.0.so; vector-store ingestion fails so the duplicate-upload dialog never appears",
+    );
     const { absolutePath, fileName } = localeNotebookUploadPath();
 
     await notebooks.clickOpenUploadDocumentModal();
@@ -98,6 +102,10 @@ test.describe("Lightspeed notebooks", () => {
   });
 
   test("sidebar: add file then remove", async () => {
+    test.skip(
+      process.env.INSTALLATION_METHOD !== "operator",
+      "lightspeed-core image lacks libthrift-0.15.0.so; vector-store ingestion fails so the duplicate-upload dialog never appears",
+    );
     const { absolutePath, fileName } =
       localeNotebookUploadPath("en.upload2.json");
 
@@ -184,6 +192,10 @@ test.describe("Lightspeed notebooks", () => {
   });
 
   test("notebook tab: conversation, feedback, clipboard, and delete notebook", async () => {
+    test.skip(
+      process.env.INSTALLATION_METHOD !== "operator",
+      "lightspeed-core image lacks libthrift-0.15.0.so; vector-store ingestion fails so the duplicate-upload dialog never appears",
+    );
     await notebooks.gotoFullscreenNotebooksTab();
     await notebooks.clickCreateNotebookFromEmptyList();
     await expect(page).toHaveURL(NOTEBOOK_EDITOR_URL_RE);
