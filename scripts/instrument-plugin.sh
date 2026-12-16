@@ -32,12 +32,10 @@ WORKSPACE="${1:?Usage: $0 <workspace-path>}"
 # The publish workflow supplies these values from trusted PR data. The image
 # list comes from a build that ran PR-controlled code, so check every entry
 # before using it in podman commands or a generated Containerfile.
-if [[ -n "${EXPECTED_IMAGE_PREFIX:-}" || -n "${EXPECTED_PREVIEW_PR:-}" ]]; then
-  if [[ -z "${EXPECTED_IMAGE_PREFIX:-}" ]] ||
-     [[ ! "${EXPECTED_PREVIEW_PR:-}" =~ ^[1-9][0-9]*$ ]]; then
-    echo "ERROR: Expected image prefix and positive PR number must be provided together" >&2
-    exit 1
-  fi
+if [[ ( -n "${EXPECTED_IMAGE_PREFIX:-}" || -n "${EXPECTED_PREVIEW_PR:-}" ) &&
+      ( -z "${EXPECTED_IMAGE_PREFIX:-}" || ! "${EXPECTED_PREVIEW_PR:-}" =~ ^[1-9][0-9]*$ ) ]]; then
+  echo "ERROR: Expected image prefix and positive PR number must be provided together" >&2
+  exit 1
 fi
 
 # Bash regexes have no free-spacing mode, so compose named pieces without
