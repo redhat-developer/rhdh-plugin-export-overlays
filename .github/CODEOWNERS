@@ -19,12 +19,10 @@
 # Coverage snapshots — mirror workspace ownership to allow automated updates
 /coverage-snapshots/acr.lcov                                            @redhat-developer/rhdh-ui @christoph-jerolimov @lokanandaprabhu
 /coverage-snapshots/bulk-import.lcov                                    @redhat-developer/rhdh-plugins @rm3l   @redhat-developer/rhdh-ui @christoph-jerolimov @debsmita1 @its-mitesh-kumar
-/coverage-snapshots/global-header.lcov                                  @redhat-developer/rhdh-ui @christoph-jerolimov @ciiay @divyanshiGupta
 /coverage-snapshots/intelligent-assistant.lcov                          @redhat-developer/rhdh-ui @christoph-jerolimov @karthikjeeyar @rohitkrai03 @redhat-developer/rhdh-ai
 /coverage-snapshots/orchestrator.lcov                                   @redhat-developer/rhdh-plugins @lholmquist   @redhat-developer/rhdh-ui @christoph-jerolimov @lokanandaprabhu @karthikjeeyar
 /coverage-snapshots/tech-radar.lcov                                     @redhat-developer/rhdh-cope @gashcrumb @kadel
 /coverage-snapshots/tekton.lcov                                         @redhat-developer/rhdh-ui @christoph-jerolimov @eswaraiahsapram @lokanandaprabhu @caugello @cryptorodeo
-/coverage-snapshots/theme.lcov                                          @redhat-developer/rhdh-ui @christoph-jerolimov @ciiay
 /coverage-snapshots/topology.lcov                                       @redhat-developer/rhdh-ui @christoph-jerolimov @debsmita1 @divyanshiGupta
 
 /workspaces/3scale                                                      @redhat-developer/rhdh-plugins @AndrienkoAleksandr
@@ -53,7 +51,6 @@
 /workspaces/github                                                      @redhat-developer/rhdh-ui @christoph-jerolimov @divyanshiGupta
 /workspaces/github-notifications                                        @redhat-developer/rhdh-ui @christoph-jerolimov
 /workspaces/gitlab                                                      @redhat-developer/rhdh-cope
-/workspaces/global-header                                               @redhat-developer/rhdh-ui @christoph-jerolimov @ciiay @divyanshiGupta
 /workspaces/homepage                                                    @redhat-developer/rhdh-ui @christoph-jerolimov @eswaraiahsapram
 /workspaces/icon-viewer                                                 @redhat-developer/rhdh-ui @christoph-jerolimov
 /workspaces/intelligent-assistant                                       @redhat-developer/rhdh-ui @christoph-jerolimov @its-mitesh-kumar @ciiay @karthikjeeyar @rohitkrai03 @redhat-developer/rhdh-ai
@@ -84,10 +81,8 @@
 # /workspaces/tech-insights
 /workspaces/tech-radar                                                  @redhat-developer/rhdh-plugins @redhat-developer/rhdh-ui @christoph-jerolimov
 /workspaces/tekton                                                      @redhat-developer/rhdh-ui @christoph-jerolimov @eswaraiahsapram @lokanandaprabhu @caugello @cryptorodeo
-/workspaces/theme                                                       @redhat-developer/rhdh-ui @christoph-jerolimov @ciiay
 # /workspaces/todo
 /workspaces/topology                                                    @redhat-developer/rhdh-ui @christoph-jerolimov @debsmita1 @divyanshiGupta
-/workspaces/translations                                                @redhat-developer/rhdh-ui @christoph-jerolimov @ciiay @debsmita1 @karthikjeeyar
 /workspaces/x2a                                                         @mareklibra @eloycoto @yray-pixel
 
 # Fullsend AI agent configuration — require maintainer approval
