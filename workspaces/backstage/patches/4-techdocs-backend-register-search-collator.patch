@@ -1,0 +1,40 @@
+diff --git a/plugins/techdocs-backend/package.json b/plugins/techdocs-backend/package.json
+index 8ab15f9028..c94017c6d7 100644
+--- a/plugins/techdocs-backend/package.json
++++ b/plugins/techdocs-backend/package.json
+@@ -68,6 +68,7 @@
+     "@backstage/errors": "workspace:^",
+     "@backstage/integration": "workspace:^",
+     "@backstage/plugin-catalog-node": "workspace:^",
++    "@backstage/plugin-search-backend-module-techdocs": "workspace:^",
+     "@backstage/plugin-techdocs-node": "workspace:^",
+     "@backstage/types": "workspace:^",
+     "express": "^4.22.0",
+diff --git a/plugins/techdocs-backend/src/alpha.ts b/plugins/techdocs-backend/src/alpha.ts
+index 2c69426759..9b4ada6c82 100644
+--- a/plugins/techdocs-backend/src/alpha.ts
++++ b/plugins/techdocs-backend/src/alpha.ts
+@@ -14,8 +14,20 @@
+  * limitations under the License.
+  */
+ 
++import { createBackendFeatureLoader } from '@backstage/backend-plugin-api';
++
++import techdocsSearchModule from '@backstage/plugin-search-backend-module-techdocs/alpha';
+ import { techdocsPlugin } from './plugin';
+ 
+-/** @alpha */
+-const _feature = techdocsPlugin;
+-export default _feature;
++/**
++ * Backstage feature loader that registers both the TechDocs plugin and the
++ * TechDocs search collator, mirroring the combined registration that the
++ * RHDH 1.10 backstage-plugin-techdocs-backend-dynamic wrapper provided.
++ *
++ * @alpha
++ */
++export default createBackendFeatureLoader({
++  async loader() {
++    return [techdocsPlugin, techdocsSearchModule];
++  },
++});
