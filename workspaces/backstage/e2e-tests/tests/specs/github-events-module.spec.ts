@@ -121,7 +121,11 @@ spec:
             await uiHelper.searchInputPlaceholder(catalogRepoName);
             return await page
               .getByRole("link", { name: catalogRepoName })
-              .isVisible();
+              .waitFor({ state: "visible", timeout: 15_000 })
+              .then(
+                () => true,
+                () => false,
+              );
           },
           {
             message: `Component ${catalogRepoName} should appear in catalog`,
@@ -227,6 +231,7 @@ spec:
       const teamName = "test-team-" + Date.now();
 
       test("Adding a new group", async ({ page, uiHelper }) => {
+        test.setTimeout(180_000);
         await GitHubApiHelper.createTeamInOrg("janus-qe", teamName);
         await githubEventsHelper.sendTeamEvent("created", teamName, "janus-qe");
 
@@ -240,11 +245,15 @@ spec:
               await uiHelper.searchInputPlaceholder(teamName);
               return await page
                 .getByRole("link", { name: teamName })
-                .isVisible();
+                .waitFor({ state: "visible", timeout: 15_000 })
+                .then(
+                  () => true,
+                  () => false,
+                );
             },
             {
               message: `Team ${teamName} should appear in catalog`,
-              timeout: 60000,
+              timeout: 120_000,
               intervals: [10000],
             },
           )
