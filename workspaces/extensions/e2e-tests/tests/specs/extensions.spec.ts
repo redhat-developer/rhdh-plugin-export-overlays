@@ -282,9 +282,8 @@ test.describe("Admin > Extensions", () => {
         navigator.clipboard.readText(),
       );
       expect(clipboardContent).toContain("pluginConfig:");
-      expect(clipboardContent).toContain(
-        "red-hat-developer-hub.backstage-plugin-adoption-insights:",
-      );
+      expect(clipboardContent).toContain("adoptionInsights:");
+      expect(clipboardContent).toContain("licensedUsers: 100");
 
       await uiHelper.clickButton("Cancel");
       await expect(
