@@ -44,6 +44,8 @@ spec:
   description: |
     An action to fire an arbitrary HTTP request. Use the response in your scaffolder templates. This contains one action: `http:backstage:request`.
 
+    `@backstage-community/plugin-scaffolder-backend-module-http-request` replaces `@roadiehq/scaffolder-backend-module-http-request`. The action ID and template inputs are unchanged, so existing templates do not need edits. Remove the Roadie package when you enable this one.
+
     The `http:backstage:request` action allows the task to call any of the backstage APIs available to the user that triggers it. 
     The action takes care of passing the authentication token of the user to the task execution so that the action can perform actions 
     on behalf of the user that triggers it.

@@ -1,7 +1,6 @@
 import { test } from "@red-hat-developer-hub/e2e-test-utils/test";
 
-// https://github.com/RoadieHQ/roadie-backstage-plugins/tree/main/plugins/scaffolder-actions/scaffolder-backend-module-http-request
-// Pre-req: Enable roadiehq-scaffolder-backend-module-http-request-dynamic plugin
+// https://github.com/backstage/community-plugins/tree/main/workspaces/scaffolder/plugins/scaffolder-backend-module-http-request
 test.describe("Testing scaffolder-backend-module-http-request to invoke an external request", () => {
   test.beforeAll(async ({ rhdh }) => {
     test.info().annotations.push({
@@ -37,7 +36,7 @@ test.describe("Testing scaffolder-backend-module-http-request to invoke an exter
     await uiHelper.verifyHeading("Test HTTP Request");
     await uiHelper.clickLink("Launch Template");
     await uiHelper.clickButton("Create");
-    //Checking for Http Status 200
+    // Checking for Http Status 200
     await uiHelper.verifyText("200", false);
   });
 });
