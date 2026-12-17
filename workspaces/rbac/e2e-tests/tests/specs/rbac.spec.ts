@@ -650,6 +650,7 @@ test.describe("RBAC plugin", () => {
   });
 
   test.afterAll(async () => {
-    await cleanupRoles(RBAC_ROLES, apiToken);
+    // No token means beforeAll failed, so no test ran and no roles need cleanup.
+    if (apiToken) await cleanupRoles(RBAC_ROLES, apiToken);
   });
 });
