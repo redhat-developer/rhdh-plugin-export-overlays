@@ -295,7 +295,7 @@ test.describe("Admin > Extensions", () => {
       await uiHelper.verifyHeading(plugin);
     });
 
-    test("Enable plugin from catalog extension page", async ({
+    test("Disable plugin from catalog extension page requires backend restart", async ({
       page,
       uiHelper,
     }) => {
@@ -310,14 +310,15 @@ test.describe("Admin > Extensions", () => {
       await page.getByTestId("plugin-actions").click();
       await expect(page.getByLabel("EditPlugin")).toBeVisible();
       await page.getByTestId("disable-plugin").click();
-      // After disable, the side drawer stays open (Actions menu closes).
-      await uiHelper.verifyHeading(plugin);
-      await expect(page.getByRole("button", { name: "close" })).toBeVisible();
-      await expect(
-        page.getByRole("button", {
-          name: new RegExp(`^${"Actions"}$`),
-        }),
-      ).toBeVisible();
+      // Nightlies deploy the extensions build shipped in the RHDH image
+      // (ref:// resolves to {{inherit}}), which closes the drawer and shows a
+      // "Backend restart required" alert on the catalog list. PR checks deploy
+      // the overlay build (1.0.3+), which keeps the drawer open instead.
+      const drawerClose = page.getByRole("button", { name: "close" });
+      const restartAlert = page
+        .getByRole("alert")
+        .filter({ hasText: "Backend restart required" });
+      await expect(drawerClose.or(restartAlert).first()).toBeVisible();
     });
   });
 
