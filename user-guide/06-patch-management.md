@@ -113,7 +113,7 @@ For simple changes, create manually:
 ### Naming Convention
 
 Export applies all `*.patch` files in **lexicographic (alphabetical) order** by filename
-([override-sources.sh](https://github.com/redhat-developer/rhdh-plugin-export-utils/blob/main/override-sources/override-sources.sh)).
+([override-sources.sh](https://github.com/redhat-developer/rhdh-plugin-export-utils/blob/release-1.10/override-sources/override-sources.sh)).
 
 | Class | Pattern | Examples |
 |-------|---------|----------|
