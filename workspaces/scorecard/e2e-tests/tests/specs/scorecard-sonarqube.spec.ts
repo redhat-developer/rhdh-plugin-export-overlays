@@ -72,6 +72,10 @@ test.describe.serial("Scorecard SonarQube Tests", () => {
     await catalog.goToByName("sonarqube-low");
     await scorecard.openTab();
 
+    // deploySonarQube already waits for CE SUCCESS and a coverage measure on
+    // both projects (and resubmits the scan once if a task was dropped).
+    // expectScorecardValue only waits for the scorecard backend to pull and
+    // render that stored value.
     await scorecard.expectScorecardValue(
       SONARQUBE_METRICS.codeCoverage.title,
       "DangerousOutlinedIcon",
