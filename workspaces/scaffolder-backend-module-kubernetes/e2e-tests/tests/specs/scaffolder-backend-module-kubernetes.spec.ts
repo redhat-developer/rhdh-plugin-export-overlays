@@ -45,8 +45,7 @@ test.describe("Test Kubernetes Actions plugin", () => {
         63,
       );
     const templateTitle = "Create a kubernetes namespace";
-    // NFS app uses the scaffolder's default heading ("Create").
-    await uiHelper.verifyHeading("Create");
+    await uiHelper.verifyHeading("Templates");
     // Wait for the specific template card title to be visible (more specific than article,
     // avoids matching sidebar navigation which also contains template names)
     await expect(async () => {
