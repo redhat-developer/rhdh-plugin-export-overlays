@@ -332,7 +332,9 @@ package.json name to the same form, so one pattern is valid at both `install` an
 scope.
 
 On a schedule this runs as `.github/workflows/catalog-index-sanity.yaml` (04:00 UTC, plus
-`workflow_dispatch` with a `catalog_index_image` input for RC verification). The static,
+`workflow_dispatch` with a `catalog_index_image` input for RC verification), once per
+index: main's (`:next`) and each branch in that workflow's `RELEASE_BRANCHES`
+(`:X.Y`), each with the harness and exclusions of its own branch. The static,
 network-free half — refs that do not resolve, digest drift, fallback tags, a registry leak
 — is `scripts/validateCatalogIndex.py`, which runs on every index generation.
 
