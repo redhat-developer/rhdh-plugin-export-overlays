@@ -35,7 +35,7 @@ pytestmark = pytest.mark.skipif(
 
 BOT = "rhdh-test-bot"
 ARTIFACTS = (
-    "https://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/test-platform-results-public"
+    "https://gcs.ci.openshift.org/gcs/test-platform-results-public"
     "/pr-logs/pull/redhat-developer_rhdh-plugin-export-overlays/3241/job/1"
 )
 
@@ -50,6 +50,26 @@ def passing_comment(workspace, artifacts=ARTIFACTS):
 
 def coverage_url(artifacts=ARTIFACTS):
     return f"{artifacts}/artifacts/e2e-test-results/coverage/"
+
+
+def args_passing_comment(workspace, artifacts=ARTIFACTS):
+    """The passing comment in the header shape posted since
+    openshift/release#82960, where the workspace arrives as a `-w` argument."""
+    return passing_comment(workspace, artifacts).replace(
+        f"### ✅ Passed E2E Tests - `{workspace}`",
+        f"### ✅ Passed E2E Tests (-w {workspace})",
+    )
+
+
+def args_failing_comment(*workspaces):
+    """A failing report in the shape the bot posts today, naming one or more."""
+    flags = " ".join(f"-w {workspace}" for workspace in workspaces)
+    return f"### ❌ Failed E2E Tests ({flags})"
+
+
+def failing_comment(workspace):
+    """A failing report in the legacy backtick shape."""
+    return f"### ❌ Failed E2E Tests - `{workspace}`"
 
 
 # The head commit's timestamp and the comment's are what the staleness gate
@@ -221,6 +241,21 @@ def test_a_merged_prs_passing_comment_becomes_a_target():
     ]
 
 
+def test_a_comment_in_the_argument_header_shape_becomes_a_target():
+    """openshift/release#82960 changed the header from "E2E Tests - `<ws>`" to
+    "E2E Tests (-w <ws>)". Reading only the old shape left every publish with
+    nothing to do while the workflow reported success."""
+    out = resolve(
+        prs=[{"number": 3241, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": args_passing_comment("extensions")}
+        ],
+    )
+    assert out["targets"] == [
+        {"workspace": "extensions", "coverageUrl": coverage_url()}
+    ]
+
+
 def test_a_commit_with_no_merged_pr_publishes_nothing():
     """A direct push to main, or a commit that only appears in an open PR."""
     out = resolve(prs=[{"number": 9, "merged_at": None}])
@@ -266,6 +301,56 @@ def test_the_last_passing_comment_for_a_workspace_wins():
     ]
 
 
+def test_a_failure_in_the_argument_shape_retracts_an_argument_shape_pass():
+    """The fail-open the shape mismatch caused: once publishing read
+    argument-shape passes, an argument-shape failure that still returned null
+    could not retract them, so a red re-run published its superseded green
+    predecessor. No test covered this before because the failing side was only
+    ever exercised in the legacy shape."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": args_passing_comment("extensions")},
+            {"user": {"login": BOT}, "body": args_failing_comment("extensions")},
+        ],
+    )
+    assert out["targets"] == []
+    assert any("superseded" in m for m in out["warnings"])
+    assert not any("cannot retract anything" in m for m in out["warnings"])
+
+
+def test_a_combined_failure_retracts_every_workspace_it_names():
+    """A combined run produced one number across every workspace it named, so a
+    red one supersedes an earlier green for any of them. Retracting only the
+    first would publish the others from the superseded run."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": args_passing_comment("extensions")},
+            {"user": {"login": BOT}, "body": args_passing_comment("theme")},
+            {
+                "user": {"login": BOT},
+                "body": args_failing_comment("extensions", "theme"),
+            },
+        ],
+    )
+    assert out["targets"] == []
+    assert sum("superseded" in m for m in out["warnings"]) == 2
+
+
+def test_a_legacy_failure_still_retracts_a_legacy_pass():
+    """The shape that already worked has to keep working — comments from before
+    the header change are still on merged PRs."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": passing_comment("extensions")},
+            {"user": {"login": BOT}, "body": failing_comment("extensions")},
+        ],
+    )
+    assert out["targets"] == []
+
+
 def test_a_failed_run_produces_no_target_and_no_noise():
     """Most of the bot's comments on a PR are failures or reruns. Warning on
     each would bury the two refusals that mean the format has drifted."""
@@ -288,10 +373,16 @@ def test_a_failed_run_produces_no_target_and_no_noise():
         ("### ✅ Passed E2E Tests - `extensions`", "no-build-log"),
         (f"{passing_comment('extensions')}\n\n{passing_comment('theme')}", "multi-section"),
         (passing_comment("../etc"), "bad-workspace"),
+        (
+            args_passing_comment("extensions").replace(
+                "(-w extensions)", "(-w extensions -w theme)"
+            ),
+            "multi-workspace",
+        ),
     ],
 )
 def test_a_comment_that_cannot_be_read_is_warned_about(body, reason):
-    """These three mean something changed — the bot's format, or what it names.
+    """These four mean something changed — the bot's format, or what it names.
     Silence here is how a publish stops happening and nobody finds out."""
     out = resolve(
         prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
@@ -300,6 +391,69 @@ def test_a_comment_that_cannot_be_read_is_warned_about(body, reason):
     assert out["targets"] == []
     assert len(out["warnings"]) == 1
     assert reason in out["warnings"][0]
+
+
+def test_a_rewritten_argument_header_raises_the_drift_alarm():
+    """The header matching but its arguments not being `-w <ws>` pairs is the
+    failure this PR exists for, one rewording on. It must not be filed as the
+    ordinary multi-workspace outcome, and it must not pass silently either."""
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[
+            {"user": {"login": BOT}, "body": "### ✅ Passed E2E Tests (--workspace extensions)"}
+        ],
+    )
+    assert out["targets"] == []
+    assert any("unrecognised-args" in m for m in out["warnings"])
+    assert any("may have drifted" in m for m in out["warnings"])
+    assert any("format has probably changed" in m for m in out["warnings"])
+    assert not any("named several workspaces" in m for m in out["warnings"])
+
+
+def test_a_run_narrowed_by_another_flag_is_not_attributed():
+    """`(-w extensions --project foo)` ran a subset, so its coverage is not the
+    workspace's. Refused in either position of the flag."""
+    for header in (
+        "### ✅ Passed E2E Tests (-w extensions --project foo)",
+        "### ✅ Passed E2E Tests (--project foo -w extensions)",
+    ):
+        out = resolve(
+            prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+            comments=[{"user": {"login": BOT}, "body": header}],
+        )
+        assert out["targets"] == [], header
+        assert any("unrecognised-args" in m for m in out["warnings"]), header
+
+
+def test_a_multi_workspace_run_is_not_treated_as_format_drift():
+    """A run that tested several workspaces has one combined report and cannot
+    publish a single listing. That is an ordinary outcome; counting it as drift
+    would raise the alarm the module exists to keep meaningful."""
+    body = args_passing_comment("extensions").replace(
+        "(-w extensions)", "(-w extensions -w theme)"
+    )
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[{"user": {"login": BOT}, "body": body}],
+    )
+    assert out["targets"] == []
+    assert not any("matched no e2e result" in m for m in out["warnings"])
+
+
+def test_a_multi_workspace_run_is_warned_about_in_its_own_words():
+    """It is still reportable — it is the one shape a reader would expect to
+    publish. But the wording has to say what actually happened: the comment
+    format did not drift, the run simply covers several workspaces."""
+    body = args_passing_comment("extensions").replace(
+        "(-w extensions)", "(-w extensions -w theme)"
+    )
+    out = resolve(
+        prs=[{"number": 1, "merged_at": "2026-08-11T00:00:00Z"}],
+        comments=[{"user": {"login": BOT}, "body": body}],
+    )
+    assert len(out["warnings"]) == 1
+    assert "named several workspaces" in out["warnings"][0]
+    assert "may have drifted" not in out["warnings"][0]
 
 
 def test_nothing_to_publish_is_reported_rather_than_left_silent():
@@ -559,9 +713,9 @@ def test_a_stale_run_counts_as_the_parser_still_working():
 @pytest.mark.parametrize(
     "url",
     [
-        "https://gcsweb-ci.apps.attacker.example.com/gcs/x/artifacts/e2e-test-results/coverage/",
-        "https://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/x/artifacts/playwright-report/",
-        "http://gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/x/artifacts/e2e-test-results/coverage/",
+        "https://gcs.ci.attacker.example.com/gcs/x/artifacts/e2e-test-results/coverage/",
+        "https://gcs.ci.openshift.org/gcs/x/artifacts/playwright-report/",
+        "http://gcs.ci.openshift.org/gcs/x/artifacts/e2e-test-results/coverage/",
         "",
     ],
 )
@@ -583,6 +737,30 @@ def test_the_url_the_push_path_derives_is_accepted_by_the_dispatch_guard():
     out = resolve(
         event="workflow_dispatch",
         inputs={"workspace": "extensions", "coverage-url": coverage_url()},
+    )
+    assert out["error"] is None
+    assert out["targets"][0]["coverageUrl"] == coverage_url()
+
+
+@pytest.mark.parametrize(
+    "artifacts",
+    [
+        # The retired app.ci router host, which answers 503.
+        ARTIFACTS.replace(
+            "gcs.ci.openshift.org", "gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com"
+        ),
+        # The private bucket, which the vanity host 404s (file) or 303s
+        # (listing) — and the 303 is what `curl -sf` reads as success.
+        ARTIFACTS.replace("test-platform-results-public", "test-platform-results"),
+    ],
+)
+def test_a_dispatch_url_from_an_older_comment_is_normalised(artifacts):
+    """An operator pasting a link out of an older comment is the ordinary way a
+    manual backfill starts. Accepting it and handing the downloader a dead URL
+    is how a backfill reports success having published nothing."""
+    out = resolve(
+        event="workflow_dispatch",
+        inputs={"workspace": "extensions", "coverage-url": coverage_url(artifacts)},
     )
     assert out["error"] is None
     assert out["targets"][0]["coverageUrl"] == coverage_url()

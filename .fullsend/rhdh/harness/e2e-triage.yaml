@@ -22,7 +22,7 @@ policy: rhdh/policies/e2e-triage.yaml
 # Mirror every host in policies/e2e-triage.yaml's prow_artifacts block.
 security:
   sandbox_hooks:
-    ssrf_egress_allowlist: "storage.googleapis.com:443,prow.ci.openshift.org:443,gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com:443"
+    ssrf_egress_allowlist: "storage.googleapis.com:443,prow.ci.openshift.org:443,gcs.ci.openshift.org:443"
 
 role: triage
 slug: fullsend-ai-triage
