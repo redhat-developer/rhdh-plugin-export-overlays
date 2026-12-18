@@ -46,8 +46,8 @@ test.describe.serial("Bulk Import via Scaffolder Template", () => {
     );
   });
 
-  test.beforeEach(async ({ loginHelper, uiHelper }) => {
-    await signInForScaffolderTemplateTests(loginHelper, uiHelper);
+  test.beforeEach(async ({ page, loginHelper, uiHelper }) => {
+    await signInForScaffolderTemplateTests(page, loginHelper, uiHelper);
   });
 
   test.afterAll(async () => {
