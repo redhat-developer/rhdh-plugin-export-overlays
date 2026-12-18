@@ -125,7 +125,7 @@ When working with Pull Requests, use these comment commands on the PR (handled b
 | `/publish` | Build and publish test OCI artifacts |
 | `/smoketest` | Re-run smoke tests with the default branch-derived RHDH image (requires prior `/publish`) |
 | `/smoketest <tag>` | Re-run smoke tests with `quay.io/rhdh-community/rhdh:<tag>` (allowlisted tag formats, requires prior `/publish`) |
-| `/test <prow-job> <tag>` | Run that Helm e2e presubmit against `quay.io/rhdh-community/rhdh:<tag>` (same tag formats as `/smoketest`); the runner honours a tag from a writer posted within the last 6 hours and says so in the PR when it ignores one. Helm installs only |
+| `/test <prow-job> <tag>` | Run that Helm e2e presubmit against `quay.io/rhdh-community/rhdh:<tag>` (same tag formats as `/smoketest`); the runner honours a tag from a writer posted within the last 6 hours and states in the job log why it ignored one. Helm installs only |
 | `/update-versions` | Copy [`versions.json`](../versions.json) from the PR base branch onto the PR branch so it matches the release line |
 | `/update-commit` | Re-run automatic plugin repo ref discovery for that workspace and update the PR branch |
 
