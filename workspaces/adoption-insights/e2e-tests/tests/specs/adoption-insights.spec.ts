@@ -6,6 +6,7 @@ import {
 import type { BrowserContext, Page } from "@playwright/test";
 import {
   goToAdoptionInsights,
+  selectDateRangeToday,
   waitForPanelApiCalls,
   runInteractionTrackingSetup,
   TestHelper,
@@ -83,10 +84,23 @@ test.describe.serial("Test Adoption Insights", () => {
     });
 
     test("Active users panel shows the visitor", async () => {
+      // The poll below can take up to 90s, the default test timeout.
+      test.setTimeout(180_000);
       const panel = page.locator(".v5-MuiPaper-root", {
         hasText: "Active users",
       });
-      await expect(panel.locator(".recharts-surface")).toBeVisible();
+      // The backend writes events to the DB on its own batch interval, so
+      // the "Today" fetch from the previous test can return empty data even
+      // though the events are stored moments later. The page never fetches
+      // again on its own, so reload (which resets the range to the default
+      // "Last 28 days") and re-select "Today" until the chart renders.
+      await expect(async () => {
+        await Promise.all([waitForPanelApiCalls(page), page.reload()]);
+        await selectDateRangeToday(page);
+        await expect(panel.locator(".recharts-surface")).toBeVisible({
+          timeout: 5_000,
+        });
+      }).toPass({ timeout: 90_000, intervals: [5_000] });
       await expect(
         panel.getByText(
           /^Average peak active user count was \d+ per hour for this period\.$/,
