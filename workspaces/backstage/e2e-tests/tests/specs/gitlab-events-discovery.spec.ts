@@ -11,6 +11,11 @@ import {
 } from "../../support/gitlab/common-test-setup.js";
 
 test.describe.serial("GitLab Events - Discovery", () => {
+  test.skip(
+    !!process.env.E2E_NIGHTLY_MODE,
+    "[RHDHBUGS-4167](https://redhat.atlassian.net/browse/RHDHBUGS-4167): events-backend-module-gitlab is in default.packages.yaml but not yet in the next catalog index DPDY, so {{inherit}} cannot resolve",
+  );
+
   let testPrefix: string;
   let parentGroupPath: string;
   let parentGroupId: number;
