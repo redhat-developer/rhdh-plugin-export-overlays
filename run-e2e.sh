@@ -95,18 +95,36 @@ resolve_rhdh_image_from_pr_comment() {
         return 0
     }
     local match
+    # The newest "/test <job>" comment decides: with a tag it overrides the image,
+    # without a tag the chart image is used. This keeps a plain /test after a
+    # tagged one from silently reusing the older tag, and a re-run of the same
+    # job (no new comment) does not repeat a consumed override.
     match=$(printf '%s' "$comments" | jq -r --arg job "$job" '
         [ .[]
           | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-          | select((.body | test("\\A/test[ \\t]+" + $job + "[ \\t,]+[A-Za-z0-9._-]+[ \\t]*\\z")) and ((.body | contains("rhdh-e2e-image-consumed")) | not))
-          | { id, tag: (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t,]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) }
-        ] | last // empty | "\(.id) \(.tag)"' 2>/dev/null || true)
+          | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t,]+[A-Za-z0-9._-]+)?[ \\t]*\\z"))
+          | {
+              id,
+              tag: ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t,]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) catch "") // ""),
+              consumed: (.body | contains("rhdh-e2e-image-consumed"))
+            }
+        ] | last // empty | "\(.id)\t\(.tag)\t\(.consumed)"' 2>/dev/null || true)
     if [[ -z "$match" ]]; then
         return 0
     fi
-    local comment_id tag
-    comment_id="${match%% *}"
-    tag="${match#* }"
+    local comment_id tag consumed
+    comment_id="${match%%$'\t'*}"
+    local rest="${match#*$'\t'}"
+    tag="${rest%%$'\t'*}"
+    consumed="${rest#*$'\t'}"
+    if [[ -z "$tag" ]]; then
+        # Newest command has no tag: the job deploys the chart image.
+        return 0
+    fi
+    if [[ "$consumed" == "true" ]]; then
+        echo "[INFO] The newest /test ${job} command has no tag (previous override already used); using the chart image"
+        return 0
+    fi
     if [[ ! "$tag" =~ ^(pr-[0-9]+(-[0-9a-f]{7,40})?|next(-[0-9a-f]{7,40})?)$ ]]; then
         echo "[WARN] Ignoring the ${job} image tag with an unexpected format: ${tag}"
         return 0
