@@ -42,7 +42,7 @@ test.describe("RBAC plugin", () => {
     uiHelper: UIhelper;
     loginHelper: LoginHelper;
   }) {
-    rbacPO = new RbacPO(page, uiHelper);
+    rbacPO = new RbacPO(page, uiHelper, RBAC_DESCRIPTIVE_USERS.rbacAdmin);
     await loginAs(loginHelper, RBAC_DESCRIPTIVE_USERS.rbacAdmin);
     await rbacPO.navigateToRBACPage();
   }
@@ -639,6 +639,7 @@ test.describe("RBAC plugin", () => {
   });
 
   test.afterAll(async () => {
-    await cleanupRoles(RBAC_ROLES, apiToken);
+    // A failed `beforeAll` leaves no token; cleanup would only add 401 noise.
+    if (apiToken) await cleanupRoles(RBAC_ROLES, apiToken);
   });
 });

@@ -8,25 +8,79 @@ import {
   ROLES_PAGE_COMPONENTS,
   SEARCH_COMPONENTS,
 } from "./rbac-obj";
-import { UIhelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
+import {
+  LoginHelper,
+  UIhelper,
+} from "@red-hat-developer-hub/e2e-test-utils/helpers";
+import { RbacUser } from "../constants/users-and-groups";
+import { loginAs, SIGN_IN_HEADING } from "../utils/login";
 type PermissionPolicyType = "anyOf" | "not";
 
 export class RbacPO {
   private readonly page: Page;
   private readonly uiHelper: UIhelper;
+  private readonly user?: RbacUser;
 
-  constructor(page: Page, uiHelper: UIhelper) {
+  /**
+   * `user` is the account the page is signed in as. When given, a reload that
+   * lands on the sign-in page signs that user in again instead of failing.
+   */
+  constructor(page: Page, uiHelper: UIhelper, user?: RbacUser) {
     this.page = page;
     this.uiHelper = uiHelper;
+    this.user = user;
   }
 
   public async go(): Promise<void> {
     await this.page.goto("/rbac");
   }
 
-  public async navigateToRBACPage(timeout?: number) {
-    await this.go();
+  /**
+   * Opens the RBAC roles list through the sidebar. A `page.goto` right after
+   * login is a full reload that can stall before dynamic plugins load, so
+   * in-app moves stay client-side.
+   */
+  private async openRbacFromSidebar(): Promise<void> {
+    const administration = this.page.getByRole("button", {
+      name: "Administration",
+      exact: true,
+    });
+    if (
+      (await administration.isVisible().catch(() => false)) &&
+      (await administration.getAttribute("aria-expanded")) !== "true"
+    ) {
+      await administration.click();
+    }
+
+    await this.page
+      .getByRole("navigation", { name: "sidebar nav" })
+      .getByRole("link", { name: "RBAC" })
+      .click();
     await this.uiHelper.waitForLoad();
+  }
+
+  public async navigateToRBACPage(timeout?: number) {
+    // The `<nav>` container has no visible box of its own; check a link.
+    const sidebarVisible = await this.page
+      .getByRole("navigation", { name: "sidebar nav" })
+      .getByRole("link")
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (sidebarVisible) {
+      await this.openRbacFromSidebar();
+    } else {
+      await this.go();
+      await this.uiHelper.waitForLoad();
+      const signedOut = await this.page
+        .getByRole("heading", { name: SIGN_IN_HEADING })
+        .isVisible()
+        .catch(() => false);
+      if (signedOut && this.user) {
+        await loginAs(new LoginHelper(this.page), this.user);
+        await this.openRbacFromSidebar();
+      }
+    }
     await this.uiHelper.verifyHeading("RBAC", timeout);
   }
 
