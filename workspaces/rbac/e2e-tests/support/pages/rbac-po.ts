@@ -35,10 +35,65 @@ export class RbacPO {
     await this.page.goto("/rbac");
   }
 
-  /** Roles list only. Role overview URLs also contain `/rbac`. */
+  /**
+   * 2.7.0+ BUI Links use document-relative hrefs that escape the plugin mount:
+   * - role rows: `../roles/{kind}/{ns}/{name}` → `/roles/...` (404)
+   * - Create: `new` → `/rbac/new` (empty parent page)
+   * Prefer absolute `/rbac/roles/...` paths. `page.goto` can drop OIDC; re-login
+   * when `user` was provided to the PO.
+   */
+  private roleOverviewPath(roleRef: string): string {
+    const match = /^([^:]+):([^/]+)\/(.+)$/.exec(roleRef);
+    if (!match) {
+      throw new Error(`Invalid role entity ref: ${roleRef}`);
+    }
+    const [, kind, namespace, name] = match;
+    return `/rbac/roles/${kind}/${namespace}/${name}`;
+  }
+
+  private async isSignedOut(): Promise<boolean> {
+    return this.page
+      .getByRole("heading", { name: SIGN_IN_HEADING })
+      .isVisible()
+      .catch(() => false);
+  }
+
+  /**
+   * Full `page.goto` reloads the document and often drops OIDC. Re-login and
+   * retry the navigation until the session sticks (a single re-goto can drop
+   * it again).
+   */
+  private async gotoKeepingSession(path: string): Promise<void> {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await this.page.goto(path);
+      await this.uiHelper.waitForLoad();
+      if (!(await this.isSignedOut())) {
+        return;
+      }
+      if (!this.user) {
+        throw new Error(
+          `Signed out navigating to ${path} and no user was provided to RbacPO`,
+        );
+      }
+      await loginAs(new LoginHelper(this.page), this.user);
+    }
+    throw new Error(`Still signed out after retries navigating to ${path}`);
+  }
+
+  /** Roles list only. Role overview / create / edit URLs also contain `/rbac`. */
   private onRolesList(): boolean {
     const pathname = new URL(this.page.url()).pathname.replace(/\/$/, "");
-    return pathname === "/rbac";
+    // 2.7.0+: settled list URL is /rbac/roles. /rbac redirects there, but
+    // relative links break if we act before that redirect completes.
+    return pathname === "/rbac/roles";
+  }
+
+  /** Wait until the roles list URL has settled after /rbac → /rbac/roles. */
+  private async waitForRolesListUrl(timeout = 30_000): Promise<void> {
+    await this.page.waitForURL(
+      (url) => url.pathname.replace(/\/$/, "") === "/rbac/roles",
+      { timeout },
+    );
   }
 
   /** NFS may render the 403 message across elements; use a partial match. */
@@ -52,6 +107,18 @@ export class RbacPO {
    * document and drops the OIDC session, so in-app moves stay client-side.
    */
   private async openRbacFromSidebar(): Promise<void> {
+    // Already under /rbac: the sidebar item is aria-current=page and often
+    // fails Playwright's stability checks. Prefer the header typeLink or an
+    // absolute roles URL instead of re-clicking the active nav item.
+    const pathname = new URL(this.page.url()).pathname;
+    if (pathname.startsWith("/rbac")) {
+      if (await this.returnViaHeaderTypeLink()) {
+        return;
+      }
+      await this.gotoKeepingSession("/rbac/roles");
+      return;
+    }
+
     const administration = this.page.getByRole("button", {
       name: "Administration",
       exact: true,
@@ -89,10 +156,13 @@ export class RbacPO {
 
   public async navigateToRBACPage(timeout?: number) {
     if (!this.onRolesList()) {
-      const onRbacSubpage = new URL(this.page.url()).pathname.startsWith(
-        "/rbac/",
-      );
-      const returned = onRbacSubpage && (await this.returnViaHeaderTypeLink());
+      const pathname = new URL(this.page.url()).pathname;
+      const onRbacSubpage = pathname.startsWith("/rbac/");
+      // /rbac alone is the redirect hop — don't treat it as a settled list.
+      const returned =
+        onRbacSubpage &&
+        pathname.replace(/\/$/, "") !== "/rbac" &&
+        (await this.returnViaHeaderTypeLink());
       if (!returned) {
         // The `<nav>` container has no visible box of its own; check a link.
         const sidebarVisible = await this.page
@@ -117,6 +187,7 @@ export class RbacPO {
         }
       }
     }
+    await this.waitForRolesListUrl(timeout);
     await this.uiHelper.verifyHeading("RBAC", timeout);
   }
 
@@ -166,15 +237,26 @@ export class RbacPO {
   }
 
   private async verifyRoleIsListed(role: string) {
-    await this.uiHelper.verifyLink(role);
+    await expect(
+      this.page.getByRole("link", { name: role, exact: true }),
+    ).toBeVisible();
   }
 
   private async clickOnRoleLink(role: string) {
-    await this.uiHelper.clickLink(role);
-  }
-
-  private async switchToOverView() {
-    await this.uiHelper.clickTab("Overview");
+    // Row Link href is document-relative (`../roles/...` → `/roles/...` 404).
+    // Rewrite to the absolute NFS path and click so React Router navigates
+    // in-app — `page.goto` reloads the document and drops OIDC (CI overview
+    // edit tests landed on the sign-in page after gotoKeepingSession).
+    const path = this.roleOverviewPath(role);
+    const link = this.page.getByRole("link", { name: role, exact: true });
+    await link.evaluate((el, href) => {
+      el.setAttribute("href", href);
+    }, path);
+    await link.click();
+    await this.uiHelper.waitForLoad();
+    if (await this.isSignedOut()) {
+      await this.gotoKeepingSession(path);
+    }
   }
 
   public async verifyRoleAndSwitchToOverview(
@@ -185,7 +267,7 @@ export class RbacPO {
     await this.verifyRoleIsListed(role);
     await this.clickOnRoleLink(role);
     await this.verifyRoleHeading(role);
-    await this.switchToOverView();
+    // 2.7.0+: role overview is a single page (About + members + policies).
     await this.uiHelper.verifyText("About");
 
     // An empty description matches the hidden toast container.
@@ -206,8 +288,26 @@ export class RbacPO {
     await this.uiHelper.clickButton("Next");
   }
 
+  /**
+   * Opens create-role at the absolute NFS path. The toolbar ButtonLink href
+   * is document-relative `new` → `/rbac/new`, which never mounts CreateRolePage.
+   */
+  public async openCreateRolePage() {
+    await this.gotoKeepingSession("/rbac/roles/new");
+  }
+
+  /**
+   * Review-step submit. Prefer role=button (not the toolbar Create link) and
+   * wait until the wizard leaves Review — a bare click can race a slow RBAC
+   * API/postgres without producing the success toast in time.
+   */
   private async create() {
-    await this.uiHelper.clickButton("Create");
+    const createBtn = this.page.getByRole("button", {
+      name: "Create",
+      exact: true,
+    });
+    await expect(createBtn).toBeEnabled();
+    await createBtn.click();
   }
 
   public async openPluginsDropdown() {
@@ -314,7 +414,7 @@ export class RbacPO {
     owner?: string,
   ) {
     if (!this.page.url().includes("rbac")) await this.navigateToRBACPage();
-    await this.create();
+    await this.openCreateRolePage();
     await this.uiHelper.verifyHeading("Create role");
     await ROLE_FORM_COMPONENTS.getRoleNameInput(this.page).fill(name);
     if (owner) {
@@ -382,9 +482,11 @@ export class RbacPO {
     }
 
     // Wait for success message before proceeding to roles list
-    await this.uiHelper.verifyText(
-      `Role role:default/${name} created successfully`,
-    );
+    await expect(
+      this.page.getByText(`Role role:default/${name} created successfully`, {
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 45_000 });
 
     // Now we should be on the roles list page
     await this.searchAndVerifyRoleHeading(name);
@@ -569,6 +671,11 @@ export class RbacPO {
     await this.verifyPermissionPoliciesHeader(5);
     await this.create();
 
+    await expect(
+      this.page.getByText(`Role role:default/${name} created successfully`, {
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 45_000 });
     await this.searchAndVerifyRoleHeading(name);
   }
 

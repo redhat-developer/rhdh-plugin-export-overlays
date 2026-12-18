@@ -22,13 +22,18 @@ export class RolesPage {
   }
 
   //Depending on the version of the Backstage, it can be 'Permission Policies' or 'Accessible Plugins'
-  // Accepts either term
+  // Accepts either term. Source column landed in plugin-rbac 2.5.0.
+  // Nightly inherit mode may still load a pre-Source package — omit the column then.
   static getRolesListColumnsText() {
-    return [
+    const columns = [
       /^Name$/,
       /^Users and groups$/,
       /Permission Policies|Accessible plugins/,
     ];
+    if (!process.env.E2E_NIGHTLY_MODE) {
+      columns.splice(1, 0, /^Source$/);
+    }
+    return columns;
   }
 
   static getUsersAndGroupsListColumnsText() {
@@ -36,6 +41,7 @@ export class RolesPage {
   }
 
   static getPermissionPoliciesListColumnsText() {
-    return ["Plugin", "Permission", "Policies"];
+    // 2.7.0 RoleOverview PermissionsCard adds a Conditional column.
+    return ["Plugin", "Permission", "Policies", "Conditional"];
   }
 }
