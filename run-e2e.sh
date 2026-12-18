@@ -52,7 +52,10 @@ export RHDH_VERSION="${RHDH_VERSION:-next}"
 #
 # Prow ignores the trailing tag (its trigger ends with `($|\s.*)`) and does not
 # pass the comment to the job, so the job reads the tag from the PR comments
-# with the GitHub token it already has for result reporting.
+# with the GitHub token it already has for result reporting. The tag only
+# applies when the newest such command for this job is recent, comes from a user
+# with write access, and carries a valid tag; otherwise the chart image is used
+# and the PR gets a short note explaining why the tag was ignored.
 E2E_IMAGE_JOBS=(
     e2e-ocp-helm-nightly-pr-scoped
     e2e-ocp-operator-nightly-pr-scoped
@@ -61,6 +64,9 @@ E2E_IMAGE_JOBS=(
     e2e-ocp-operator
     e2e-ocp-helm
 )
+
+# How recent the `/test <job> <tag>` comment must be, in seconds (default 6h).
+E2E_IMAGE_WINDOW_SECONDS="${RHDH_E2E_IMAGE_WINDOW_SECONDS:-21600}"
 
 current_e2e_job() {
     local candidate
@@ -88,68 +94,86 @@ resolve_rhdh_image_from_pr_comment() {
         echo "[WARN] No GitHub token available; e2e image override is disabled"
         return 0
     fi
-    local comments_url="https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}/issues/${GIT_PR_NUMBER}/comments"
-    local comments
-    comments=$(curl -fsS -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" "${comments_url}?per_page=100") || {
-        echo "[WARN] Could not read PR comments; e2e image override is disabled"
-        return 0
-    }
-    local match
-    # Only comments that existed before this step started can have triggered it;
-    # anything posted later belongs to a newer run. The step start is the start
-    # time of PID 1 (the step entrypoint), which is after the cluster was claimed.
+
+    # Only comments that existed before this step started can have triggered it.
+    # The step start is PID 1's start time (the step entrypoint, after the
+    # cluster claim). If it cannot be determined, stay conservative: no override.
     local step_start
     step_start=$(ps -o lstart= -p 1 2>/dev/null | sed 's/^ *//;s/ *$//' | xargs -I{} date -d "{}" +%s 2>/dev/null || true)
     if [[ ! "${step_start:-}" =~ ^[0-9]+$ ]]; then
-        step_start=$(date +%s)
+        echo "[WARN] Could not determine the step start time; e2e image override is disabled"
+        return 0
     fi
 
-    # The newest "/test <job>" comment decides: with a tag it overrides the image,
-    # without a tag the chart image is used. This keeps a plain /test after a
-    # tagged one from silently reusing the older tag, and a re-run of the same
-    # job (no new comment) does not repeat a consumed override.
-    match=$(printf '%s' "$comments" | jq -r --arg job "$job" --argjson start "$step_start" '
+    local window="${E2E_IMAGE_WINDOW_SECONDS:-21600}"
+    local api="https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}"
+    local comments
+    comments=$(curl -fsS -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+        "${api}/issues/${GIT_PR_NUMBER}/comments?per_page=100") || {
+        echo "[WARN] Could not read PR comments; e2e image override is disabled"
+        return 0
+    }
+
+    # The newest exact command for this job decides. A newer command without a
+    # tag means the chart image, even if an older command carried a tag.
+    local match
+    match=$(printf '%s' "$comments" | jq -r --arg job "$job" '
         [ .[]
-          | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
-          | select((.created_at | fromdateiso8601) <= $start)
           | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t,]+[A-Za-z0-9._-]+)?[ \\t]*\\z"))
           | {
-              id,
-              tag: ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t,]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) catch "") // ""),
-              consumed: (.body | contains("rhdh-e2e-image-consumed"))
+              user: .user.login,
+              created: (.created_at | fromdateiso8601),
+              tag: ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t,]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) catch "") // "")
             }
-        ] | last // empty | "\(.id)\t\(.tag)\t\(.consumed)"' 2>/dev/null || true)
+        ] | last // empty | "\(.user)\t\(.created)\t\(.tag)"' 2>/dev/null || true)
     if [[ -z "$match" ]]; then
         return 0
     fi
-    local comment_id tag consumed
-    comment_id="${match%%$'\t'*}"
-    local rest="${match#*$'\t'}"
-    tag="${rest%%$'\t'*}"
-    consumed="${rest#*$'\t'}"
+
+    local author created tag
+    IFS=$'\t' read -r author created tag <<< "$match"
     if [[ -z "$tag" ]]; then
-        # Newest command has no tag: the job deploys the chart image.
+        # The newest command has no tag: deploy the chart image.
         return 0
     fi
-    if [[ "$consumed" == "true" ]]; then
-        echo "[INFO] The newest /test ${job} command has no tag (previous override already used); using the chart image"
+
+    post_e2e_note() {
+        curl -fsS -X POST -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+            -d "$(jq -nc --arg body "$1" '{body: $body}')" \
+            "${api}/issues/${GIT_PR_NUMBER}/comments" >/dev/null \
+            || echo "[WARN] Could not post the e2e image note"
+    }
+
+    # Prow itself only lets writers trigger jobs; mirror that here instead of
+    # trusting author_association (an org member may have read-only access).
+    local permission
+    permission=$(curl -fsS -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+        "${api}/collaborators/${author}/permission" 2>/dev/null | jq -r '.permission // empty' 2>/dev/null || true)
+    case "$permission" in
+        admin | write) ;;
+        *)
+            echo "[WARN] Ignoring the ${job} image tag from ${author} (permission: ${permission:-unknown})"
+            return 0
+            ;;
+    esac
+
+    if (( created > step_start )); then
+        echo "[WARN] Ignoring the ${job} image tag (comment posted after the step started)"
+        return 0
+    fi
+    if (( created < step_start - window )); then
+        post_e2e_note "The \`/test ${job} ${tag}\` command is older than $((window / 3600))h, so its image tag was ignored. Using the chart image; rerun the command to override it."
+        echo "[WARN] Ignoring the ${job} image tag (comment is too old)"
         return 0
     fi
     if [[ ! "$tag" =~ ^(pr-[0-9]+(-[0-9a-f]{7,40})?|next(-[0-9a-f]{7,40})?)$ ]]; then
+        post_e2e_note "The \`/test ${job} ${tag}\` command has an unsupported image tag, so it was ignored. Allowed: \`pr-<digits>\`, \`pr-<digits>-<hash>\`, \`next\`, \`next-<hash>\`."
         echo "[WARN] Ignoring the ${job} image tag with an unexpected format: ${tag}"
         return 0
     fi
+
     export RHDH_IMAGE="quay.io/rhdh-community/rhdh:${tag}"
     echo "[INFO] Using RHDH image from the /test ${job} comment: ${RHDH_IMAGE}"
-    local body new_body
-    body=$(printf '%s' "$comments" | jq -r --argjson id "$comment_id" '.[] | select(.id == $id) | .body')
-    new_body="${body}
-
-<!-- rhdh-e2e-image-consumed -->"
-    curl -fsS -X PATCH -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
-        -d "$(jq -n --arg body "$new_body" '{body: $body}')" \
-        "https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}/issues/comments/${comment_id}" >/dev/null \
-        || echo "[WARN] Could not mark the /test ${job} comment as consumed"
 }
 resolve_rhdh_image_from_pr_comment
 
