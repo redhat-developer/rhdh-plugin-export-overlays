@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/redhat-developer/rhdh-plugins/refs/heads/main/workspaces/extensions/json-schema/plugins.json
+apiVersion: extensions.backstage.io/v1alpha1
+kind: Plugin
+metadata:
+  name: rbac-mcp-extras
+  namespace: rhdh
+  title: RBAC MCP Extras
+  description: |
+    Adds tools for inspecting and managing Red Hat Developer Hub roles,
+    permission rules, and conditional policies through MCP.
+  annotations:
+    extensions.backstage.io/pre-installed: 'true'
+  tags:
+    - mcp
+    - rbac
+  links:
+    - title: Homepage
+      url: https://red.ht/rhdh
+    - title: Report issues
+      url: https://issues.redhat.com/browse/RHDHBUGS
+    - title: Configuration and action reference
+      url: https://github.com/redhat-developer/rhdh-plugins/tree/main/workspaces/mcp-integrations/plugins/rbac-mcp-extras
+spec:
+  author: Red Hat
+  support:
+    provider: Red Hat
+    level: dev-preview
+  lifecycle: active
+  publisher: Red Hat
+  categories:
+    - Security
+  highlights:
+    - Inspect roles, memberships, permission definitions, and conditional rules.
+    - Manage roles, permission rules, and conditional policies through MCP.
+    - Enforce the caller's existing RBAC permissions when an action runs.
+  description: |
+    RBAC MCP Extras exposes Red Hat Developer Hub role-based access control
+    operations to MCP clients. The RBAC backend checks the caller's permissions
+    on each invocation. Write actions require an authorized user principal,
+    and successful writes take effect immediately.
+
+    ## Installation
+
+    Enable the MCP Actions Backend and the RBAC backend, then install RBAC
+    MCP Extras from the Extensions Marketplace. Add `rbac-mcp-extras` to
+    `backend.actions.pluginSources` in your app configuration alongside any
+    action sources already enabled.
+
+    See the [configuration and action reference](https://github.com/redhat-developer/rhdh-plugins/tree/main/workspaces/mcp-integrations/plugins/rbac-mcp-extras)
+    for the supported RBAC version, required permissions, and usage examples.
+  packages:
+    - rhdh-bsp-rbac-mcp-extras
