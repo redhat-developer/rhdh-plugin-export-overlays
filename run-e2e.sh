@@ -154,30 +154,34 @@ resolve_rhdh_image_from_pr_comment() {
             return 0
         fi
 
-        # Commands are classified as plain, tagged, or malformed. A trailing
-        # CRLF or extra tokens cannot hide a command: a malformed newest
-        # command still blocks an older tag. Edited comments are skipped:
-        # Prow triggers on creation, so the current body may differ.
+        # Commands are recognized on any standalone line (Prow triggers on
+        # the same lines with its `(?m)` regex). The last matching line in a
+        # comment decides, so a prose comment ending with a plain reset
+        # correctly clears an older tag. A malformed newest line still
+        # blocks older tags. Edited comments are skipped: Prow triggers on
+        # creation, so the current body may differ.
         candidates+="${candidates:+$'\n'}$(printf '%s' "$raw" | jq -r \
             --arg job "$job" --argjson start "$step_start" --argjson win "$window" '
             .[]
             | select((.updated_at // .created_at) == .created_at)
             | select((.created_at | fromdateiso8601) <= $start)
             | select((.created_at | fromdateiso8601) >= ($start - $win))
-            | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t\\r\\n]|\\z)"))
+            | (.body | split("\n") | map(select(test("^/test[ \\t]+" + $job + "([ \\t\\r]|$)")))) as $cmds
+            | select($cmds | length > 0)
+            | ($cmds | last) as $cmd
             | {
                 id,
                 author: .user.login,
                 created: (.created_at | fromdateiso8601),
                 kind: (
-                  if (.body | test("\\A/test[ \\t]+" + $job + "[ \\t\\r\\n]*\\z")) then "plain"
-                  elif (.body | test("\\A/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r\\n]*\\z")) then "tagged"
+                  if ($cmd | test("^/test[ \\t]+" + $job + "[ \\t\\r]*$")) then "plain"
+                  elif ($cmd | test("^/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r]*$")) then "tagged"
                   else "malformed"
                   end
                 ),
                 tag: (
-                  if (.body | test("\\A/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r\\n]*\\z"))
-                  then ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t]+(?<tag>\\S+)[ \\t\\r\\n]*\\z").tag) catch "") // "")
+                  if ($cmd | test("^/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r]*$"))
+                  then ((try ($cmd | capture("^/test[ \\t]+" + $job + "[ \\t]+(?<tag>\\S+)[ \\t\\r]*$").tag) catch "") // "")
                   else ""
                   end
                 )
