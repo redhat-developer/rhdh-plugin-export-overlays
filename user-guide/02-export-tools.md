@@ -117,6 +117,7 @@ When working with Pull Requests, use these comment commands on the PR (handled b
 
 **Requirements (all commands in this section):**
 
+- You need **write access** to the repository. If you don't have it, the bot replies with an error and runs nothing. Ask a maintainer to comment the command on your PR.
 - The PR must touch **exactly one** workspace (files under `workspaces/<name>/...`), or the head branch must match `workspaces/release-*__<name>` so the workspace can be inferred.
 - Use **one** slash command per comment (multiple commands in one comment are rejected).
 
@@ -132,7 +133,7 @@ Use `/update-versions` when CI reports that `versions.json` on your PR does not 
 
 ### What `/publish` Does
 
-1. Checks out the overlay branch
+1. Checks out the PR's head commit
 2. Clones the source repository at the specified `repo-ref`
 3. Applies any patches from `patches/`
 4. Installs dependencies
