@@ -95,13 +95,23 @@ resolve_rhdh_image_from_pr_comment() {
         return 0
     }
     local match
+    # Only comments that existed before this step started can have triggered it;
+    # anything posted later belongs to a newer run. The step start is the start
+    # time of PID 1 (the step entrypoint), which is after the cluster was claimed.
+    local step_start
+    step_start=$(ps -o lstart= -p 1 2>/dev/null | sed 's/^ *//;s/ *$//' | xargs -I{} date -d "{}" +%s 2>/dev/null || true)
+    if [[ ! "${step_start:-}" =~ ^[0-9]+$ ]]; then
+        step_start=$(date +%s)
+    fi
+
     # The newest "/test <job>" comment decides: with a tag it overrides the image,
     # without a tag the chart image is used. This keeps a plain /test after a
     # tagged one from silently reusing the older tag, and a re-run of the same
     # job (no new comment) does not repeat a consumed override.
-    match=$(printf '%s' "$comments" | jq -r --arg job "$job" '
+    match=$(printf '%s' "$comments" | jq -r --arg job "$job" --argjson start "$step_start" '
         [ .[]
           | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+          | select((.created_at | fromdateiso8601) <= $start)
           | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t,]+[A-Za-z0-9._-]+)?[ \\t]*\\z"))
           | {
               id,
