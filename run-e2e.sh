@@ -52,16 +52,13 @@ export RHDH_VERSION="${RHDH_VERSION:-next}"
 #
 # Prow ignores the trailing tag (its trigger ends with `($|\s.*)`) and does not
 # pass the comment to the job, so the job reads the tag from the PR comments
-# with the GitHub token it already has for result reporting. The tag only
-# applies when the newest such command for this job is recent, comes from a user
-# with write access, and carries a valid tag; otherwise the chart image is used
-# and the PR gets a short note explaining why the tag was ignored.
+# with the GitHub token it already has for result reporting. This is a
+# best-effort preference: only a writer's recent comment counts, and the job
+# reports the image it actually deployed. Helm installs only — the operator
+# install takes its image from the Backstage CR.
 E2E_IMAGE_JOBS=(
     e2e-ocp-helm-nightly-pr-scoped
-    e2e-ocp-operator-nightly-pr-scoped
     e2e-ocp-helm-nightly
-    e2e-ocp-operator-nightly
-    e2e-ocp-operator
     e2e-ocp-helm
 )
 
@@ -79,101 +76,139 @@ current_e2e_job() {
     return 1
 }
 
+pr_number_from_job_spec() {
+    [[ -n "${JOB_SPEC:-}" ]] || return 1
+    local number
+    number=$(printf '%s' "${JOB_SPEC}" | jq -r '.refs.pulls[0].number // empty' 2>/dev/null || true)
+    [[ -n "${number}" ]] && printf '%s' "${number}"
+}
+
 resolve_rhdh_image_from_pr_comment() {
     if [[ -n "${RHDH_IMAGE:-}" ]]; then
         echo "[INFO] RHDH_IMAGE already set: ${RHDH_IMAGE}"
         return 0
     fi
-    if [[ -z "${GIT_PR_NUMBER:-}" || -z "${GITHUB_ORG_NAME:-}" || -z "${GITHUB_REPOSITORY_NAME:-}" ]]; then
-        return 0
-    fi
     local job
     job=$(current_e2e_job) || return 0
+
+    # `GIT_PR_NUMBER` only exists for the pr-check flow (it selects PR-built
+    # plugin images), so take the PR identity from JOB_SPEC for the nightly
+    # variants too.
+    local pr_number="${GIT_PR_NUMBER:-}"
+    if [[ -z "${pr_number}" ]]; then
+        pr_number=$(pr_number_from_job_spec) || pr_number=""
+    fi
+    if [[ -z "${pr_number}" || -z "${GITHUB_ORG_NAME:-}" || -z "${GITHUB_REPOSITORY_NAME:-}" ]]; then
+        return 0
+    fi
+
     local token="${VAULT_GITHUB_TEST_REPORTER_TOKEN:-${GITHUB_TOKEN:-}}"
     if [[ -z "$token" ]]; then
         echo "[WARN] No GitHub token available; e2e image override is disabled"
         return 0
     fi
 
-    # Only comments that existed before this step started can have triggered it.
-    # The step start is PID 1's start time (the step entrypoint, after the
-    # cluster claim). If it cannot be determined, stay conservative: no override.
+    # Only comments that existed before this step started can have triggered it,
+    # so a command posted later belongs to a newer run. The step start is PID 1's
+    # start time (after the cluster claim). If it cannot be determined, stay
+    # conservative and use the chart image.
     local step_start
-    step_start=$(ps -o lstart= -p 1 2>/dev/null | sed 's/^ *//;s/ *$//' | xargs -I{} date -d "{}" +%s 2>/dev/null || true)
+    step_start=$(LC_ALL=C ps -o lstart= -p 1 2>/dev/null | sed 's/^ *//;s/ *$//' | xargs -I{} env LC_ALL=C date -d "{}" +%s 2>/dev/null || true)
     if [[ ! "${step_start:-}" =~ ^[0-9]+$ ]]; then
         echo "[WARN] Could not determine the step start time; e2e image override is disabled"
         return 0
     fi
 
     local window="${E2E_IMAGE_WINDOW_SECONDS:-21600}"
+    if [[ ! "${window}" =~ ^[0-9]+$ ]]; then
+        window=21600
+    fi
+
     local api="https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}"
     local comments
-    comments=$(curl -fsS -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
-        "${api}/issues/${GIT_PR_NUMBER}/comments?per_page=100") || {
+    if ! comments=$(curl -fsS --max-time 30 \
+        -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+        "${api}/issues/${pr_number}/comments?per_page=100&sort=created&direction=desc"); then
         echo "[WARN] Could not read PR comments; e2e image override is disabled"
         return 0
+    fi
+    if ! printf '%s' "$comments" | jq -e 'type == "array"' >/dev/null 2>&1; then
+        echo "[WARN] Unexpected GitHub comments response; e2e image override is disabled"
+        return 0
+    fi
+
+    # Newest first (the query is sorted desc). Edited comments are skipped: Prow
+    # triggers on creation, so the current body may differ from the trigger.
+    local candidates
+    candidates=$(printf '%s' "$comments" | jq -r --arg job "$job" --argjson start "$step_start" '
+        .[]
+        | select((.updated_at // .created_at) == .created_at)
+        | select((.created_at | fromdateiso8601) <= $start)
+        | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t]+[A-Za-z0-9._-]+)?[ \\t]*\\z"))
+        | {
+            author: .user.login,
+            created: (.created_at | fromdateiso8601),
+            tag: ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) catch "") // "")
+          }
+        | "\(.author)\t\(.created)\t\(.tag)"' 2>/dev/null || true)
+    if [[ -z "$candidates" ]]; then
+        return 0
+    fi
+
+    comment_author_can_write() {
+        local permission
+        permission=$(curl -fsS --max-time 30 -H "Authorization: Bearer ${token}" \
+            -H "Accept: application/vnd.github+json" \
+            "${api}/collaborators/$1/permission" 2>/dev/null | jq -r '.permission // empty' 2>/dev/null || true)
+        case "$permission" in
+            admin | write) return 0 ;;
+            *)
+                echo "[WARN] Ignoring the ${job} image preference from $1 (permission: ${permission:-unknown})"
+                return 1
+                ;;
+        esac
     }
 
-    # The newest exact command for this job decides. A newer command without a
-    # tag means the chart image, even if an older command carried a tag.
-    local match
-    match=$(printf '%s' "$comments" | jq -r --arg job "$job" '
-        [ .[]
-          | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t,]+[A-Za-z0-9._-]+)?[ \\t]*\\z"))
-          | {
-              user: .user.login,
-              created: (.created_at | fromdateiso8601),
-              tag: ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t,]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) catch "") // "")
-            }
-        ] | last // empty | "\(.user)\t\(.created)\t\(.tag)"' 2>/dev/null || true)
-    if [[ -z "$match" ]]; then
-        return 0
-    fi
-
-    local author created tag
-    IFS=$'\t' read -r author created tag <<< "$match"
-    if [[ -z "$tag" ]]; then
-        # The newest command has no tag: deploy the chart image.
-        return 0
-    fi
-
     post_e2e_note() {
-        curl -fsS -X POST -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+        curl -fsS --max-time 30 -X POST -H "Authorization: Bearer ${token}" \
+            -H "Accept: application/vnd.github+json" \
             -d "$(jq -nc --arg body "$1" '{body: $body}')" \
-            "${api}/issues/${GIT_PR_NUMBER}/comments" >/dev/null \
+            "${api}/issues/${pr_number}/comments" >/dev/null \
             || echo "[WARN] Could not post the e2e image note"
     }
 
-    # Prow itself only lets writers trigger jobs; mirror that here instead of
-    # trusting author_association (an org member may have read-only access).
-    local permission
-    permission=$(curl -fsS -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
-        "${api}/collaborators/${author}/permission" 2>/dev/null | jq -r '.permission // empty' 2>/dev/null || true)
-    case "$permission" in
-        admin | write) ;;
-        *)
-            echo "[WARN] Ignoring the ${job} image tag from ${author} (permission: ${permission:-unknown})"
+    # The newest command from a writer decides; read-only comments (including
+    # plain resets) are ignored so they cannot suppress or replace a tag.
+    local author created tag checked=0
+    while IFS=$'\t' read -r author created tag; do
+        [[ -z "${author}" ]] && continue
+        checked=$((checked + 1))
+        if (( checked > 5 )); then
+            break
+        fi
+        if ! comment_author_can_write "${author}"; then
+            continue
+        fi
+        if [[ -z "${tag}" ]]; then
+            # The newest command from a writer has no tag: chart image.
             return 0
-            ;;
-    esac
+        fi
+        if (( created < step_start - window )); then
+            post_e2e_note "The \`/test ${job} ${tag}\` command is older than $((window / 3600))h, so its image tag was ignored. Using the chart image; rerun the command to override it."
+            echo "[WARN] Ignoring the ${job} image tag (comment is too old)"
+            return 0
+        fi
+        if [[ ! "${tag}" =~ ^(pr-[0-9]+(-[0-9a-f]{7,40})?|next(-[0-9]+\.[0-9]+-[0-9a-f]{7,40}|-[0-9a-f]{7,40})?)$ ]]; then
+            post_e2e_note "The \`/test ${job} ${tag}\` command has an unsupported image tag, so it was ignored. Allowed: \`pr-<digits>\`, \`pr-<digits>-<hash>\`, \`next\`, \`next-<hash>\`."
+            echo "[WARN] Ignoring the ${job} image tag with an unexpected format: ${tag}"
+            return 0
+        fi
+        export RHDH_IMAGE="quay.io/rhdh-community/rhdh:${tag}"
+        echo "[INFO] Using RHDH image from the /test ${job} comment by ${author}: ${RHDH_IMAGE}"
+        return 0
+    done <<< "${candidates}"
 
-    if (( created > step_start )); then
-        echo "[WARN] Ignoring the ${job} image tag (comment posted after the step started)"
-        return 0
-    fi
-    if (( created < step_start - window )); then
-        post_e2e_note "The \`/test ${job} ${tag}\` command is older than $((window / 3600))h, so its image tag was ignored. Using the chart image; rerun the command to override it."
-        echo "[WARN] Ignoring the ${job} image tag (comment is too old)"
-        return 0
-    fi
-    if [[ ! "$tag" =~ ^(pr-[0-9]+(-[0-9a-f]{7,40})?|next(-[0-9a-f]{7,40})?)$ ]]; then
-        post_e2e_note "The \`/test ${job} ${tag}\` command has an unsupported image tag, so it was ignored. Allowed: \`pr-<digits>\`, \`pr-<digits>-<hash>\`, \`next\`, \`next-<hash>\`."
-        echo "[WARN] Ignoring the ${job} image tag with an unexpected format: ${tag}"
-        return 0
-    fi
-
-    export RHDH_IMAGE="quay.io/rhdh-community/rhdh:${tag}"
-    echo "[INFO] Using RHDH image from the /test ${job} comment: ${RHDH_IMAGE}"
+    return 0
 }
 resolve_rhdh_image_from_pr_comment
 
