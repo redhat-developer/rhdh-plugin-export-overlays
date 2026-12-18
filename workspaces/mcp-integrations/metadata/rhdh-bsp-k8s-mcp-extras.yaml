@@ -33,6 +33,6 @@ spec:
           actions:
             pluginSources:
               - 'kubernetes-mcp-extras'
-              - 'scaffolder-mcp-extras'
-              - 'software-catalog-mcp-extras'
+              - 'scaffolder'
+              - 'catalog'
               - 'techdocs-mcp-extras'
