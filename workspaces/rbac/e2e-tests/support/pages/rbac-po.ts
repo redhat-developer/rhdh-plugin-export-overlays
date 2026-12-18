@@ -38,7 +38,8 @@ export class RbacPO {
   /** Roles list only. Role overview URLs also contain `/rbac`. */
   private onRolesList(): boolean {
     const pathname = new URL(this.page.url()).pathname.replace(/\/$/, "");
-    return pathname === "/rbac";
+    // 3.0.0+: list lives at /rbac/roles; /rbac redirects there.
+    return pathname === "/rbac" || pathname === "/rbac/roles";
   }
 
   /** NFS may render the 403 message across elements; use a partial match. */
@@ -207,7 +208,7 @@ export class RbacPO {
   }
 
   private async create() {
-    await this.uiHelper.clickButton("Create");
+    await this.page.getByRole('button', { name: 'Create', exact: true });
   }
 
   public async openPluginsDropdown() {
