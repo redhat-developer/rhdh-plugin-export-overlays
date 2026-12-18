@@ -46,6 +46,85 @@ cd "$SCRIPT_DIR"
 export INSTALLATION_METHOD="${INSTALLATION_METHOD:-helm}" # "helm" or "operator"
 export RHDH_VERSION="${RHDH_VERSION:-next}"
 
+# Optional RHDH image override, requested from the PR with an extra tag on the
+# job's own Prow command: `/test <prow-job> <tag>`, for example
+# `/test e2e-ocp-helm pr-5699-be9a90d5`.
+#
+# Prow ignores the trailing tag (its trigger ends with `($|\s.*)`) and does not
+# pass the comment to the job, so the job reads the tag from the PR comments
+# with the GitHub token it already has for result reporting.
+E2E_IMAGE_JOBS=(
+    e2e-ocp-helm-nightly-pr-scoped
+    e2e-ocp-operator-nightly-pr-scoped
+    e2e-ocp-helm-nightly
+    e2e-ocp-operator-nightly
+    e2e-ocp-operator
+    e2e-ocp-helm
+)
+
+current_e2e_job() {
+    local candidate
+    for candidate in "${E2E_IMAGE_JOBS[@]}"; do
+        if [[ "${JOB_NAME:-}" == *"${candidate}" ]]; then
+            printf '%s' "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+resolve_rhdh_image_from_pr_comment() {
+    if [[ -n "${RHDH_IMAGE:-}" ]]; then
+        echo "[INFO] RHDH_IMAGE already set: ${RHDH_IMAGE}"
+        return 0
+    fi
+    if [[ -z "${GIT_PR_NUMBER:-}" || -z "${GITHUB_ORG_NAME:-}" || -z "${GITHUB_REPOSITORY_NAME:-}" ]]; then
+        return 0
+    fi
+    local job
+    job=$(current_e2e_job) || return 0
+    local token="${VAULT_GITHUB_TEST_REPORTER_TOKEN:-${GITHUB_TOKEN:-}}"
+    if [[ -z "$token" ]]; then
+        echo "[WARN] No GitHub token available; e2e image override is disabled"
+        return 0
+    fi
+    local comments_url="https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}/issues/${GIT_PR_NUMBER}/comments"
+    local comments
+    comments=$(curl -fsS -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" "${comments_url}?per_page=100") || {
+        echo "[WARN] Could not read PR comments; e2e image override is disabled"
+        return 0
+    }
+    local match
+    match=$(printf '%s' "$comments" | jq -r --arg job "$job" '
+        [ .[]
+          | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")
+          | select((.body | test("\\A/test[ \\t]+" + $job + "[ \\t,]+[A-Za-z0-9._-]+[ \\t]*\\z")) and ((.body | contains("rhdh-e2e-image-consumed")) | not))
+          | { id, tag: (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t,]+(?<tag>[A-Za-z0-9._-]+)[ \\t]*\\z").tag) }
+        ] | last // empty | "\(.id) \(.tag)"' 2>/dev/null || true)
+    if [[ -z "$match" ]]; then
+        return 0
+    fi
+    local comment_id tag
+    comment_id="${match%% *}"
+    tag="${match#* }"
+    if [[ ! "$tag" =~ ^(pr-[0-9]+(-[0-9a-f]{7,40})?|next(-[0-9a-f]{7,40})?)$ ]]; then
+        echo "[WARN] Ignoring the ${job} image tag with an unexpected format: ${tag}"
+        return 0
+    fi
+    export RHDH_IMAGE="quay.io/rhdh-community/rhdh:${tag}"
+    echo "[INFO] Using RHDH image from the /test ${job} comment: ${RHDH_IMAGE}"
+    local body new_body
+    body=$(printf '%s' "$comments" | jq -r --argjson id "$comment_id" '.[] | select(.id == $id) | .body')
+    new_body="${body}
+
+<!-- rhdh-e2e-image-consumed -->"
+    curl -fsS -X PATCH -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+        -d "$(jq -n --arg body "$new_body" '{body: $body}')" \
+        "https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}/issues/comments/${comment_id}" >/dev/null \
+        || echo "[WARN] Could not mark the /test ${job} comment as consumed"
+}
+resolve_rhdh_image_from_pr_comment
+
 # Playwright
 export CI="${CI:-true}"                                  # Enables CI mode (forbidOnly, teardown)
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.59.1}"       # @playwright/test version to pin
