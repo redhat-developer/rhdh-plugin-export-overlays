@@ -142,7 +142,7 @@ resolve_rhdh_image_from_pr_comment() {
 
     local api="https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}"
     local page=1 raw count candidates=""
-    while (( page <= 10 )); do
+    while :; do
         if ! raw=$(curl -fsS --max-time 30 \
             -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
             "${api}/issues/${pr_number}/comments?per_page=100&page=${page}&since=${since_iso}"); then
@@ -154,29 +154,45 @@ resolve_rhdh_image_from_pr_comment() {
             return 0
         fi
 
-        # Edited comments are skipped: Prow triggers on creation, so the current
-        # body may differ from the trigger. A command's tag token is captured
-        # as-is and validated afterwards, so an odd tag cannot hide the command.
+        # Commands are classified as plain, tagged, or malformed. A trailing
+        # CRLF or extra tokens cannot hide a command: a malformed newest
+        # command still blocks an older tag. Edited comments are skipped:
+        # Prow triggers on creation, so the current body may differ.
         candidates+="${candidates:+$'\n'}$(printf '%s' "$raw" | jq -r \
             --arg job "$job" --argjson start "$step_start" --argjson win "$window" '
             .[]
             | select((.updated_at // .created_at) == .created_at)
             | select((.created_at | fromdateiso8601) <= $start)
             | select((.created_at | fromdateiso8601) >= ($start - $win))
-            | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t]+\\S+)?[ \\t]*\\z"))
+            | select(.body | test("\\A/test[ \\t]+" + $job + "([ \\t\\r\\n]|\\z)"))
             | {
                 id,
                 author: .user.login,
                 created: (.created_at | fromdateiso8601),
-                tag: ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t]+(?<tag>\\S+)[ \\t]*\\z").tag) catch "") // "")
+                kind: (
+                  if (.body | test("\\A/test[ \\t]+" + $job + "[ \\t\\r\\n]*\\z")) then "plain"
+                  elif (.body | test("\\A/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r\\n]*\\z")) then "tagged"
+                  else "malformed"
+                  end
+                ),
+                tag: (
+                  if (.body | test("\\A/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r\\n]*\\z"))
+                  then ((try (.body | capture("\\A/test[ \\t]+" + $job + "[ \\t]+(?<tag>\\S+)[ \\t\\r\\n]*\\z").tag) catch "") // "")
+                  else ""
+                  end
+                )
               }
-            | "\(.id)\t\(.author)\t\(.created)\t\(.tag)"' 2>/dev/null || true)"
+            | "\(.id)\t\(.author)\t\(.created)\t\(.kind)\t\(.tag)"' 2>/dev/null || true)"
 
         count=$(printf '%s' "$raw" | jq 'length' 2>/dev/null || echo 0)
         if (( count < 100 )); then
             break
         fi
         page=$((page + 1))
+        if (( page > 10 )); then
+            echo "[WARN] More than 10 pages of recent PR comments; e2e image override is disabled"
+            return 0
+        fi
     done
     if [[ -z "${candidates}" ]]; then
         return 0
@@ -199,8 +215,8 @@ resolve_rhdh_image_from_pr_comment() {
 
     # Newest command from a writer decides; read-only commands (including plain
     # resets) are ignored so they cannot suppress or replace a writer's tag.
-    local id author created tag status
-    while IFS=$'\t' read -r id author _ tag; do
+    local id author _ kind tag status
+    while IFS=$'\t' read -r id author _ kind tag; do
         [[ -z "${author}" ]] && continue
         status=$(comment_author_permission "${author}")
         if [[ "$status" == "error" ]]; then
@@ -211,7 +227,11 @@ resolve_rhdh_image_from_pr_comment() {
             echo "[WARN] Ignoring the ${job} image preference from ${author} (no write access)"
             continue
         fi
-        if [[ -z "${tag}" ]]; then
+        if [[ "${kind}" == "malformed" ]]; then
+            echo "[WARN] The newest /test ${job} command from ${author} is malformed; using the chart image"
+            return 0
+        fi
+        if [[ "${kind}" == "plain" || -z "${tag}" ]]; then
             echo "[INFO] e2e image override: the newest writer's /test ${job} command has no tag; using the chart image"
             return 0
         fi
