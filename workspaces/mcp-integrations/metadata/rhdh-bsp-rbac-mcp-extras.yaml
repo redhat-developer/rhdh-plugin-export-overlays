@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/redhat-developer/rhdh-plugins/refs/heads/main/workspaces/extensions/json-schema/packages.json
+apiVersion: extensions.backstage.io/v1alpha1
+kind: Package
+metadata:
+  name: rhdh-bsp-rbac-mcp-extras
+  namespace: rhdh
+  title: '@red-hat-developer-hub/backstage-plugin-rbac-mcp-extras'
+  links:
+    - title: Homepage
+      url: https://red.ht/rhdh
+    - title: Report issues
+      url: https://issues.redhat.com/browse/RHDHBUGS
+    - title: Source Code
+      url: https://github.com/redhat-developer/rhdh-plugins/tree/main/workspaces/mcp-integrations/plugins/rbac-mcp-extras
+  annotations:
+    backstage.io/source-location: url:https://github.com/redhat-developer/rhdh-plugins/tree/main/workspaces/mcp-integrations/plugins/rbac-mcp-extras
+spec:
+  packageName: '@red-hat-developer-hub/backstage-plugin-rbac-mcp-extras'
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-rbac-mcp-extras:bs_1.58.0__0.2.0
+  version: 0.2.0
+  backstage:
+    role: backend-plugin
+    supportedVersions: 1.58.0
+  author: Red Hat
+  support: dev-preview
+  lifecycle: active
+  partOf:
+    - rbac-mcp-extras
+  appConfigExamples:
+    - title: Enable RBAC MCP actions
+      content:
+        backend:
+          actions:
+            pluginSources:
+              - rbac-mcp-extras
