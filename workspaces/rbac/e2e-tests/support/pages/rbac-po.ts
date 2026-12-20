@@ -188,6 +188,16 @@ export class RbacPO {
       }
     }
     await this.waitForRolesListUrl(timeout);
+    if (await this.isSignedOut()) {
+      if (!this.user) {
+        throw new Error(
+          "Signed out on RBAC roles list and no user was provided to RbacPO",
+        );
+      }
+      await loginAs(new LoginHelper(this.page), this.user);
+      await this.gotoKeepingSession("/rbac/roles");
+      await this.waitForRolesListUrl(timeout);
+    }  
     await this.uiHelper.verifyHeading("RBAC", timeout);
   }
 
