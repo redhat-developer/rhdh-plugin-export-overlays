@@ -51,11 +51,39 @@ export class RbacPO {
     return `/rbac/roles/${kind}/${namespace}/${name}`;
   }
 
+  /**
+   * Sign-in can be mounted at `/rbac/roles` after a hard nav. Prefer text over
+   * heading role — CI showed the OIDC card while `getByRole("heading")` missed
+   * it, so session recovery never ran.
+   */
   private async isSignedOut(): Promise<boolean> {
-    return this.page
-      .getByRole("heading", { name: SIGN_IN_HEADING })
+    if (
+      await this.page
+        .getByText(SIGN_IN_HEADING, { exact: true })
+        .isVisible()
+        .catch(() => false)
+    ) {
+      return true;
+    }
+    if (
+      await this.page
+        .getByRole("heading", { name: SIGN_IN_HEADING })
+        .isVisible()
+        .catch(() => false)
+    ) {
+      return true;
+    }
+    const oidcCard = await this.page
+      .getByText("Sign in using OIDC", { exact: true })
       .isVisible()
       .catch(() => false);
+    const hasSidebar = await this.page
+      .getByLabel("sidebar nav")
+      .getByRole("link")
+      .first()
+      .isVisible()
+      .catch(() => false);
+    return oidcCard && !hasSidebar;
   }
 
   /**
@@ -155,7 +183,11 @@ export class RbacPO {
   }
 
   public async navigateToRBACPage(timeout?: number) {
-    if (!this.onRolesList()) {
+    // When we know the account, prefer hard-nav + re-login. Header/sidebar can
+    // leave SignIn mounted at `/rbac/roles` (URL ok, no "RBAC" heading).
+    if (this.user) {
+      await this.gotoKeepingSession("/rbac/roles");
+    } else if (!this.onRolesList()) {
       const pathname = new URL(this.page.url()).pathname;
       const onRbacSubpage = pathname.startsWith("/rbac/");
       // /rbac alone is the redirect hop — don't treat it as a settled list.
@@ -176,28 +208,36 @@ export class RbacPO {
         } else {
           await this.go();
           await this.uiHelper.waitForLoad();
-          const signedOut = await this.page
-            .getByRole("heading", { name: SIGN_IN_HEADING })
-            .isVisible()
-            .catch(() => false);
-          if (signedOut && this.user) {
-            await loginAs(new LoginHelper(this.page), this.user);
-            await this.openRbacFromSidebar();
-          }
         }
       }
     }
+
     await this.waitForRolesListUrl(timeout);
-    if (await this.isSignedOut()) {
-      if (!this.user) {
-        throw new Error(
-          "Signed out on RBAC roles list and no user was provided to RbacPO",
-        );
+
+    // URL can be /rbac/roles while SignIn is still painting — poll briefly.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      if (await this.isSignedOut()) {
+        if (!this.user) {
+          throw new Error(
+            "Signed out on RBAC roles list and no user was provided to RbacPO",
+          );
+        }
+        await loginAs(new LoginHelper(this.page), this.user);
+        await this.gotoKeepingSession("/rbac/roles");
+        await this.waitForRolesListUrl(timeout);
+        continue;
       }
-      await loginAs(new LoginHelper(this.page), this.user);
-      await this.gotoKeepingSession("/rbac/roles");
-      await this.waitForRolesListUrl(timeout);
-    }  
+      const rbacHeading = this.page
+        .locator("h1, h2, h3, h4, h5, h6")
+        .filter({ hasText: "RBAC" })
+        .first();
+      if (await rbacHeading.isVisible().catch(() => false)) {
+        await this.uiHelper.verifyHeading("RBAC", timeout);
+        return;
+      }
+      await this.page.waitForTimeout(1_000);
+    }
+
     await this.uiHelper.verifyHeading("RBAC", timeout);
   }
 
