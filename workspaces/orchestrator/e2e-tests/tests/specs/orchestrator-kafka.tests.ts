@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { expect, test } from "@red-hat-developer-hub/e2e-test-utils/test";
 import { AuthApiHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import {
@@ -19,84 +17,6 @@ import {
 } from "../support/utils/test-helpers.js";
 import { waitForKafkaPeerReady } from "../support/utils/kafka/deployment.js";
 import { createDataIndexGuard } from "../support/utils/orchestrator-workflow-helpers.js";
-
-function ocBin(): string {
-  const candidates = [
-    process.env.OC_PATH,
-    "/usr/local/bin/oc",
-    "/usr/bin/oc",
-  ].filter((p): p is string => Boolean(p));
-  const found = candidates.find((p) => existsSync(p));
-  if (!found) throw new Error("oc not found; set OC_PATH");
-  return found;
-}
-
-function getRhdhPodName(namespace: string, method?: string): string {
-  const selectors =
-    method === "operator"
-      ? ["rhdh.redhat.com/app=backstage-developer-hub"]
-      : method === "helm"
-        ? ["app.kubernetes.io/name=developer-hub"]
-        : [
-            "app.kubernetes.io/name=developer-hub",
-            "rhdh.redhat.com/app=backstage-developer-hub",
-          ];
-  for (const sel of selectors) {
-    const [name] = execFileSync(
-      ocBin(),
-      [
-        "get",
-        "pod",
-        "-n",
-        namespace,
-        "-l",
-        sel,
-        "-o",
-        "jsonpath={.items[*].metadata.name}",
-      ],
-      { encoding: "utf-8" },
-    )
-      .split(/\s+/)
-      .filter(Boolean);
-    if (name) return name;
-  }
-  throw new Error(`No RHDH hub pod in ${namespace}`);
-}
-
-function runNodeTlsConnectFromRhdhPod(opts: {
-  namespace: string;
-  host: string;
-  port: number;
-  ecdhCurve: string;
-  method?: string;
-}): { stdout: string; stderr: string; exitCode: number } {
-  const podName = getRhdhPodName(opts.namespace, opts.method);
-  const nodeScript = `
-const tls=require('tls');
-const s=tls.connect({host:'${opts.host}',port:${opts.port},rejectUnauthorized:false,ecdhCurve:'${opts.ecdhCurve}'},()=>{
-  const info=s.getEphemeralKeyInfo();
-  console.log('CONNECTED cipher='+s.getCipher().name+' proto='+s.getProtocol()+' kex='+(info?info.name+':'+info.type:'none'));
-  s.end(); process.exit(0);
-});
-s.on('error',e=>{ console.error('ERROR '+e.message+' code='+e.code); process.exit(1); });
-setTimeout(()=>{ console.error('TIMEOUT'); process.exit(2); },8000);
-`;
-  try {
-    const stdout = execFileSync(
-      ocBin(),
-      ["exec", "-n", opts.namespace, podName, "--", "node", "-e", nodeScript],
-      { encoding: "utf-8", timeout: 15_000 },
-    );
-    return { stdout, stderr: "", exitCode: 0 };
-  } catch (err) {
-    const e = err as { stdout?: string; stderr?: string; status?: number };
-    return {
-      stdout: (e.stdout ?? "").toString(),
-      stderr: (e.stderr ?? "").toString(),
-      exitCode: e.status ?? 1,
-    };
-  }
-}
 
 const ensureDataIndexOrSkip = createDataIndexGuard();
 
@@ -206,47 +126,6 @@ export function registerOrchestratorKafkaTests(): void {
         classicalAccepted,
         `Kafka on port ${port} accepted a classical-only handshake for group ${group}; the broker must be hybrid-only:\n${tlsInfo.raw}`,
       ).toBe(false);
-    });
-
-    // Node-level fallback: same as the plugin's kafkajs socket (Node 24 / OpenSSL 3.5).
-    // With broker hybrid-only, a classical ecdhCurve must fail; hybrid must succeed.
-    test("Kafka peer rejects Node classical TLS and accepts hybrid", ({
-      rhdh,
-    }) => {
-      const namespace = rhdh.deploymentConfig.namespace;
-      const host = `kafka-pq.${namespace}.svc`;
-      const port = 9093;
-
-      const classical = runNodeTlsConnectFromRhdhPod({
-        namespace,
-        host,
-        port,
-        ecdhCurve: "X25519",
-        method: rhdh.deploymentConfig.method,
-      });
-      console.warn(
-        `[Kafka-PQC-Node] classical X25519 exit=${classical.exitCode} out=${classical.stdout.trim()} err=${classical.stderr.trim()}`,
-      );
-      expect(
-        classical.exitCode,
-        `Node classical TLS to ${host}:${port} should fail (broker hybrid-only), got stdout:\n${classical.stdout}\nstderr:\n${classical.stderr}`,
-      ).not.toBe(0);
-
-      const hybrid = runNodeTlsConnectFromRhdhPod({
-        namespace,
-        host,
-        port,
-        ecdhCurve: "X25519MLKEM768",
-        method: rhdh.deploymentConfig.method,
-      });
-      console.warn(
-        `[Kafka-PQC-Node] hybrid X25519MLKEM768 exit=${hybrid.exitCode} out=${hybrid.stdout.trim()} err=${hybrid.stderr.trim()}`,
-      );
-      expect(
-        hybrid.exitCode,
-        `Node hybrid TLS to ${host}:${port} should succeed, got stdout:\n${hybrid.stdout}\nstderr:\n${hybrid.stderr}`,
-      ).toBe(0);
-      expect(hybrid.stdout).toMatch(/X25519MLKEM768/iu);
     });
 
     // The bootstrap is the SSL listener (9093), so this also proves the plugin's
