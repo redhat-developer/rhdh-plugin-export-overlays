@@ -30,8 +30,6 @@ plugins:
                   seconds: 15
                 timeout:
                   minutes: 1
-  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-app-defaults:bs_1.54.9__1.11.0
-    enabled: true
   # MCP server backend plugin.
   - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-mcp-actions-backend:bs_1.54.9__0.2.1!backstage-plugin-mcp-actions-backend
     enabled: true
