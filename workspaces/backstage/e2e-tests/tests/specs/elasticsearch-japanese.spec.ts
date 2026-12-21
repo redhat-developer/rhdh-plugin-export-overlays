@@ -74,8 +74,9 @@ test.describe("Elasticsearch Japanese TechDocs artifact", () => {
     const namespace = rhdh.deploymentConfig.namespace;
     await $`kubectl apply -f ${path.join(configBase, "elasticsearch.yaml")} -n ${namespace}`;
     await $`kubectl rollout status deployment/elasticsearch-search-smoke -n ${namespace} --timeout=6m`;
-    const pluginList =
-      await $`kubectl exec deployment/elasticsearch-search-smoke -n ${namespace} -- /usr/share/elasticsearch/bin/elasticsearch-plugin list`;
+    const pluginList = await $({
+      stdio: ["pipe", "pipe", "pipe"],
+    })`kubectl exec deployment/elasticsearch-search-smoke -n ${namespace} -- /usr/share/elasticsearch/bin/elasticsearch-plugin list`;
     expect(pluginList.stdout).toContain("analysis-kuromoji");
     await rhdh.deploy();
 
