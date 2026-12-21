@@ -295,9 +295,12 @@ cd smoke-tests-native && yarn smoke --catalog-index /tmp/dpdy.yaml
 It runs as the
 [Catalog Index Sanity workflow](../.github/workflows/catalog-index-sanity.yaml)
 (04:00 UTC daily, plus `workflow_dispatch` with a `catalog_index_image` input for RC
-verification). It is not a PR check, for the same reason RHDH's is not: the index changes
-on its own, so a PR here cannot change what the job validates, and running it per-PR would
-fail unrelated work whenever the index drifts.
+verification). The daily run checks the index of main (`:next`) and of each branch listed
+in the workflow's `RELEASE_BRANCHES` (`:X.Y`), each with the harness and exclusions of its
+own branch, so a release line is validated against the index it actually ships. It is not
+a PR check, for the same reason RHDH's is not: the index changes on its own, so a PR here
+cannot change what the job validates, and running it per-PR would fail unrelated work
+whenever the index drifts.
 
 When validating a **published** index there is no `plugin_builds/` alongside it, so pass
 `--no-build-metadata` to `validateCatalogIndex.py`. It skips the rules that need the build
