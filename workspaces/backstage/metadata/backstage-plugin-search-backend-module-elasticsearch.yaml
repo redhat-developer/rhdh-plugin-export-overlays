@@ -28,7 +28,7 @@ spec:
   partOf:
     - elasticsearch-search
   appConfigExamples:
-    - title: Elasticsearch connection
+    - title: Elasticsearch connection (requires a compatible RHDH search-engine switch)
       content:
         search:
           elasticsearch:

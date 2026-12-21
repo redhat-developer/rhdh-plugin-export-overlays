@@ -1,0 +1,9 @@
+# Helm-only backend opt-in. This is intentionally separate from app-config:
+# RHDH_SEARCH_ENGINE is a process environment variable, not Backstage config.
+# Enable the project only once the selected RHDH image contains RHIDP-17593.
+# The chart's normal image is used by default after the RHDH change lands;
+# ELASTICSEARCH_E2E_IMAGE_TAG can override it for pre-merge PR validation.
+upstream:
+  backstage:
+    extraEnvVarsCM:
+      - elasticsearch-search-smoke-env

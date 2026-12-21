@@ -32,9 +32,12 @@ spec:
   description: |
     This community-supported backend module connects the Backstage Search plugin to an
     external Elasticsearch service. It does not provision an Elasticsearch cluster.
-    PostgreSQL remains the default RHDH search engine. Do not enable two search engines
-    at the same time; verify the RHDH search-engine switch and rollback instructions
-    for your target version before enabling this module in a PostgreSQL-backed deployment.
+    PostgreSQL remains the default RHDH search engine. On RHDH builds that include the
+    RHIDP-17593 search-engine switch, set `RHDH_SEARCH_ENGINE=elasticsearch` on every
+    backend replica before enabling this module; earlier builds register PostgreSQL
+    statically and cannot use both engines. For rollback, disable this module, remove
+    the Elasticsearch configuration, unset `RHDH_SEARCH_ENGINE`, and allow PostgreSQL
+    search to reindex. Verify the switch is available in your target build first.
 
     Configure `search.elasticsearch` for your provider and authenticate to the external
     service as required. Validate indexing and queries after installation; newly created
