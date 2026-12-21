@@ -154,10 +154,9 @@ def render_title(image: str) -> str:
     exact string to avoid filing a second one every night the index stays broken. Adding
     a date or a digest here would defeat that.
 
-    The empty case is reachable: the job passes `needs.sanity.outputs.image` straight
-    through, and that output is "" whenever the sanity job died before its "Resolve the
-    catalog index image" step ran — a checkout or a setup failure. A title ending in a
-    colon and nothing else names no index at all, so say so instead.
+    The image comes from the plan job's targets for this ref, so it is normally set. The
+    empty case is defensive: a missing or empty plan value would otherwise leave a title
+    ending in a colon and nothing else, which names no index at all, so say so instead.
     """
     return f"[fullsend] Catalog index sanity failed: {image or '(image unresolved)'}"
 
@@ -184,7 +183,7 @@ def _no_failure_lines(report: dict) -> list[str]:
     if not lines:
         lines.append(
             "- Nothing beyond the status above — see the run and the "
-            "`catalog-index-sanity` artifact."
+            "`catalog-index-sanity-<ref>` artifact."
         )
     return ["The report holds no per-package failure. What it does say:", "", *lines]
 
@@ -197,7 +196,7 @@ def _failure_lines(failures: list[str]) -> list[str]:
         lines += [
             "",
             f"…and {len(failures) - MAX_LISTED} more — the full list is in the "
-            "`catalog-index-sanity` artifact.",
+            "`catalog-index-sanity-<ref>` artifact.",
         ]
     return lines
 

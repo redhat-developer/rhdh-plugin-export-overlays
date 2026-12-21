@@ -12,10 +12,9 @@
 #     (quay.io/rhdh/plugin-catalog-index:next and :X.Y); a failure is filed as an issue;
 #   - manual, against one ref and optionally one index image, for RC verification.
 #
-# An index runs with the harness and exclusions of its own branch: release-X.Y when that
-# branch exists and carries them, main otherwise. The scheduled event only runs this file
-# from main, so the release branches carry the harness, not the trigger; a branch without
-# it is skipped.
+# An index runs with the harness and exclusions of its own branch. The scheduled event
+# only runs this file from main, so the release branches carry the harness, not the
+# trigger; a release branch without it is skipped with a warning.
 #
 # No pull_request trigger: the index is built elsewhere and changes on its own, so a PR
 # check here would fail unrelated work. The cheap static half runs on every generation
@@ -66,9 +65,11 @@ jobs:
     name: plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # [{ref, image}], one entry per index to check. The image is resolved here rather
-    # than in the sanity job so that the triage job can still name an index whose leg
-    # died before recording anything — see the report job.
+    # [{ref, image, slug}], one entry per index to check. The image is resolved here
+    # rather than in the sanity job so that the triage job can still name an index whose
+    # leg died before recording anything — see the report job. The slug is the ref with
+    # `/` replaced, because upload-artifact refuses `/` in an artifact name and a
+    # dispatch can run from a branch like `ci/foo`.
     outputs:
       targets: ${{ steps.targets.outputs.targets }}
     steps:
@@ -81,15 +82,15 @@ jobs:
           OVERRIDE: ${{ inputs.catalog_index_image }}
         run: |
           set -euo pipefail
-          # 0 when the path exists at the ref, 1 on 404; any other API error fails the
-          # step instead of silently picking another branch. Same helper as
-          # release-plugin-sanity.yaml.
+          # 0 when the path exists at the ref, 1 on 404, 2 on any other API error. The
+          # caller decides what an unknown answer means; the dispatch path does not call
+          # this at all. Same helper as release-plugin-sanity.yaml.
           exists() {
             local err
             if err="$(gh api "repos/$GITHUB_REPOSITORY/$1" --silent 2>&1)"; then return 0; fi
             [[ "$err" == *"HTTP 404"* ]] && return 1
             echo "$err" >&2
-            exit 1
+            return 2
           }
           # Everything the sanity job reads from its own checkout. A branch missing one of
           # these cannot run the check at all, so it is skipped rather than half-run.
@@ -101,11 +102,15 @@ jobs:
             smoke-tests-native/yarn.lock
           )
           has_harness() {
-            local ref="$1" path
+            local ref="$1" path rc
             for path in "${REQUIRED[@]}"; do
-              if ! exists "contents/$path?ref=$ref"; then
+              rc=0
+              exists "contents/$path?ref=$ref" || rc=$?
+              if (( rc == 1 )); then
                 echo "::warning::$ref has no $path (or does not exist); skipped"
                 return 1
+              elif (( rc != 0 )); then
+                return 2
               fi
             done
           }
@@ -143,7 +148,7 @@ jobs:
               image="${OVERRIDE}"
             fi
             echo "targets=$(jq -nc --arg ref "$BRANCH" --arg image "$image" \
-              '[{ref: $ref, image: $image}]')" >> "$GITHUB_OUTPUT"
+              '[{ref: $ref, image: $image, slug: ($ref | gsub("/"; "-"))}]')" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -152,7 +157,17 @@ jobs:
             # Main is already in, and a branch listed twice would become a second leg
             # with the same artifact name, which upload-artifact refuses.
             if [[ " ${refs[*]} " == *" $branch "* ]]; then continue; fi
-            if has_harness "$branch"; then
+            rc=0
+            has_harness "$branch" || rc=$?
+            if (( rc == 0 )); then
+              refs+=("$branch")
+            elif (( rc == 1 )); then
+              continue
+            else
+              # Main's check must not depend on a release-branch API call. Skipping on an
+              # unknown error would leave that index silently unchecked; running it makes
+              # a missing harness fail the leg and file an issue.
+              echo "::warning::could not probe $branch; checking it anyway so a missing harness fails visibly"
               refs+=("$branch")
             fi
           done
@@ -161,7 +176,7 @@ jobs:
             rows+=("${ref}"$'\t'"$(branch_image "$ref")")
           done
           echo "targets=$(printf '%s\n' "${rows[@]}" \
-            | jq -Rnc '[inputs | split("\t") | {ref: .[0], image: .[1]}]')" \
+            | jq -Rnc '[inputs | split("\t") | {ref: .[0], image: .[1], slug: (.[0] | gsub("/"; "-"))}]')" \
             >> "$GITHUB_OUTPUT"
 
   sanity:
@@ -329,8 +344,8 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           # Per target: upload-artifact refuses a name used twice in one run, and the
-          # triage job finds a leg's report by it.
-          name: catalog-index-sanity-${{ matrix.target.ref }}
+          # triage job finds a leg's report by it. The slug keeps `/` out of the name.
+          name: catalog-index-sanity-${{ matrix.target.slug }}
           path: |
             catalog-index-target.json
             published/dynamic-plugins.default.yaml
@@ -493,10 +508,15 @@ jobs:
           # An array rather than `while read … done < failed.txt`: a child that reads
           # stdin would eat the next ref and silently skip an index.
           mapfile -t REFS < failed.txt
+          FAILED=()
           for ref in "${REFS[@]}"; do
-            # The image and digest the leg recorded; the plan's image is the fallback for
-            # a leg that died before uploading. skopeo is deliberately not re-run: the tag
-            # moves, and the issue has to name the index this run checked, not today's.
+            # The image comes from the plan, which is what the leg checked by
+            # construction. Only the digest is read back from the leg's record: the sanity
+            # job runs third-party plugin code in the same workspace before the upload, so
+            # catalog-index-target.json can be rewritten by a plugin. The digest is
+            # shape-checked below; the recorded image is ignored. skopeo is deliberately not
+            # re-run: the tag moves, and the issue has to name the index this run checked,
+            # not today's.
             #
             # Located rather than assumed. upload-artifact roots the archive at the least
             # common ancestor of the paths it was given, and download-artifact nests each
@@ -510,21 +530,30 @@ jobs:
             # before rendering anything. Reproducible whenever find has more to write than
             # head will read, which makes it a failure that appears only as the artifact
             # grows.
-            RECORDED=$(find artifact -path "*catalog-index-sanity-${ref}/*" \
+            slug=$(jq -r --arg ref "$ref" '.[] | select(.ref == $ref) | .slug // empty' <<< "$TARGETS")
+            if [[ -z "$slug" ]]; then slug="${ref//\//-}"; fi
+            RECORDED=$(find artifact -path "*catalog-index-sanity-${slug}/*" \
               -name catalog-index-target.json -print -quit 2> /dev/null || true)
             image=$(jq -r --arg ref "$ref" '.[] | select(.ref == $ref) | .image' <<< "$TARGETS")
             digest=""
             if [[ -n "${RECORDED}" ]]; then
-              image=$(jq -r '.image // empty' "${RECORDED}")
               digest=$(jq -r '.digest // empty' "${RECORDED}")
+              if [[ ! "${digest}" =~ ^(sha256:[a-f0-9]{64}|unresolved)$ ]]; then
+                echo "::warning::unexpected digest shape in ${RECORDED}; recording 'unresolved'"
+                digest=""
+              fi
             fi
 
-            RESULTS=$(find artifact -path "*catalog-index-sanity-${ref}/*" \
+            RESULTS=$(find artifact -path "*catalog-index-sanity-${slug}/*" \
               -name results-catalog-index.json -print -quit 2> /dev/null || true)
-            python3 scripts/renderCatalogIndexIssue.py \
+            if ! python3 scripts/renderCatalogIndexIssue.py \
               --results "${RESULTS:-artifact/none.json}" \
               --image "$image" --digest "$digest" --run-url "$RUN_URL" \
-              --title-out issue-title.txt --body-out issue-body.md
+              --title-out issue-title.txt --body-out issue-body.md; then
+              echo "::error::could not render the issue for $ref"
+              FAILED+=("$ref")
+              continue
+            fi
             # The image names the index; the ref names the harness that checked it.
             # shellcheck disable=SC2016 # literal backticks for markdown
             if [[ "$ref" != "main" ]]; then
@@ -538,35 +567,53 @@ jobs:
             # broken one stays broken until someone fixes it upstream, so filing nightly
             # would bury the queue in duplicates of one problem. --search is a full-text
             # match, so the title is compared exactly before anything is reused.
-            # `jq --arg` rather than interpolating TITLE into the program text. It is safe
-            # today only because the title is built from an image the plan job's regex
-            # constrained — a dependency several steps away that a future loosening would
-            # break silently. Passing it as data does not rely on that.
+            # `jq --arg` rather than interpolating TITLE into the program text. The title
+            # is built from an image the plan job's regex constrained — a dependency
+            # several steps away that a future loosening would break silently. Passing it
+            # as data does not rely on that.
             # No --label filter: the label is applied by a separate `gh issue edit` after
             # the issue exists, and that command's failure is survivable. Keying the lookup
             # on it meant one failed edit left an unlabelled issue invisible to every future
             # run — a new issue every night, permanently. The title is the stable key.
             #
             # NOT `|| true`: a failed search would leave EXISTING empty and the next line
-            # would file a duplicate of an issue that is already open.
-            EXISTING=$(gh issue list --repo "${REPO}" \
+            # would file a duplicate of an issue that is already open. Caught per ref here
+            # instead, so one bad search does not drop the other refs.
+            if ! EXISTING=$(gh issue list --repo "${REPO}" \
               --state open --search "\"${TITLE}\"" --json number,title \
               | jq -r --arg title "${TITLE}" \
-                'map(select(.title == $title)) | .[0].number // empty')
-
-            if [[ -n "${EXISTING}" ]]; then
-              gh issue comment "${EXISTING}" --repo "${REPO}" \
-                --body "Still failing — ${RUN_URL}"
-              echo "Commented on existing issue #${EXISTING}"
+                'map(select(.title == $title)) | .[0].number // empty'); then
+              echo "::error::issue search failed for $ref; not filing, to avoid a duplicate"
+              FAILED+=("$ref")
               continue
             fi
 
-            ISSUE_URL=$(gh issue create --repo "${REPO}" \
-              --title "${TITLE}" --body-file issue-body.md)
+            if [[ -n "${EXISTING}" ]]; then
+              if gh issue comment "${EXISTING}" --repo "${REPO}" \
+                --body "Still failing — ${RUN_URL}"; then
+                echo "Commented on existing issue #${EXISTING}"
+              else
+                echo "::error::could not comment on issue #${EXISTING} for $ref"
+                FAILED+=("$ref")
+              fi
+              continue
+            fi
+
+            if ! ISSUE_URL=$(gh issue create --repo "${REPO}" \
+              --title "${TITLE}" --body-file issue-body.md); then
+              echo "::error::could not create the issue for $ref"
+              FAILED+=("$ref")
+              continue
+            fi
             echo "Created ${ISSUE_URL}"
 
             # Labelled separately: `gh issue create --label` does not raise its own
             # issues:labeled event, which is the event fullsend.yaml dispatches on.
             gh issue edit "${ISSUE_URL##*/}" --repo "${REPO}" \
-              --add-label "catalog-index-sanity"
+              --add-label "catalog-index-sanity" \
+              || echo "::warning::could not label ${ISSUE_URL}; the title still keys future runs"
           done
+          if (( ${#FAILED[@]} )); then
+            echo "could not file or update the issue for: ${FAILED[*]}" >&2
+            exit 1
+          fi
