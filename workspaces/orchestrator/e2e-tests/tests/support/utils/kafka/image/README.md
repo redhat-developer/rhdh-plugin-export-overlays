@@ -6,10 +6,14 @@ enough: the broker side needs a runtime that supports `X25519MLKEM768`.
 
 What the image provides:
 
-- **UBI 10.2 + Java 25** — JSSE with ML-KEM support, so `ssl.protocol=TLSv1.3`
-  on port 9093 negotiates the hybrid group.
+- **UBI 10.2 + Java 25** — JSSE with ML-KEM support. The Deployment in
+  `../deployment.ts` sets `KAFKA_OPTS=-Djdk.tls.namedGroups=x25519_mlkem768`,
+  so the SSL listener serves the hybrid group only and a classical-only client
+  fails the handshake.
 - **OpenSSL 3.5.x** with `OPENSSL_CONF=openssl-pq.cnf`, which restricts the
-  group list to `X25519MLKEM768:MLKEM768`.
+  group list to `X25519MLKEM768:MLKEM768` for the OpenSSL tools in the image
+  (readiness probe, keystore generation). The Kafka broker itself is JSSE and
+  takes its group list from `KAFKA_OPTS`, not from `OPENSSL_CONF`.
 - **KRaft single-node Kafka 3.9** started by `entrypoint.sh`, which generates a
   self-signed keystore/truststore on first start and writes the listener and
   TLS settings into `config/kraft/server.properties`.

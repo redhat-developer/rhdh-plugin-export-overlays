@@ -6,11 +6,11 @@ Playwright suite for the Orchestrator overlays workspace. Default `yarn test` de
 
 L4b coverage for cloud-event workflow execution ([RHIDP-16050](https://redhat.atlassian.net/browse/RHIDP-16050)). The lane runs in the PR e2e check and in the nightly lanes:
 
-1. Deploys the PQC-capable Kafka peer built from `tests/support/utils/kafka/image/` (single KRaft broker, TLS 1.3 listener on 9093, plaintext listener on 9092), pinned by manifest digest in `tests/support/utils/kafka/constants.ts`
+1. Deploys the PQC-capable Kafka peer built from `tests/support/utils/kafka/image/` (single KRaft broker, TLS 1.3 listener on 9093, plaintext listener on 9092). The Deployment restricts the broker's JSSE groups to the hybrid `x25519_mlkem768` via `KAFKA_OPTS`, so the SSL listener serves hybrid ML-KEM only. The image is pinned by manifest digest in `tests/support/utils/kafka/constants.ts`
 2. Patches RHDH `app-config-rhdh` with `orchestrator.kafka` pointing at the TLS bootstrap and restarts RHDH (scale 0→1)
 3. Deploys `lock-flow` from [orchestrator-demo `08_kafka_events/callback-flow`](https://github.com/rhdhorchestrator/orchestrator-demo/tree/main/08_kafka_events/callback-flow), with its bootstrap patched to the plaintext port
-4. Runs `openssl s_client` from inside the RHDH pod and asserts the handshake reaches TLS 1.3 with the hybrid `X25519MLKEM768` group
-5. Asserts UI **Run as Event** produces a live run (**Running** or **Completed**). The Run submit is waited for until the workflow is indexed — while SonataFlow's data index is catching up the plugin renders it as "Unavailable workflow" — and the attempt is retried with the Kafka client error logged each time
+4. Runs `openssl s_client` from inside the RHDH pod and asserts the handshake reaches TLS 1.3 with the hybrid `X25519MLKEM768` group, and that a classical-only client is rejected
+5. Asserts UI **Run as Event** produces a live run (**Running** or **Completed**). The Run submit is waited for until the workflow is indexed — while SonataFlow's data index is catching up the plugin renders it as "Unavailable workflow" — and the attempt is retried with the Kafka client error logged each time. Because the broker only enables the hybrid group, a passing run also proves the plugin's own Kafka connection negotiated hybrid ML-KEM
 
 ### How to run locally
 

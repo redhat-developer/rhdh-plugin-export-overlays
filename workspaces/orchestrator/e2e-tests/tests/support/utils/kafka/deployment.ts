@@ -109,6 +109,7 @@ export class KafkaDeployment {
     this._createNamespaceIfNotExists(namespace);
     this._applyManifests();
     await this.waitUntilReady();
+    this._waitForRollout();
     this.bootstrapUrl = this.getTlsServiceUrl();
     console.warn(`[KafkaDeployment] Kafka TLS ready at ${this.bootstrapUrl}`);
   }
@@ -158,6 +159,36 @@ export class KafkaDeployment {
     throw new Error(
       `[KafkaDeployment] Timed out waiting for Kafka pods in ${namespace}`,
     );
+  }
+
+  /**
+   * A pod-template change (for example an added KAFKA_OPTS) rolls the broker
+   * with the old pod still Ready, so the Service can keep routing to the
+   * pre-change listener after `waitUntilReady`. Wait for the old replica to
+   * terminate before the suite talks to the peer.
+   */
+  private _waitForRollout(timeoutSeconds = 180): void {
+    const { namespace, releaseName } = this.deploymentConfig;
+    try {
+      runCli(
+        "kubectl",
+        [
+          "rollout",
+          "status",
+          `deployment/${releaseName}`,
+          "-n",
+          namespace,
+          `--timeout=${timeoutSeconds}s`,
+        ],
+        { timeoutMs: (timeoutSeconds + 20) * 1_000 },
+      );
+    } catch (err) {
+      this._dumpTimeoutDiagnostics(
+        namespace,
+        `app.kubernetes.io/name=kafka-pq,app.kubernetes.io/instance=${releaseName}`,
+      );
+      throw err instanceof Error ? err : new Error(String(err));
+    }
   }
 
   /** Empty when the lookup itself failed: the caller keeps polling. */
@@ -389,6 +420,15 @@ spec:
           env:
             - name: KAFKA_NODE_ID
               value: "1"
+            # Restrict the broker's JSSE group list to the hybrid group, so
+            # every successful TLS connection - including the plugin's own
+            # Kafka socket - negotiated hybrid ML-KEM. A classical-only client
+            # now fails the handshake instead of silently falling back.
+            # Java property is case-sensitive and comma-separated; lowercase
+            # "x25519_mlkem768" or colon separators break the broker.
+            # Set here rather than in the image: no rebuild or digest bump.
+            - name: KAFKA_OPTS
+              value: "-Djdk.tls.namedGroups=X25519MLKEM768"
           resources:
             requests:
               cpu: 100m
