@@ -62,10 +62,14 @@ jobs:
             const prCommit = currentPullRequest.data.head.sha;
             core.setOutput('overlay-commit', prCommit);
             let workspace = '';
-            // e2e-tests/ never enters the published OCI artifacts, so a PR that only
-            // touches them (e.g. a repo-wide yarn bump rewriting e2e-tests/package.json)
-            // has nothing to publish and must not count against the one-workspace scope.
-            const workspacePath = /^workspaces\/([^\/]+)\/(?!e2e-tests(?:\/|$)).*/;
+            // Prefer non-e2e paths for one-workspace scoping so e2e-only edits in
+            // other workspaces do not block publishing a plugin change. A single
+            // workspace whose only changes are under e2e-tests/ still publishes so
+            // PR e2e can use pr_* images. Multi-workspace e2e-only diffs (e.g. a
+            // repo-wide yarn bump rewriting e2e-tests/package.json) stay
+            // "nothing to publish" — /publish acts on exactly one workspace.
+            const anyWorkspacePath = /^workspaces\/([^\/]+)\/.*/;
+            const nonE2eWorkspacePath = /^workspaces\/([^\/]+)\/(?!e2e-tests(?:\/|$)).*/;
 
             // Try to extract workspace from branch name (e.g., workspaces/release-1.3__tech-radar)
             const matches = prBranch.match(/^workspaces\/release-.+__(.+)$/);
@@ -79,13 +83,17 @@ jobs:
                 pull_number: prNumber,
                 per_page: 100,
               });
-              const workspaces = [ ... new Set(prFiles
-                .map(f => f.filename.match(workspacePath))
+              const uniqueMatches = (re) => [ ... new Set(prFiles
+                .map(f => f.filename.match(re))
                 .filter(match => match)
                 .map(match => match[1])
               )];
-              if (workspaces.length === 1) {
-                workspace = `workspaces/${workspaces[0]}`;
+              const nonE2eWorkspaces = uniqueMatches(nonE2eWorkspacePath);
+              const allWorkspaces = uniqueMatches(anyWorkspacePath);
+              if (nonE2eWorkspaces.length === 1) {
+                workspace = `workspaces/${nonE2eWorkspaces[0]}`;
+              } else if (nonE2eWorkspaces.length === 0 && allWorkspaces.length === 1) {
+                workspace = `workspaces/${allWorkspaces[0]}`;
               }
             }
             core.setOutput('workspace', workspace);
@@ -101,12 +109,13 @@ jobs:
                 pull_number: prNumber,
                 per_page: 100,
               });
-              const workspaceCount = new Set(prFilesForScope
-                .map(f => f.filename.match(workspacePath))
+              const uniqueMatches = (re) => new Set(prFilesForScope
+                .map(f => f.filename.match(re))
                 .filter(match => match)
                 .map(match => match[1])
               ).size;
-              if (workspaceCount > 0) {
+              const nonE2eCount = uniqueMatches(nonE2eWorkspacePath);
+              if (nonE2eCount > 0) {
                 // There is publishable content but the workflow acts on exactly
                 // one workspace: fail-closed with an explicit reason instead of
                 // leaving the required status silently absent (RHIDP-18915).
@@ -114,18 +123,19 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   sha: prCommit,
-                  description: `publish skipped: touches ${workspaceCount} workspaces; publish each separately`,
+                  description: `publish skipped: touches ${nonE2eCount} workspaces; publish each separately`,
                   state: 'failure',
                   target_url: workflowRun.data.html_url,
                   context: 'publish',
                 });
-                core.warning(`PR #${prNumber} touches ${workspaceCount} workspaces — publish status set to failure`);
+                core.warning(`PR #${prNumber} touches ${nonE2eCount} workspaces — publish status set to failure`);
                 return;
               }
-              // No publishable workspace files (e.g. a versions.json node bump, or
-              // changes confined to workspaces/*/e2e-tests): there is nothing to
-              // publish, and the required `publish` status would otherwise never be
-              // created, blocking the PR forever (RHIDP-18915). Report success instead.
+              // No non-e2e workspace files (e.g. a versions.json node bump, or
+              // e2e-tests-only changes across multiple workspaces): there is
+              // nothing this one-workspace publish can build, and the required
+              // `publish` status would otherwise never be created, blocking the
+              // PR forever (RHIDP-18915). Report success instead.
               await github.rest.repos.createCommitStatus({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
@@ -260,6 +270,8 @@ jobs:
             core.info(`Only E2E tests changed: ${onlyE2eTests}`);
             if (onlyMetadata) {
               core.info('Build will be skipped - only metadata files were modified.');
+            } else if (onlyE2eTests) {
+              core.info('Build will run - e2e-tests-only changes still need pr_* images for E2E.');
             }
 
   validate-metadata-only:
