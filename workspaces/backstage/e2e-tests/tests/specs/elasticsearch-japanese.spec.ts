@@ -53,9 +53,14 @@ test.describe("Elasticsearch Japanese TechDocs artifact", () => {
 
     const values = yaml.load(
       fs.readFileSync(path.join(configBase, "value-file.yaml"), "utf8"),
-    ) as { upstream: { backstage: { image?: { tag: string } } } };
+    ) as { image?: Record<string, string> };
     if (imageTag) {
-      values.upstream.backstage.image = { tag: imageTag };
+      values.image = {
+        registry: "quay.io",
+        repository: "rhdh-community/rhdh",
+        digest: "",
+        tag: imageTag,
+      };
     }
     const valueFile = path.join(configDir, "value-file.yaml");
     fs.writeFileSync(valueFile, yaml.dump(values));

@@ -1,12 +1,5 @@
 # Test-only single-node Elasticsearch. No external route or credentials: use only
 # in an isolated E2E namespace, never as a production deployment example.
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: elasticsearch-search-smoke-env
-data:
-  RHDH_SEARCH_ENGINE: elasticsearch
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
