@@ -100,15 +100,9 @@ export default playwrightDefineConfig({
       name: "backstage-github-auth",
       testMatch: /tests\/specs\/github-auth\.spec\.ts/,
     },
-    // Opt in until the search switch lands in the normal RHDH image and the
-    // OpenShift fixture is verified. The PR image tag is only a temporary override.
-    ...(process.env.ELASTICSEARCH_E2E === "1"
-      ? [
-          {
-            name: "backstage-elasticsearch-japanese",
-            testMatch: /tests\/specs\/elasticsearch-japanese\.spec\.ts/,
-          },
-        ]
-      : []),
+    {
+      name: "backstage-elasticsearch-japanese",
+      testMatch: /tests\/specs\/elasticsearch-japanese\.spec\.ts/,
+    },
   ],
 });

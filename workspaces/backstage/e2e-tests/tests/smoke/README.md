@@ -1,6 +1,6 @@
 # Elasticsearch Japanese TechDocs smoke (RHIDP-17594)
 
-This is an **opt-in** test of the exported Elasticsearch dynamic module through RHDH's authenticated Search API. The Playwright project `backstage-elasticsearch-japanese` applies the isolated service in `../config/elasticsearch-search/`, injects the Helm backend environment variable and app-config mapping, deploys the selected RHDH image, and syncs the TechDocs fixture from a **published GitHub URL**. It checks an authenticated catalog search result as well as the two Japanese TechDocs cases. It is not selected in ordinary overlays CI unless `ELASTICSEARCH_E2E=1` is set. The OpenShift path has not yet run successfully; do not report a test-list or local smoke result as a passing cluster E2E check.
+This is an OpenShift E2E test of the exported Elasticsearch dynamic module through RHDH's authenticated Search API. The Playwright project `backstage-elasticsearch-japanese` applies the isolated service in `../config/elasticsearch-search/`, injects the Helm backend environment variable and app-config mapping, deploys the selected RHDH image, and syncs the TechDocs fixture from a **published GitHub URL**. It checks an authenticated catalog search result as well as the two Japanese TechDocs cases. It is selected by ordinary named overlays E2E runs; pre-merge jobs need an image containing the RHDH switch and a published fixture URL.
 
 ## Prerequisites
 
@@ -35,22 +35,21 @@ kubectl apply -n "$NAMESPACE" -f workspaces/backstage/e2e-tests/tests/config/ela
 kubectl rollout status -n "$NAMESPACE" deployment/elasticsearch-search-smoke --timeout=6m
 ```
 
-The Playwright project handles service provisioning, Helm deployment, catalog registration, TechDocs sync and the authenticated search assertions. It supports Helm only. **After both the RHDH switch and this fixture are merged and the chart's normal image includes the change**, opt in using that image and the fixture on overlays `main`:
+The Playwright project handles service provisioning, Helm deployment, catalog registration, TechDocs sync and the authenticated search assertions. It supports Helm only. **After both the RHDH switch and this fixture are merged and the chart's normal image includes the change**, run using that image and the fixture on overlays `main`:
 
 ```sh
-ELASTICSEARCH_E2E=1 ./run-e2e.sh -w backstage --project backstage-elasticsearch-japanese
+./run-e2e.sh -w backstage --project backstage-elasticsearch-japanese
 ```
 
 For **pre-merge** validation, override the RHDH image tag and point at an already-published copy of the fixture in a GitHub fork or PR commit:
 
 ```sh
-ELASTICSEARCH_E2E=1 \
-ELASTICSEARCH_E2E_IMAGE_TAG=pr-5974-3ec0445c \
+ELASTICSEARCH_E2E_IMAGE_TAG='<compatible-pr-image-tag>' \
 ELASTICSEARCH_E2E_FIXTURE_URL=https://github.com/<owner>/rhdh-plugin-export-overlays/blob/<ref>/workspaces/backstage/e2e-tests/tests/smoke/fixture/catalog-info.yaml \
   ./run-e2e.sh -w backstage --project backstage-elasticsearch-japanese
 ```
 
-Replace `<owner>` and `<ref>` with a **published** branch or immutable commit. **TODO after rhdh#5974 merges:** verify the chart's default RHDH image has been rebuilt with the switch, then drop `ELASTICSEARCH_E2E_IMAGE_TAG` from the run and use the merged fixture on overlays `main` instead of the PR URL. The `pr-*` tag expires and must not become a permanent test dependency. The OpenShift run has not yet passed.
+Replace `<compatible-pr-image-tag>` with a pullable image containing the switch, and `<owner>` and `<ref>` with a **published** branch or immutable commit. **TODO after rhdh#5974 merges:** verify the chart's default RHDH image has been rebuilt with the switch, then drop `ELASTICSEARCH_E2E_IMAGE_TAG` from the run and use the merged fixture on overlays `main` instead of the PR URL. The `pr-*` tag expires and must not become a permanent test dependency.
 
 For a simpler local smoke against an already running RHDH fixture, from the overlays checkout:
 
