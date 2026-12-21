@@ -45,12 +45,12 @@ For **pre-merge** validation, override the RHDH image tag and point at an alread
 
 ```sh
 ELASTICSEARCH_E2E=1 \
-ELASTICSEARCH_E2E_IMAGE_TAG=pr-5974-abaeb06b \
+ELASTICSEARCH_E2E_IMAGE_TAG=pr-5974-3ec0445c \
 ELASTICSEARCH_E2E_FIXTURE_URL=https://github.com/<owner>/rhdh-plugin-export-overlays/blob/<ref>/workspaces/backstage/e2e-tests/tests/smoke/fixture/catalog-info.yaml \
   ./run-e2e.sh -w backstage --project backstage-elasticsearch-japanese
 ```
 
-Replace `<owner>` and `<ref>` with a **published** branch or immutable commit. **TODO after rhdh#5974 merges:** verify the chart's default RHDH image has been rebuilt with the switch, then drop `ELASTICSEARCH_E2E_IMAGE_TAG` from the run and use the merged fixture on overlays `main` instead of the PR URL. The `pr-*` tag expires and must not become a permanent test dependency. The OpenShift example has not yet run on this checkout's unreachable cluster.
+Replace `<owner>` and `<ref>` with a **published** branch or immutable commit. **TODO after rhdh#5974 merges:** verify the chart's default RHDH image has been rebuilt with the switch, then drop `ELASTICSEARCH_E2E_IMAGE_TAG` from the run and use the merged fixture on overlays `main` instead of the PR URL. The `pr-*` tag expires and must not become a permanent test dependency. The OpenShift run has not yet passed.
 
 For a simpler local smoke against an already running RHDH fixture, from the overlays checkout:
 

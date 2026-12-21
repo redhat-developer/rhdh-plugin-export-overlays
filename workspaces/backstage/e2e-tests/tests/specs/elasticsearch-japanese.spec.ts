@@ -12,8 +12,8 @@ const sitePath = `/docs/default/component/${fixtureName}`;
 const defaultFixtureUrl =
   "https://github.com/redhat-developer/rhdh-plugin-export-overlays/blob/main/workspaces/backstage/e2e-tests/tests/smoke/fixture/catalog-info.yaml";
 const configBase = path.resolve(
-  process.cwd(),
-  "tests/config/elasticsearch-search",
+  import.meta.dirname,
+  "../config/elasticsearch-search",
 );
 
 type SearchResult = { document: { location: string } };
