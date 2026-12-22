@@ -17,6 +17,10 @@ import {
   checkUserDisplayNamesInCatalog,
   groupHasRelation,
 } from "../../support/api/catalog-query-helpers.js";
+import {
+  type AppConfig,
+  applyAppConfigAndRestart,
+} from "../../support/app-config-restart.js";
 
 /** Static token from tests/config/microsoft/app-config-rhdh.yaml */
 const CATALOG_TOKEN = "microsoft-e2e-token";
@@ -31,8 +35,6 @@ const MICROSOFT_INGESTED_USERS = [
   "TEST Tyke",
   "TEST Zeus",
 ] as const;
-
-type AppConfig = Record<string, unknown>;
 
 function setNestedProperty(
   obj: Record<string, unknown>,
@@ -95,44 +97,6 @@ async function readLiveAppConfig(
     return undefined;
   }
   return parsed as AppConfig;
-}
-
-/**
- * Mid-suite app-config update (e.g. switching Microsoft sign-in resolvers).
- * Uses scaleDownAndRestart, rollout status, then waitUntilReady — same restart
- * path as Helm deploy() upgrades.
- *
- * @see https://redhat-developer.github.io/rhdh-e2e-test-utils/api/deployment/rhdh-deployment.html#scaledownandrestart
- */
-async function applyAppConfigAndRestart(
-  rhdh: RHDHDeployment,
-  appConfig: AppConfig,
-): Promise<void> {
-  const ns = rhdh.deploymentConfig.namespace;
-  await rhdh.k8sClient.applyConfigMapFromObject(
-    "app-config-rhdh",
-    appConfig,
-    ns,
-  );
-  await rhdh.scaleDownAndRestart();
-  const deployment =
-    rhdh.deploymentConfig.method === "operator"
-      ? "backstage-developer-hub"
-      : "redhat-developer-hub";
-  // waitUntilReady() is true while the old pod still serves; gate on rollout completion.
-  try {
-    await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=180s`;
-  } catch {
-    // The replacement pod can get stuck for good (e.g. install-dynamic-plugins
-    // failed on a transient registry error and kubelet cannot recreate the init
-    // container: Init:CreateContainerError). Recreate the pod once.
-    console.warn(
-      `[microsoft-auth] rollout of ${deployment} stalled; recreating the pod`,
-    );
-    await rhdh.scaleDownAndRestart();
-    await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=300s`;
-  }
-  await rhdh.waitUntilReady();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -372,7 +336,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(900_000);
+      test.setTimeout(600_000);
 
       await setMicrosoftResolver("userIdMatchingUserEntityAnnotation", false);
 
@@ -392,7 +356,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(900_000);
+      test.setTimeout(600_000);
 
       await setMicrosoftResolver("emailMatchingUserEntityAnnotation", false);
 
@@ -423,7 +387,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(900_000);
+      test.setTimeout(600_000);
 
       await setMicrosoftResolver("emailMatchingUserEntityProfileEmail", false);
 
@@ -444,7 +408,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(900_000);
+      test.setTimeout(600_000);
 
       await setMicrosoftResolver("emailLocalPartMatchingUserEntityName", false);
 
@@ -474,7 +438,7 @@ test.describe(
       uiHelper,
       page,
     }) => {
-      test.setTimeout(900_000);
+      test.setTimeout(600_000);
 
       // sessionDuration: 3days is set in app-config (and retained across resolver updates).
       await setMicrosoftResolver("userIdMatchingUserEntityAnnotation", false);
