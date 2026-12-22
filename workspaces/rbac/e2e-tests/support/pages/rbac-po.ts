@@ -32,13 +32,15 @@ export class RbacPO {
   }
 
   public async go(): Promise<void> {
-    await this.page.goto("/rbac");
+    // RBAC 3.0+: roles list lives at /rbac/roles (/rbac redirects there).
+    await this.page.goto("/rbac/roles");
   }
 
-  /** Roles list only. Role overview URLs also contain `/rbac`. */
+  /** Roles list only. Role overview/edit/create URLs also contain `/rbac`. */
   private onRolesList(): boolean {
     const pathname = new URL(this.page.url()).pathname.replace(/\/$/, "");
-    return pathname === "/rbac";
+    // Pre-3.0: /rbac. 3.0+: /rbac/roles (with /rbac redirecting here).
+    return pathname === "/rbac" || pathname === "/rbac/roles";
   }
 
   /** NFS may render the 403 message across elements; use a partial match. */
@@ -71,27 +73,35 @@ export class RbacPO {
   }
 
   /**
-   * Role overview and edit pages link back with the header type link
-   * (`typeLink=".."`). That is a router link. The sidebar item reloads
-   * `/rbac` and drops the OIDC session.
+   * Role overview/edit used to link back via header `typeLink=".."`.
+   * RBAC 3.0 uses breadcrumbs / the Roles tab instead. Prefer those over
+   * the sidebar RBAC item, which can reload and drop the OIDC session.
    */
   private async returnViaHeaderTypeLink(): Promise<boolean> {
-    const headerLink = this.page
-      .locator("header")
-      .getByRole("link", { name: "RBAC", exact: true });
-    if (!(await headerLink.isVisible().catch(() => false))) {
-      return false;
+    const candidates = [
+      this.page
+        .locator("header")
+        .getByRole("link", { name: "RBAC", exact: true }),
+      this.page.getByRole("link", { name: "Roles", exact: true }),
+      this.page.getByRole("tab", { name: "Roles", exact: true }),
+    ];
+    for (const link of candidates) {
+      if (!(await link.isVisible().catch(() => false))) {
+        continue;
+      }
+      await link.click();
+      await this.uiHelper.waitForLoad();
+      return true;
     }
-    await headerLink.click();
-    await this.uiHelper.waitForLoad();
-    return true;
+    return false;
   }
 
   public async navigateToRBACPage(timeout?: number) {
     if (!this.onRolesList()) {
-      const onRbacSubpage = new URL(this.page.url()).pathname.startsWith(
-        "/rbac/",
-      );
+      const pathname = new URL(this.page.url()).pathname.replace(/\/$/, "");
+      // /rbac/roles is the list; only deeper paths are subpages.
+      const onRbacSubpage =
+        pathname.startsWith("/rbac/") && pathname !== "/rbac/roles";
       const returned = onRbacSubpage && (await this.returnViaHeaderTypeLink());
       if (!returned) {
         // The `<nav>` container has no visible box of its own; check a link.
@@ -173,10 +183,6 @@ export class RbacPO {
     await this.uiHelper.clickLink(role);
   }
 
-  private async switchToOverView() {
-    await this.uiHelper.clickTab("Overview");
-  }
-
   public async verifyRoleAndSwitchToOverview(
     role: string,
     description: string,
@@ -185,7 +191,7 @@ export class RbacPO {
     await this.verifyRoleIsListed(role);
     await this.clickOnRoleLink(role);
     await this.verifyRoleHeading(role);
-    await this.switchToOverView();
+    // RBAC 3.0 dropped the Overview tab; the role page is a single view.
     await this.uiHelper.verifyText("About");
 
     // An empty description matches the hidden toast container.
@@ -206,7 +212,13 @@ export class RbacPO {
     await this.uiHelper.clickButton("Next");
   }
 
-  private async create() {
+  /** Opens the create-role wizard from the roles list toolbar (ButtonLink). */
+  private async openCreateRoleForm() {
+    await this.page.getByTestId("create-role").click();
+  }
+
+  /** Submits the role form on the "Review and create" step. */
+  private async submitCreateRole() {
     await this.uiHelper.clickButton("Create");
   }
 
@@ -314,7 +326,7 @@ export class RbacPO {
     owner?: string,
   ) {
     if (!this.page.url().includes("rbac")) await this.navigateToRBACPage();
-    await this.create();
+    await this.openCreateRoleForm();
     await this.uiHelper.verifyHeading("Create role");
     await ROLE_FORM_COMPONENTS.getRoleNameInput(this.page).fill(name);
     if (owner) {
@@ -366,7 +378,7 @@ export class RbacPO {
       this.regexpLongUsersAndGroups(users.length, groups.length),
     );
     await this.verifyPermissionPoliciesHeader(policies.length);
-    await this.create();
+    await this.submitCreateRole();
 
     // Check for error alert first
     const errorAlert = this.page
@@ -567,7 +579,7 @@ export class RbacPO {
     await this.next();
     await this.uiHelper.verifyHeading("Review and create");
     await this.verifyPermissionPoliciesHeader(5);
-    await this.create();
+    await this.submitCreateRole();
 
     await this.searchAndVerifyRoleHeading(name);
   }

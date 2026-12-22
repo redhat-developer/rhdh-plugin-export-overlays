@@ -111,7 +111,7 @@ test.describe("RBAC plugin", () => {
     });
 
     test("Export CSV of the user list", async ({ page }) => {
-      await rbacPO.navigateToRBACPage();
+      // beforeEach already opened the RBAC roles list.
       const exportCsvLink = page.getByRole("link", { name: "Export CSV" });
       await exportCsvLink.click();
       const fileContent = await downloadAndReadFile(page, exportCsvLink);
@@ -141,7 +141,6 @@ test.describe("RBAC plugin", () => {
     });
 
     test("View details of a role (rbac_admin)", async ({ uiHelper }) => {
-      await rbacPO.navigateToRBACPage();
       await rbacPO.verifyRoleAndSwitchToOverview(
         RBAC_ROLES.rbacAdmin.ref,
         RBAC_ADMIN_ROLE_DESCRIPTION,
@@ -175,8 +174,8 @@ test.describe("RBAC plugin", () => {
       page,
       uiHelper,
     }) => {
-      await rbacPO.navigateToRBACPage();
-      await uiHelper.clickButton("Create");
+      // RBAC 3.0: toolbar Create is a ButtonLink (testid create-role).
+      await page.getByTestId("create-role").click();
       await uiHelper.verifyHeading("Create role");
       await uiHelper.fillTextInputByLabel("name", "sample-role-1");
       await uiHelper.fillTextInputByLabel(
@@ -210,7 +209,6 @@ test.describe("RBAC plugin", () => {
     test("Edit role users via the inline edit button on the roles list", async ({
       page,
     }) => {
-      await rbacPO.navigateToRBACPage();
       await rbacPO.createRole(
         RBAC_ROLES.overviewListEdit.name,
         [displayName("noAccess"), displayName("tara")],
@@ -245,7 +243,6 @@ test.describe("RBAC plugin", () => {
       page,
       uiHelper,
     }) => {
-      await rbacPO.navigateToRBACPage();
       await rbacPO.createRole(
         RBAC_ROLES.overviewMembers.name,
         [displayName("noAccess"), displayName("tara")],
@@ -277,7 +274,6 @@ test.describe("RBAC plugin", () => {
     test("Edit role policies via the updatePolicies button on the overview page", async ({
       uiHelper,
     }) => {
-      await rbacPO.navigateToRBACPage();
       await rbacPO.createRole(
         RBAC_ROLES.overviewPolicies.name,
         [displayName("noAccess"), displayName("tara")],
