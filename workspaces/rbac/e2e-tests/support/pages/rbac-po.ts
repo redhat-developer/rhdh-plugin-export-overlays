@@ -73,6 +73,27 @@ export class RbacPO {
   }
 
   /**
+   * The app's "Role ... updated successfully" alert (MUI Snackbar, top right)
+   * can sit over the breadcrumb and intercept clicks. Call this once its text
+   * has been verified. Close it via its close button; if that fails, wait for
+   * it to auto-hide.
+   */
+  public async dismissAlertSnackbar(): Promise<void> {
+    const snackbar = this.page.locator(".MuiSnackbar-root").first();
+    if (!(await snackbar.isVisible().catch(() => false))) {
+      return;
+    }
+    await snackbar
+      .getByRole("button")
+      .first()
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+    await snackbar
+      .waitFor({ state: "hidden", timeout: 30_000 })
+      .catch(() => {});
+  }
+
+  /**
    * Role overview/edit used to link back via header `typeLink=".."`.
    * RBAC 3.0 uses breadcrumbs / the Roles tab instead. Prefer those over
    * the sidebar RBAC item, which can reload and drop the OIDC session.
@@ -634,6 +655,7 @@ export class RbacPO {
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await this.uiHelper.verifyText(`Role ${role} updated successfully`);
+    await this.dismissAlertSnackbar();
   }
 
   public async editRolePermissions() {

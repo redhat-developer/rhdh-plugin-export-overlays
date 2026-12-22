@@ -294,6 +294,7 @@ test.describe("RBAC plugin", () => {
       await uiHelper.verifyText(
         `Role ${RBAC_ROLES.overviewPolicies.ref} updated successfully`,
       );
+      await rbacPO.dismissAlertSnackbar();
       await uiHelper.verifyHeading("2 permissions");
 
       await rbacPO.deleteRole(RBAC_ROLES.overviewPolicies.ref);
