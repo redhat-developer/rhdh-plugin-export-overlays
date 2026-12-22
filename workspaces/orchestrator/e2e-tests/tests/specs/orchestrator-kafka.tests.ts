@@ -64,7 +64,8 @@ export function registerOrchestratorKafkaTests(): void {
       rhdh,
     }) => {
       const namespace = rhdh.deploymentConfig.namespace;
-      const host = `kafka-pq.${namespace}.svc`;
+      // Strimzi operator creates "my-cluster-kafka-bootstrap" service
+      const host = `my-cluster-kafka-bootstrap.${namespace}.svc`;
       const port = 9093;
       const group = TLS_GROUPS.hybrid;
 
@@ -97,7 +98,8 @@ export function registerOrchestratorKafkaTests(): void {
       rhdh,
     }) => {
       const namespace = rhdh.deploymentConfig.namespace;
-      const host = `kafka-pq.${namespace}.svc`;
+      // Strimzi operator creates "my-cluster-kafka-bootstrap" service
+      const host = `my-cluster-kafka-bootstrap.${namespace}.svc`;
       const port = 9093;
       const group = TLS_GROUPS.classical;
 

@@ -71,7 +71,8 @@ export async function waitForKafkaPeerReady(
         "-n",
         namespace,
         "-l",
-        "app.kubernetes.io/name=kafka-pq",
+        // Strimzi operator labels pods with strimzi.io/cluster; plain uses kafka-pq
+        "strimzi.io/cluster",
         "-o",
         "json",
       ]);
