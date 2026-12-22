@@ -1,6 +1,7 @@
 // Deploys the TLS 1.3 / PQC-capable Kafka peer for the orchestrator lane using
 // oc/kubectl directly: e2e-test-utils has no Kafka helpers.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { join } from "node:path";
 
 import { DEFAULT_KAFKA_CONFIG } from "./constants.js";
 import type { KafkaDeploymentConfig, KafkaDeploymentOptions } from "./types.js";
@@ -107,6 +108,17 @@ export class KafkaDeployment {
     );
 
     this._createNamespaceIfNotExists(namespace);
+
+    // Prefer Strimzi operator path (Strimzi 1.4.0+ with Java 25 PQC) when available;
+    // fall back to plain Deployment with custom image (legacy, no operator).
+    const useOperator = process.env.KAFKA_USE_OPERATOR !== "false";
+    if (useOperator) {
+      const kafkaBootstrap = this._deployViaOperator(namespace);
+      this.bootstrapUrl = kafkaBootstrap;
+      console.warn(`[KafkaDeployment] Kafka TLS ready at ${this.bootstrapUrl} (via Strimzi operator)`);
+      return;
+    }
+
     this._applyManifests();
     await this.waitUntilReady();
     this._waitForRollout();
@@ -125,6 +137,7 @@ export class KafkaDeployment {
   }
 
   async waitUntilReady(timeout = 300, pollIntervalMs = 5_000): Promise<void> {
+    if (process.env.KAFKA_USE_OPERATOR !== "false") return; // operator waits via Kafka CR Ready
     const { namespace, releaseName } = this.deploymentConfig;
     const labelSelector = `app.kubernetes.io/name=kafka-pq,app.kubernetes.io/instance=${releaseName}`;
     const deadline = Date.now() + timeout * 1000;
@@ -168,6 +181,8 @@ export class KafkaDeployment {
    * terminate before the suite talks to the peer.
    */
   private _waitForRollout(timeoutSeconds = 180): void {
+    // Operator path has no Deployment named releaseName — skip.
+    if (process.env.KAFKA_USE_OPERATOR !== "false") return;
     const { namespace, releaseName } = this.deploymentConfig;
     try {
       runCli(
@@ -304,6 +319,23 @@ export class KafkaDeployment {
       controllerPort:
         options.controllerPort ?? DEFAULT_KAFKA_CONFIG.controllerPort,
     };
+  }
+
+  private _deployViaOperator(namespace: string): string {
+    const script = join(import.meta.dirname, "../scripts/install-orchestrator-kafka.sh");
+    console.warn(`[KafkaDeployment] Installing Kafka via Strimzi operator (script: ${script})...`);
+    const result = spawnSync("bash", [script], {
+      encoding: "utf-8",
+      timeout: 1_800_000,
+      maxBuffer: 32 * 1024 * 1024,
+      env: { ...process.env, KAFKA_NAMESPACE: namespace },
+    });
+    if (result.stderr) console.warn(result.stderr.trimEnd());
+    if (result.error) throw new Error(`install-orchestrator-kafka.sh failed: ${result.error.message}`);
+    if (result.status !== 0) throw new Error(`install-orchestrator-kafka.sh exited ${result.status}: ${result.stderr || result.stdout}`);
+    const bootstrap = result.stdout.trim().split("\n").filter(Boolean).pop()?.trim();
+    if (!bootstrap?.includes(":")) throw new Error(`install script did not return bootstrap: ${result.stdout}`);
+    return bootstrap;
   }
 
   private _createNamespaceIfNotExists(namespace: string): void {
