@@ -1,12 +1,12 @@
 // Defaults for the Kafka peer the orchestrator lane deploys in its namespace.
 export const DEFAULT_KAFKA_CONFIG = {
   releaseName: "kafka-pq",
-  // Built from image/Containerfile. Pinned by digest: a mutable tag can be
-  // repushed, which makes a lane failure impossible to trace.
-  imageRepository: "quay.io/aandriienko/kafka-ubi10.2",
-  imageTag: "latest",
+  // Strimzi 1.4.0+ is PQC-ready (Java 25.0.5.1 + OpenSSL 3.5.10, JEP-527).
+  // TODO: switch to stable AMQ Streams image when 2.9 ships.
+  imageRepository: "quay.io/strimzi/kafka",
+  imageTag: "1.4.0-kafka-4.4.0",
   imageDigest:
-    "sha256:31bf498ed18b77a50dba0a93917353ab2e06c23677afbbdbb4b2b68348af4494",
+    "sha256:701c73e93a5f3b0036b1007332eaa7a333aa164be9e623297062f9b3fda010a0",
   plainPort: 9092,
   tlsPort: 9093,
   controllerPort: 9094,
