@@ -15,6 +15,11 @@ import {
 import { CatalogUsersPO } from "../support/page-objects/catalog-users-obj";
 
 test.describe("Test Keycloak plugin", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let keycloakHelper: KeycloakHelper;
   let keycloakRealm: string;
 
@@ -127,6 +132,11 @@ async function checkUserDetails(
 }
 
 test.describe("Test Keycloak plugin metrics", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let portForward: ChildProcessWithoutNullStreams;
 
   test.beforeAll(() => {

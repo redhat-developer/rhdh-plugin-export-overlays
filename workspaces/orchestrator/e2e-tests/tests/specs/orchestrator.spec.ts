@@ -16,6 +16,11 @@ function skipOrchestratorDeploy(): boolean {
 
 // Layer 4b: SonataFlow / OSL + published OCI artifact.
 test.describe("Orchestrator", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   test.describe.configure({ timeout: 3_600_000 });
 
   test.beforeAll(async ({ rhdh }, testInfo) => {

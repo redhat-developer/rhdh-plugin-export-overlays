@@ -23,6 +23,11 @@ const HOMEPAGE_WRAPPER_DIST_NAME =
 test.describe.configure({ mode: "serial" });
 
 test.describe("GitLab auth and org ingestion", { tag: "@auth-tests" }, () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let baseUrl: string;
   let oauthHelper: GitLabOAuthHelper;
   let oauthAppId: number | null = null;

@@ -18,6 +18,11 @@ import { requireEnv } from "@red-hat-developer-hub/e2e-test-utils/utils";
  * LDAP auth via ldapUuidMatchingAnnotation — isolated project for parallel runs.
  */
 test.describe("Keycloak LDAP auth provider", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   test.setTimeout(600_000);
 
   let openldap: OpenLDAPHelper;

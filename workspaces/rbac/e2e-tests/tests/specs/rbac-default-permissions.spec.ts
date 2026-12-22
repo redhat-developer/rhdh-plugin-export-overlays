@@ -12,6 +12,11 @@ import {
 } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 
 test.describe("Check default RBAC permissions", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let rbacPO: RbacPO;
   let apiToken: string;
 
