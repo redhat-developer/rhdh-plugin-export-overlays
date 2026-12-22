@@ -6,7 +6,7 @@ Playwright suite for the Orchestrator overlays workspace. Default `yarn test` de
 
 L4b coverage for cloud-event workflow execution ([RHIDP-16050](https://redhat.atlassian.net/browse/RHIDP-16050)). The lane runs in the PR e2e check and in the nightly lanes:
 
-1. Deploys the PQC-capable Kafka peer `quay.io/strimzi/kafka:1.4.0-kafka-4.4.0` (Strimzi 1.4.0+ on Java 25 + OpenSSL 3.5.10, KRaft, `PLAINTEXT` 9092 / `SSL` 9093 hybrid-only via `KAFKA_OPTS=X25519MLKEM768` / `CONTROLLER` 9094). Pinned by digest in `tests/support/utils/kafka/constants.ts` — TODO switch to stable AMQ Streams `2.9` when available
+1. Deploys the PQC-capable Kafka peer `quay.io/aandriienko/kafka-ubi10.2` (custom UBI 10.2/Java 25/OpenSSL 3.5.10, KRaft, `PLAINTEXT` 9092 / `SSL` 9093 hybrid-only via `KAFKA_OPTS=X25519MLKEM768` / `CONTROLLER` 9094) built from `tests/support/utils/kafka/image/`. Pinned by digest in `tests/support/utils/kafka/constants.ts` — TODO switch to upstream Strimzi 1.4.0 / AMQ Streams 2.9 when available as plain image
 2. Patches RHDH `app-config-rhdh` with `orchestrator.kafka` pointing at the TLS bootstrap and restarts RHDH (scale 0→1)
 3. Deploys `lock-flow` from [orchestrator-demo `08_kafka_events/callback-flow`](https://github.com/rhdhorchestrator/orchestrator-demo/tree/main/08_kafka_events/callback-flow), with its bootstrap patched to the plaintext port
 4. Runs `openssl s_client` from inside the RHDH pod and asserts the handshake reaches TLS 1.3 with the hybrid `X25519MLKEM768` group, and that a classical-only client is rejected
