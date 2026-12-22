@@ -322,7 +322,7 @@ export class KafkaDeployment {
   }
 
   private _deployViaOperator(namespace: string): string {
-    const script = join(import.meta.dirname, "../scripts/install-orchestrator-kafka.sh");
+    const script = join(import.meta.dirname, "../../scripts/install-orchestrator-kafka.sh");
     console.warn(`[KafkaDeployment] Installing Kafka via Strimzi operator (script: ${script})...`);
     const result = spawnSync("bash", [script], {
       encoding: "utf-8",
