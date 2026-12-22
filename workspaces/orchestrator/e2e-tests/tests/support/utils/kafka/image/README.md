@@ -26,7 +26,7 @@ Readiness and liveness probes are defined in the Deployment manifest in
 ## Build and publish
 
 ```bash
-./build-image.sh --push --tag quay.io/aandriienko/kafka-ubi10.2:latest
+./build-image.sh --push --tag quay.io/strimzi/kafka:1.4.0-kafka-4.4.0:latest
 ```
 
 The Kafka tarball is downloaded on demand and must not be committed.
@@ -38,7 +38,7 @@ ID printed by the build is not that digest, so pull the value from the push outp
 
 ## Current reference
 
-`quay.io/aandriienko/kafka-ubi10.2` — a personal Quay repository. If this lane
+`quay.io/strimzi/kafka:1.4.0-kafka-4.4.0` — upstream Strimzi image. If this lane
 is kept, the image should move to an org-owned registry (for example
 `quay.io/redhat-developer/rhdh-e2e-kafka-pq`) and the tag replaced with a
 versioned one; the digest pin keeps the lane reproducible until then.

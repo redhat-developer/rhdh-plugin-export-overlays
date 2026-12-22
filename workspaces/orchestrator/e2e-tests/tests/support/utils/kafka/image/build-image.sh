@@ -17,7 +17,7 @@ SCALA_VERSION="${SCALA_VERSION:-2.13}"
 TARBALL="kafka_${SCALA_VERSION}-${KAFKA_VERSION}.tgz"
 DOWNLOAD_URL="https://archive.apache.org/dist/kafka/${KAFKA_VERSION}/${TARBALL}"
 
-TAG="quay.io/aandriienko/kafka-ubi10.2:latest"
+TAG="quay.io/strimzi/kafka:1.4.0-kafka-4.4.0"
 PLATFORM="linux/amd64"
 DO_PUSH=false
 

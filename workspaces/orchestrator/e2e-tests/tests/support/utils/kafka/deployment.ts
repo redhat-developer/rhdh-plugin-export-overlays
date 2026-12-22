@@ -111,7 +111,7 @@ export class KafkaDeployment {
 
     // Prefer Strimzi operator path (Strimzi 1.4.0+ with Java 25 PQC) when available;
     // fall back to plain Deployment with custom image (legacy, no operator).
-    const useOperator = process.env.KAFKA_USE_OPERATOR === "true";
+    const useOperator = process.env.KAFKA_USE_OPERATOR !== "false";
     if (useOperator) {
       const kafkaBootstrap = this._deployViaOperator(namespace);
       this.bootstrapUrl = kafkaBootstrap;
@@ -137,7 +137,7 @@ export class KafkaDeployment {
   }
 
   async waitUntilReady(timeout = 300, pollIntervalMs = 5_000): Promise<void> {
-    if (process.env.KAFKA_USE_OPERATOR === "true") return;
+    if (process.env.KAFKA_USE_OPERATOR !== "false") return;
     const { namespace, releaseName } = this.deploymentConfig;
     const labelSelector = `app.kubernetes.io/name=kafka-pq,app.kubernetes.io/instance=${releaseName}`;
     const deadline = Date.now() + timeout * 1000;
@@ -182,7 +182,7 @@ export class KafkaDeployment {
    */
   private _waitForRollout(timeoutSeconds = 180): void {
     // Operator path has no Deployment named releaseName — skip.
-    if (process.env.KAFKA_USE_OPERATOR === "true") return;
+    if (process.env.KAFKA_USE_OPERATOR !== "false") return;
     const { namespace, releaseName } = this.deploymentConfig;
     try {
       runCli(
