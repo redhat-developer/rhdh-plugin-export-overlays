@@ -74,10 +74,11 @@ export class RbacPO {
 
   /**
    * The app's "Role ... updated successfully" alert (MUI Snackbar, top right)
-   * can sit over the breadcrumb and intercept clicks. Close it via its close
-   * button; if that fails, wait for it to auto-hide.
+   * can sit over the breadcrumb and intercept clicks. Call this once its text
+   * has been verified. Close it via its close button; if that fails, wait for
+   * it to auto-hide.
    */
-  private async dismissAlertSnackbar(): Promise<void> {
+  public async dismissAlertSnackbar(): Promise<void> {
     const snackbar = this.page.locator(".MuiSnackbar-root").first();
     if (!(await snackbar.isVisible().catch(() => false))) {
       return;
@@ -98,7 +99,6 @@ export class RbacPO {
    * the sidebar RBAC item, which can reload and drop the OIDC session.
    */
   private async returnViaHeaderTypeLink(): Promise<boolean> {
-    await this.dismissAlertSnackbar();
     const candidates = [
       this.page
         .locator("header")
@@ -655,6 +655,7 @@ export class RbacPO {
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await this.uiHelper.verifyText(`Role ${role} updated successfully`);
+    await this.dismissAlertSnackbar();
   }
 
   public async editRolePermissions() {
