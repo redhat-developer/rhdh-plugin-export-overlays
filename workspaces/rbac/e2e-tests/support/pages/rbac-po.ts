@@ -213,13 +213,8 @@ export class RbacPO {
   }
 
   private async create() {
-    // RBAC 3.0 toolbar uses a ButtonLink (role=link) with this test id.
-    const createRole = this.page.getByTestId("create-role");
-    if (await createRole.isVisible().catch(() => false)) {
-      await createRole.click();
-      return;
-    }
-    await this.uiHelper.clickButton("Create");
+    // RBAC 3.0 toolbar uses a ButtonLink (role=link), not a button named Create.
+    await this.page.getByTestId("create-role").click();
   }
 
   public async openPluginsDropdown() {
