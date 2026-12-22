@@ -236,7 +236,9 @@ export async function configureOrchestratorKafka(
 ): Promise<string> {
   const kafka = new KafkaDeployment();
   await kafka.deploy(namespace);
-  const bootstrap = kafka.getTlsServiceUrl();
+  // Operator path returns "my-cluster-kafka-bootstrap:9093" (short DNS in same ns);
+  // plain fallback uses kafka.getTlsServiceUrl() which returns the full FQDN.
+  const bootstrap = kafka.bootstrapUrl || kafka.getTlsServiceUrl();
   console.warn(
     `[configureOrchestratorKafka] Using Kafka bootstrap: ${bootstrap}`,
   );
