@@ -212,9 +212,14 @@ export class RbacPO {
     await this.uiHelper.clickButton("Next");
   }
 
-  private async create() {
-    // RBAC 3.0 toolbar uses a ButtonLink (role=link), not a button named Create.
+  /** Opens the create-role wizard from the roles list toolbar (ButtonLink). */
+  private async openCreateRoleForm() {
     await this.page.getByTestId("create-role").click();
+  }
+
+  /** Submits the role form on the "Review and create" step. */
+  private async submitCreateRole() {
+    await this.uiHelper.clickButton("Create");
   }
 
   public async openPluginsDropdown() {
@@ -321,7 +326,7 @@ export class RbacPO {
     owner?: string,
   ) {
     if (!this.page.url().includes("rbac")) await this.navigateToRBACPage();
-    await this.create();
+    await this.openCreateRoleForm();
     await this.uiHelper.verifyHeading("Create role");
     await ROLE_FORM_COMPONENTS.getRoleNameInput(this.page).fill(name);
     if (owner) {
@@ -373,7 +378,7 @@ export class RbacPO {
       this.regexpLongUsersAndGroups(users.length, groups.length),
     );
     await this.verifyPermissionPoliciesHeader(policies.length);
-    await this.create();
+    await this.submitCreateRole();
 
     // Check for error alert first
     const errorAlert = this.page
@@ -574,7 +579,7 @@ export class RbacPO {
     await this.next();
     await this.uiHelper.verifyHeading("Review and create");
     await this.verifyPermissionPoliciesHeader(5);
-    await this.create();
+    await this.submitCreateRole();
 
     await this.searchAndVerifyRoleHeading(name);
   }
