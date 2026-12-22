@@ -23,18 +23,9 @@ What the image provides:
 Readiness and liveness probes are defined in the Deployment manifest in
 `../deployment.ts`, so the image needs no probe scripts of its own.
 
-## Build and publish
+## Image source
 
-```bash
-./build-image.sh --push --tag quay.io/strimzi/kafka:1.4.0-kafka-4.4.0:latest
-```
-
-The Kafka tarball is downloaded on demand and must not be committed.
-
-`build-image.sh --push` prints the manifest digest the registry serves. Pin it as
-`imageDigest` in `../constants.ts`: a `:latest` tag can be repushed, and the
-failure then looks like a flaky test rather than a changed image. The local image
-ID printed by the build is not that digest, so pull the value from the push output.
+Upstream Strimzi `quay.io/strimzi/kafka:1.4.0-kafka-4.4.0` (Java 25 + OpenSSL 3.5.10) is PQC-ready. Pin its digest as `imageDigest` in `../constants.ts`.
 
 ## Current reference
 
