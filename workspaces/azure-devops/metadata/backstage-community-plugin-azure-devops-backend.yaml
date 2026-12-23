@@ -16,11 +16,11 @@ metadata:
   tags: []
 spec:
   packageName: "@backstage-community/plugin-azure-devops-backend"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.57.1__0.36.0
-  version: 0.36.0
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-azure-devops-backend:bs_1.58.0__0.37.0
+  version: 0.37.0
   backstage:
     role: backend-plugin
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Red Hat
   support: community
   lifecycle: active
