@@ -27,6 +27,8 @@ export type ScorecardDeployOptions = {
   valueFile?: string;
   subscription?: string;
   beforeDeploy?: (rhdh: RHDHDeployment) => Promise<void>;
+  /** Passed to `rhdh.deploy()`; `null` keeps the timeout set by the caller. */
+  deployTimeout?: number | null;
 };
 
 /** Configures and deploys RHDH with keycloak auth using the project-standard version. */
@@ -43,7 +45,7 @@ export async function deployRhdh(
     dynamicPlugins: options.dynamicPlugins,
   });
   await options.beforeDeploy?.(rhdh);
-  await rhdh.deploy();
+  await rhdh.deploy({ timeout: options.deployTimeout });
 }
 
 /**
