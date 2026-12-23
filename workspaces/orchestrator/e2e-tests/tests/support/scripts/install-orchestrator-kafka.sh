@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 #
-# Install a Strimzi 1.4.0 Kafka cluster (Java 25 + PQC) for orchestrator Run as Event e2e.
+# Install a Strimzi Kafka cluster (Java 25 + PQC) for orchestrator Run as Event e2e.
 # Prints the TLS bootstrap server on stdout (e.g. my-cluster-kafka-bootstrap:9093).
 # Logs go to stderr.
 #
-# Installs via OLM (OperatorGroup + Subscription on strimzi-1.x channel).
+# Installs via OLM (OperatorGroup + Subscription).
 # On ephemeral CI clusters this is clean. On reused local clusters,
 # clean_old_strimzi() removes ALL leftover resources from previous installs
 # (48 ClusterRoles, 10 CRDs, RoleBindings, ServiceAccounts, etc.) that
 # otherwise block OLM CSV requirements checking.
+#
+# TODO: switch to stable AMQ Streams (registry.redhat.io) when 2.9+ ships
+# with Java 25. The channel and versions below track the community Strimzi
+# release that first included PQC (JEP-527 backport).
 #
 # Environment:
 #   KAFKA_NAMESPACE           Target namespace (default: current oc project, else orchestrator)
 #   KAFKA_CLUSTER_NAME        Kafka CR name (default: my-cluster)
 #   KAFKA_WAIT_TIMEOUT        Kafka Ready wait seconds (default: 600)
 #   KAFKA_OPERATOR_WAIT_TIMEOUT  Subscription/CSV wait seconds (default: 900)
+#   STRIMZI_CHANNEL           OLM channel (default: strimzi-1.x)
+#   KAFKA_VERSION             Kafka broker version (default: 4.4.0)
 #
 set -euo pipefail
 
@@ -22,6 +28,10 @@ KAFKA_NS="${KAFKA_NAMESPACE:-$(oc project -q 2>/dev/null || echo orchestrator)}"
 CLUSTER_NAME="${KAFKA_CLUSTER_NAME:-my-cluster}"
 WAIT_TIMEOUT="${KAFKA_WAIT_TIMEOUT:-600}"
 OPERATOR_WAIT_TIMEOUT="${KAFKA_OPERATOR_WAIT_TIMEOUT:-900}"
+# TODO: move to "stable" channel when AMQ Streams 2.9+ has Java 25.
+STRIMZI_CHANNEL="${STRIMZI_CHANNEL:-strimzi-1.x}"
+# TODO: bump when newer Strimzi/Kafka versions ship with PQC.
+KAFKA_VERSION="${KAFKA_VERSION:-4.4.0}"
 BOOTSTRAP="${CLUSTER_NAME}-kafka-bootstrap:9093"
 
 log() {
@@ -60,7 +70,14 @@ clean_old_strimzi() {
 
   # Deployments (both OLM-named and direct-YAML-named)
   oc delete deploy strimzi-cluster-operator -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
-  oc delete deploy strimzi-cluster-operator-v1.4.0-0 -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+  # Clean all strimzi operator deployments regardless of naming convention
+  # (OLM names them with version suffix, direct YAML without)
+  local deployments
+  deployments=$(oc get deploy -n "${KAFKA_NS}" -o name 2>/dev/null | grep strimzi-cluster-operator || true)
+  if [[ -n "${deployments}" ]]; then
+    echo "${deployments}" | xargs -I{} oc delete {} -n "${KAFKA_NS}" 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
 
   # CRDs (10 resources)
   local crds
@@ -140,7 +157,7 @@ EOF
 
 operator_csv_succeeded() {
   oc get csv -n "${KAFKA_NS}" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\n"}{end}' 2>/dev/null \
-    | awk -F'\t' '$1 ~ /strimzi-cluster-operator\.v1\.4/ && $2 == "Succeeded" { found = 1; exit } END { exit !found }'
+    | awk -F'\t' '$1 ~ /strimzi-cluster-operator/ && $2 == "Succeeded" { found = 1; exit } END { exit !found }'
 }
 
 operator_deploy_ready() {
@@ -154,7 +171,7 @@ ensure_subscription() {
   if oc get subscription strimzi-kafka-operator -n "${KAFKA_NS}" &>/dev/null; then
     log "OLM Subscription strimzi-kafka-operator already exists"
   else
-    log "Creating OLM Subscription strimzi-kafka-operator on strimzi-1.x channel"
+    log "Creating OLM Subscription strimzi-kafka-operator on ${STRIMZI_CHANNEL} channel"
     oc apply -f - <<EOF
 apiVersion: operators.coreos.com/v1alpha1
 kind: Subscription
@@ -162,7 +179,7 @@ metadata:
   name: strimzi-kafka-operator
   namespace: ${KAFKA_NS}
 spec:
-  channel: strimzi-1.x
+  channel: ${STRIMZI_CHANNEL}
   name: strimzi-kafka-operator
   source: community-operators
   sourceNamespace: openshift-marketplace
@@ -170,18 +187,18 @@ spec:
 EOF
   fi
 
-  log "Waiting for Strimzi 1.4.0 operator CSV Succeeded + Deployment Ready"
+  log "Waiting for Strimzi operator (channel=${STRIMZI_CHANNEL}) CSV Succeeded + Deployment Ready"
   local elapsed=0 interval=10
   while [[ "${elapsed}" -lt "${OPERATOR_WAIT_TIMEOUT}" ]]; do
     if operator_csv_succeeded && operator_deploy_ready; then
-      log "Strimzi 1.4.0 operator CSV Succeeded and Deployment Ready"
+      log "Strimzi operator CSV Succeeded and Deployment Ready"
       return 0
     fi
     log "Waiting... (elapsed=${elapsed}s)"
     sleep "${interval}"
     elapsed=$((elapsed + interval))
   done
-  log "Timed out waiting for Strimzi 1.4.0 operator (${OPERATOR_WAIT_TIMEOUT}s)"
+  log "Timed out waiting for Strimzi operator (${OPERATOR_WAIT_TIMEOUT}s)"
   oc get csv,subscription,deploy -n "${KAFKA_NS}" >&2 || true
   return 1
 }
@@ -203,8 +220,9 @@ metadata:
     strimzi.io/kraft: enabled
 spec:
   kafka:
-    version: "4.4.0"
-    metadataVersion: "4.4"
+    version: "${KAFKA_VERSION}"
+    # TODO: metadataVersion must be major.minor format (e.g. 4.4, not 4.4.0)
+    metadataVersion: "${KAFKA_VERSION%.*}"
     config:
       offsets.topic.replication.factor: 1
       transaction.state.log.replication.factor: 1
