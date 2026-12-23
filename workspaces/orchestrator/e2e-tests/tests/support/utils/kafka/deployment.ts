@@ -2,6 +2,7 @@
 // The operator is installed directly from the GitHub release YAML, not via OLM
 // (see install-orchestrator-kafka.sh for why OLM doesn't work on OCP 4.29).
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 type Pod = {
@@ -11,12 +12,36 @@ type Pod = {
   };
 };
 
+/** Same pattern as e2e-test-utils ocBin(): avoid PATH-based resolution. */
+function bashBin(): string {
+  const candidates = [
+    process.env.BASH_PATH,
+    "/bin/bash",
+    "/usr/bin/bash",
+    "/usr/local/bin/bash",
+  ].filter((p): p is string => Boolean(p));
+  const found = candidates.find((p) => existsSync(p));
+  if (!found) throw new Error("bash not found; set BASH_PATH");
+  return found;
+}
+
+/** Same as e2e-test-utils ocBin(): avoid PATH-based resolution. */
+function ocBin(): string {
+  const candidates = [
+    process.env.OC_PATH,
+    "/usr/local/bin/oc",
+    "/usr/bin/oc",
+  ].filter((p): p is string => Boolean(p));
+  const found = candidates.find((p) => existsSync(p));
+  if (!found) throw new Error("oc not found; set OC_PATH");
+  return found;
+}
+
 function runCli(
-  command: string,
   args: string[],
   options: { input?: string; timeoutMs?: number } = {},
 ): string {
-  return execFileSync(command, args, {
+  return execFileSync(ocBin(), args, {
     encoding: "utf-8",
     input: options.input,
     timeout: options.timeoutMs ?? 120_000,
@@ -49,7 +74,7 @@ export async function waitForKafkaPeerReady(
 
   while (Date.now() < deadline) {
     try {
-      const out = runCli("oc", [
+      const out = runCli([
         "get",
         "pods",
         "-n",
@@ -101,7 +126,7 @@ export class KafkaDeployment {
     console.warn(
       `[KafkaDeployment] Installing Kafka via Strimzi operator (script: ${script})...`,
     );
-    const result = spawnSync("bash", [script], {
+    const result = spawnSync(bashBin(), [script], {
       encoding: "utf-8",
       timeout: 1_800_000,
       maxBuffer: 32 * 1024 * 1024,
@@ -132,10 +157,10 @@ export class KafkaDeployment {
   private _createNamespaceIfNotExists(namespace: string): void {
     if (!namespace?.trim()) throw new Error("Namespace is required");
     try {
-      runCli("oc", ["get", "namespace", namespace]);
+      runCli(["get", "namespace", namespace]);
       console.warn(`✓ Namespace ${namespace} already exists`);
     } catch {
-      runCli("oc", ["create", "namespace", namespace]);
+      runCli(["create", "namespace", namespace]);
       console.warn(`✓ Created namespace ${namespace}`);
     }
   }

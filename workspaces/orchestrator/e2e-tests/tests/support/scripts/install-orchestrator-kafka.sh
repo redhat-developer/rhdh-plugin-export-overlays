@@ -146,9 +146,8 @@ operator_csv_succeeded() {
 operator_deploy_ready() {
   local ready
   ready=$(oc get deploy -n "${KAFKA_NS}" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.readyReplicas}{"\n"}{end}' 2>/dev/null \
-    | awk -F'\t' '$1 ~ /strimzi-cluster-operator/ && ($2+0) >= 1 { found=1; exit } END { exit !found }')
-  [[ "${ready}" == "0" ]] || return 1
-  return 0
+    | awk -F'\t' '$1 ~ /strimzi-cluster-operator/ && ($2+0) >= 1 { print "yes"; exit }')
+  [[ "${ready}" == "yes" ]]
 }
 
 ensure_subscription() {
