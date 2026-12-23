@@ -63,30 +63,24 @@ export class NotificationSettingsApiHelper {
   constructor(private readonly page: Page) {}
 
   private async getToken(): Promise<string> {
-    if (this.token) {
-      return this.token;
-    }
+    this.token ??= await this.fetchToken(TOKEN_FETCH_ATTEMPTS);
+    return this.token;
+  }
 
-    // AuthApiHelper.getToken() takes no request options, so transient socket
-    // errors on the refresh call are retried here.
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const token: string = await new AuthApiHelper(this.page).getToken();
-        this.token = token;
-        return token;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (
-          attempt >= TOKEN_FETCH_ATTEMPTS ||
-          !TRANSIENT_SOCKET_ERROR.test(message)
-        ) {
-          throw error;
-        }
-        await new Promise((resolve) =>
-          setTimeout(resolve, TOKEN_FETCH_BACKOFF_MS),
-        );
+  // AuthApiHelper.getToken() takes no request options, so transient socket
+  // errors on the refresh call are retried here.
+  private async fetchToken(attemptsLeft: number): Promise<string> {
+    try {
+      return await new AuthApiHelper(this.page).getToken();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attemptsLeft <= 1 || !TRANSIENT_SOCKET_ERROR.test(message)) {
+        throw error;
       }
     }
+
+    await new Promise((resolve) => setTimeout(resolve, TOKEN_FETCH_BACKOFF_MS));
+    return this.fetchToken(attemptsLeft - 1);
   }
 
   private async authHeaders(): Promise<Record<string, string>> {
