@@ -46,7 +46,7 @@ export async function applyAppConfigAndRestart(
 
   // waitUntilReady() is true while the old pod still serves; gate on rollout completion.
   try {
-    await $`oc rollout status deployment/${deployment} -n ${namespace} --timeout=300s`;
+    await $`oc rollout status deployment/${deployment} -n ${namespace} --timeout=10s`;
   } catch {
     // The replacement pod can stay stuck past the timeout (e.g.
     // install-dynamic-plugins failed on a transient registry error and kubelet
