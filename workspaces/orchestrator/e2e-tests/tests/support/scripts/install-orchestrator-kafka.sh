@@ -4,26 +4,25 @@
 # Prints the TLS bootstrap server on stdout (e.g. my-cluster-kafka-bootstrap:9093).
 # Logs go to stderr.
 #
-# This installs Strimzi 1.4.0 directly from the GitHub release YAML (not OLM)
-# because OLM's "stable" channel gives 0.51.0 (Java 17, no PQC) and the
-# strimzi-1.x channel CSV gets stuck in Pending due to v1beta2→v1 CRD migration.
+# Installs via OLM (OperatorGroup + Subscription on strimzi-1.x channel).
+# On ephemeral CI clusters this is clean. On reused local clusters,
+# clean_old_strimzi() removes ALL leftover resources from previous installs
+# (48 ClusterRoles, 10 CRDs, RoleBindings, ServiceAccounts, etc.) that
+# otherwise block OLM CSV requirements checking.
 #
 # Environment:
 #   KAFKA_NAMESPACE           Target namespace (default: current oc project, else orchestrator)
 #   KAFKA_CLUSTER_NAME        Kafka CR name (default: my-cluster)
 #   KAFKA_WAIT_TIMEOUT        Kafka Ready wait seconds (default: 600)
-#   KAFKA_OPERATOR_WAIT_TIMEOUT  Operator Ready wait seconds (default: 300)
-#   STRIMZI_VERSION           Strimzi release version (default: 1.4.0)
+#   KAFKA_OPERATOR_WAIT_TIMEOUT  Subscription/CSV wait seconds (default: 900)
 #
 set -euo pipefail
 
 KAFKA_NS="${KAFKA_NAMESPACE:-$(oc project -q 2>/dev/null || echo orchestrator)}"
 CLUSTER_NAME="${KAFKA_CLUSTER_NAME:-my-cluster}"
 WAIT_TIMEOUT="${KAFKA_WAIT_TIMEOUT:-600}"
-OPERATOR_WAIT_TIMEOUT="${KAFKA_OPERATOR_WAIT_TIMEOUT:-300}"
-STRIMZI_VERSION="${STRIMZI_VERSION:-1.4.0}"
+OPERATOR_WAIT_TIMEOUT="${KAFKA_OPERATOR_WAIT_TIMEOUT:-900}"
 BOOTSTRAP="${CLUSTER_NAME}-kafka-bootstrap:9093"
-STRIMZI_BASE_URL="https://github.com/strimzi/strimzi-kafka-operator/releases/download/${STRIMZI_VERSION}"
 
 log() {
   echo "[install-orchestrator-kafka] $*" >&2
@@ -40,116 +39,155 @@ ensure_namespace() {
   log "Namespace: ${KAFKA_NS}"
 }
 
-download_and_install() {
-  local yaml_url="${1}"
-  local yaml_file="/tmp/strimzi-$(basename "${yaml_url}")"
+# Remove ALL Strimzi resources from previous installs (OLM or direct YAML).
+# On ephemeral CI clusters this is a no-op. On reused local clusters,
+# leftover ClusterRoles/CRDs/RoleBindings from earlier installs block
+# the new OLM CSV requirements check (CSV stays Pending forever).
+clean_old_strimzi() {
+  local cleaned=0
 
-  if [[ ! -s "${yaml_file}" ]] || [[ "${yaml_file}" -ot "${0}" ]]; then
-    log "Downloading ${yaml_url}"
-    curl -sL "${yaml_url}" -o "${yaml_file}"
-    if [[ ! -s "${yaml_file}" ]] || grep -q "Not Found" "${yaml_file}"; then
-      log "Failed to download ${yaml_url}"
-      return 1
-    fi
+  # OLM resources (delete Subscription first so OLM stops reconciling)
+  oc delete subscription strimzi-kafka-operator -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+  oc delete installplan -n "${KAFKA_NS}" -l operators.coreos.com/strimzi-kafka-operator --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+
+  # CSVs (all strimzi versions)
+  local csvs
+  csvs=$(oc get csv -n "${KAFKA_NS}" -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${csvs}" ]]; then
+    echo "${csvs}" | xargs -I{} oc delete {} -n "${KAFKA_NS}" 2>/dev/null
+    cleaned=$((cleaned+1))
   fi
 
-  # The release YAML uses namespace "myproject" — patch it to our namespace
-  log "Applying ${yaml_file} (patching namespace to ${KAFKA_NS})"
-  sed "s/namespace: myproject/namespace: ${KAFKA_NS}/g; s/myproject/${KAFKA_NS}/g" "${yaml_file}" | oc apply -f - 2>&1 | while read -r line; do
-    log "  ${line}"
-  done
+  # Deployments (both OLM-named and direct-YAML-named)
+  oc delete deploy strimzi-cluster-operator -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+  oc delete deploy strimzi-cluster-operator-v1.4.0-0 -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+
+  # CRDs (10 resources)
+  local crds
+  crds=$(oc get crd -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${crds}" ]]; then
+    echo "${crds}" | xargs -I{} oc delete {} --wait=false 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
+
+  # ClusterRoles (48 resources: CRD admin/view/edit + operator roles)
+  local crs
+  crs=$(oc get clusterrole -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${crs}" ]]; then
+    echo "${crs}" | xargs -I{} oc delete {} 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
+
+  # ClusterRoleBindings (4 resources)
+  local crbs
+  crbs=$(oc get clusterrolebinding -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${crbs}" ]]; then
+    echo "${crbs}" | xargs -I{} oc delete {} 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
+
+  # Namespace-scoped: ServiceAccounts, Roles, RoleBindings, ConfigMaps
+  oc delete sa strimzi-cluster-operator -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+
+  local sas
+  sas=$(oc get sa -n "${KAFKA_NS}" -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${sas}" ]]; then
+    echo "${sas}" | xargs -I{} oc delete {} -n "${KAFKA_NS}" 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
+
+  local roles
+  roles=$(oc get role -n "${KAFKA_NS}" -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${roles}" ]]; then
+    echo "${roles}" | xargs -I{} oc delete {} -n "${KAFKA_NS}" 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
+
+  local rbs
+  rbs=$(oc get rolebinding -n "${KAFKA_NS}" -o name 2>/dev/null | grep strimzi || true)
+  if [[ -n "${rbs}" ]]; then
+    echo "${rbs}" | xargs -I{} oc delete {} -n "${KAFKA_NS}" 2>/dev/null
+    cleaned=$((cleaned+1))
+  fi
+
+  oc delete cm strimzi-cluster-operator -n "${KAFKA_NS}" --ignore-not-found 2>/dev/null && cleaned=$((cleaned+1))
+
+  if [[ "${cleaned}" -gt 0 ]]; then
+    log "Cleaned ${cleaned} resource types from previous Strimzi installs"
+    sleep 5
+  else
+    log "No previous Strimzi resources found (clean cluster)"
+  fi
 }
 
-install_crds() {
-  if oc get crd kafkas.kafka.strimzi.io &>/dev/null; then
-    log "Strimzi CRDs already present"
+ensure_operator_group() {
+  if oc get operatorgroup -n "${KAFKA_NS}" --no-headers 2>/dev/null | grep -q .; then
+    log "OperatorGroup already present in ${KAFKA_NS}"
     return 0
   fi
-  log "Installing Strimzi ${STRIMZI_VERSION} CRDs"
-  download_and_install "${STRIMZI_BASE_URL}/strimzi-crds-${STRIMZI_VERSION}.yaml"
+  log "Creating OperatorGroup in ${KAFKA_NS}"
+  oc apply -f - <<EOF
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: streams-kafka
+  namespace: ${KAFKA_NS}
+spec:
+  targetNamespaces:
+    - ${KAFKA_NS}
+EOF
 }
 
-install_operator() {
-  if oc get deploy strimzi-cluster-operator -n "${KAFKA_NS}" &>/dev/null; then
-    log "Strimzi operator already deployed"
-    return 0
-  fi
-  log "Installing Strimzi ${STRIMZI_VERSION} operator"
-  download_and_install "${STRIMZI_BASE_URL}/strimzi-cluster-operator-${STRIMZI_VERSION}.yaml"
+operator_csv_succeeded() {
+  oc get csv -n "${KAFKA_NS}" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\n"}{end}' 2>/dev/null \
+    | awk -F'\t' '$1 ~ /strimzi-cluster-operator\.v1\.4/ && $2 == "Succeeded" { found = 1; exit } END { exit !found }'
+}
 
-  # Wait for operator to be Ready
-  local elapsed=0 interval=5
+operator_deploy_ready() {
+  oc get deploy -n "${KAFKA_NS}" -o json 2>/dev/null | python3 -c "
+import json,sys
+for d in json.load(sys.stdin)['items']:
+    if 'strimzi-cluster-operator' in d['metadata']['name']:
+        if d.get('status',{}).get('readyReplicas',0) >= 1:
+            print('yes')
+            break
+" 2>/dev/null | grep -q 'yes'
+}
+
+ensure_subscription() {
+  if oc get subscription strimzi-kafka-operator -n "${KAFKA_NS}" &>/dev/null; then
+    log "OLM Subscription strimzi-kafka-operator already exists"
+  else
+    log "Creating OLM Subscription strimzi-kafka-operator on strimzi-1.x channel"
+    oc apply -f - <<EOF
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: strimzi-kafka-operator
+  namespace: ${KAFKA_NS}
+spec:
+  channel: strimzi-1.x
+  name: strimzi-kafka-operator
+  source: community-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
+EOF
+  fi
+
+  log "Waiting for Strimzi 1.4.0 operator CSV Succeeded + Deployment Ready"
+  local elapsed=0 interval=10
   while [[ "${elapsed}" -lt "${OPERATOR_WAIT_TIMEOUT}" ]]; do
-    if oc get deploy strimzi-cluster-operator -n "${KAFKA_NS}" -o jsonpath='{.status.readyReplicas}' 2>/dev/null | grep -q '^1$'; then
-      log "Strimzi operator is Ready"
+    if operator_csv_succeeded && operator_deploy_ready; then
+      log "Strimzi 1.4.0 operator CSV Succeeded and Deployment Ready"
       return 0
     fi
-    log "Waiting for Strimzi operator (elapsed=${elapsed}s)"
+    log "Waiting... (elapsed=${elapsed}s)"
     sleep "${interval}"
     elapsed=$((elapsed + interval))
   done
-  log "Timed out waiting for Strimzi operator"
+  log "Timed out waiting for Strimzi 1.4.0 operator (${OPERATOR_WAIT_TIMEOUT}s)"
+  oc get csv,subscription,deploy -n "${KAFKA_NS}" >&2 || true
   return 1
-}
-
-fix_rbac_namespace() {
-  # The release YAML binds ServiceAccounts to namespace "myproject" — fix to ours
-  log "Fixing RBAC namespace bindings (myproject → ${KAFKA_NS})"
-  for rb_name in $(oc get rolebinding -n "${KAFKA_NS}" -o name 2>/dev/null | grep strimzi | cut -d/ -f2); do
-    local has_myproject
-    has_myproject=$(oc get rolebinding "${rb_name}" -n "${KAFKA_NS}" -o json 2>/dev/null | python3 -c "
-import json,sys
-data=json.load(sys.stdin)
-for s in data.get('subjects',[]):
-    if s.get('namespace')=='myproject':
-        print('yes')
-        break
-" 2>/dev/null)
-    if [[ "${has_myproject}" == "yes" ]]; then
-      local cr_name cr_kind
-      cr_name=$(oc get rolebinding "${rb_name}" -n "${KAFKA_NS}" -o jsonpath='{.roleRef.name}' 2>/dev/null)
-      cr_kind=$(oc get rolebinding "${rb_name}" -n "${KAFKA_NS}" -o jsonpath='{.roleRef.kind}' 2>/dev/null)
-      oc delete rolebinding "${rb_name}" -n "${KAFKA_NS}" 2>/dev/null
-      if [[ "${cr_kind}" == "ClusterRole" ]]; then
-        oc create rolebinding "${rb_name}" -n "${KAFKA_NS}" \
-          --clusterrole="${cr_name}" \
-          --serviceaccount="${KAFKA_NS}:strimzi-cluster-operator" 2>/dev/null
-      else
-        oc create rolebinding "${rb_name}" -n "${KAFKA_NS}" \
-          --role="${cr_name}" \
-          --serviceaccount="${KAFKA_NS}:strimzi-cluster-operator" 2>/dev/null
-      fi
-      log "  Fixed ${rb_name}"
-    fi
-  done
-
-  for crb_name in $(oc get clusterrolebinding -o name 2>/dev/null | grep strimzi | cut -d/ -f2); do
-    local has_myproject
-    has_myproject=$(oc get clusterrolebinding "${crb_name}" -o json 2>/dev/null | python3 -c "
-import json,sys
-data=json.load(sys.stdin)
-for s in data.get('subjects',[]):
-    if s.get('namespace')=='myproject':
-        print('yes')
-        break
-" 2>/dev/null)
-    if [[ "${has_myproject}" == "yes" ]]; then
-      local cr_name cr_kind
-      cr_name=$(oc get clusterrolebinding "${crb_name}" -o jsonpath='{.roleRef.name}' 2>/dev/null)
-      cr_kind=$(oc get clusterrolebinding "${crb_name}" -o jsonpath='{.roleRef.kind}' 2>/dev/null)
-      oc delete clusterrolebinding "${crb_name}" 2>/dev/null
-      if [[ "${cr_kind}" == "ClusterRole" ]]; then
-        oc create clusterrolebinding "${crb_name}" \
-          --clusterrole="${cr_name}" \
-          --serviceaccount="${KAFKA_NS}:strimzi-cluster-operator" 2>/dev/null
-      else
-        oc create clusterrolebinding "${crb_name}" \
-          --role="${cr_name}" \
-          --serviceaccount="${KAFKA_NS}:strimzi-cluster-operator" 2>/dev/null
-      fi
-      log "  Fixed CRB ${crb_name}"
-    fi
-  done
 }
 
 apply_kafka_cluster() {
@@ -253,9 +291,9 @@ main() {
     return 0
   fi
 
-  install_crds
-  install_operator
-  fix_rbac_namespace
+  clean_old_strimzi
+  ensure_operator_group
+  ensure_subscription
   apply_kafka_cluster
   wait_kafka_ready
   log "Kafka Ready; bootstrap=${BOOTSTRAP}"
