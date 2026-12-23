@@ -121,7 +121,7 @@ clean_old_strimzi() {
 }
 
 ensure_operator_group() {
-  if oc get operatorgroup -n "${KAFKA_NS}" --no-headers 2>/dev/null | grep -q .; then
+  if [[ -n "$(oc get operatorgroup -n "${KAFKA_NS}" --no-headers 2>/dev/null)" ]]; then
     log "OperatorGroup already present in ${KAFKA_NS}"
     return 0
   fi
@@ -144,14 +144,11 @@ operator_csv_succeeded() {
 }
 
 operator_deploy_ready() {
-  oc get deploy -n "${KAFKA_NS}" -o json 2>/dev/null | python3 -c "
-import json,sys
-for d in json.load(sys.stdin)['items']:
-    if 'strimzi-cluster-operator' in d['metadata']['name']:
-        if d.get('status',{}).get('readyReplicas',0) >= 1:
-            print('yes')
-            break
-" 2>/dev/null | grep -q 'yes'
+  local ready
+  ready=$(oc get deploy -n "${KAFKA_NS}" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.readyReplicas}{"\n"}{end}' 2>/dev/null \
+    | awk -F'\t' '$1 ~ /strimzi-cluster-operator/ && ($2+0) >= 1 { found=1; exit } END { exit !found }')
+  [[ "${ready}" == "0" ]] || return 1
+  return 0
 }
 
 ensure_subscription() {

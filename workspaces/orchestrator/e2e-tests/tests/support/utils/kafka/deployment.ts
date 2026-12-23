@@ -105,7 +105,7 @@ export class KafkaDeployment {
       encoding: "utf-8",
       timeout: 1_800_000,
       maxBuffer: 32 * 1024 * 1024,
-      env: { ...process.env, KAFKA_NAMESPACE: namespace },
+      env: { ...process.env, ["KAFKA_NAMESPACE"]: namespace },
     });
     if (result.stderr) console.warn(result.stderr.trimEnd());
     if (result.error)
@@ -116,7 +116,12 @@ export class KafkaDeployment {
       throw new Error(
         `install-orchestrator-kafka.sh exited ${result.status}: ${result.stderr || result.stdout}`,
       );
-    const bootstrap = result.stdout.trim().split("\n").filter(Boolean).pop()?.trim();
+    const bootstrap = result.stdout
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .pop()
+      ?.trim();
     if (!bootstrap?.includes(":"))
       throw new Error(
         `install script did not return bootstrap: ${result.stdout}`,
