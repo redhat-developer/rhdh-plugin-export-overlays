@@ -410,9 +410,10 @@ async function withTempPage(
 /**
  * AuthApiHelper.getToken() makes a single /api/auth/oidc/refresh request with
  * no retry, so a transient connection reset (e.g. "socket hang up" during an
- * OpenShift router reload) would fail the whole beforeAll. Retry it briefly.
+ * OpenShift router reload) would fail the whole test or hook. Retries any
+ * failure for up to 30s; a permanent one, such as a 401, is reported after that.
  */
-async function getTokenWithRetry(page: Page): Promise<string> {
+export async function getTokenWithRetry(page: Page): Promise<string> {
   let token = "";
   await expect(async () => {
     token = await new AuthApiHelper(page).getToken();
@@ -560,7 +561,7 @@ export async function cleanupGreetingComponentEntity(
   });
   try {
     const locationsUrl = `${process.env.RHDH_BASE_URL}/api/catalog/locations`;
-    const response = await context.get(locationsUrl);
+    const response = await context.get(locationsUrl, { maxRetries: 2 });
     if (!response.ok()) {
       throw new Error(`Catalog location lookup failed: ${response.status()}`);
     }

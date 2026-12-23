@@ -1,6 +1,5 @@
 import { test, expect } from "@red-hat-developer-hub/e2e-test-utils/test";
-import { AuthApiHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
-import { runOc } from "../support/utils/test-helpers.js";
+import { getTokenWithRetry, runOc } from "../support/utils/test-helpers.js";
 
 interface WorkflowNode {
   name: string;
@@ -41,7 +40,7 @@ export function registerTokenPropagationWorkflowTests(
 
       await loginHelper.loginAsKeycloakUser();
 
-      const backstageToken = await new AuthApiHelper(page).getToken();
+      const backstageToken = await getTokenWithRetry(page);
 
       const kcBaseUrl = requireEnvVar("KEYCLOAK_BASE_URL");
       const kcRealm = requireEnvVar("KEYCLOAK_REALM");
