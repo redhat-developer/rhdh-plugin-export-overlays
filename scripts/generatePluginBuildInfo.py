@@ -44,8 +44,8 @@ DEFAULT_MIDSTREAM_BRANCH = "main"
 
 # Registry path constants
 QUAY_RHDH_PREFIX = "quay.io/rhdh/"
-RARC_DOMAIN = "registry.access.redhat.com"
-RARC_RHDH_PREFIX = RARC_DOMAIN + "/rhdh/"
+RHEC_DOMAIN = "registry.access.redhat.com"
+RHEC_RHDH_PREFIX = RHEC_DOMAIN + "/rhdh/"
 
 DYNAMIC_PACKAGES_ANNOTATION = "io.backstage.dynamic-packages"
 
@@ -87,9 +87,9 @@ def is_downstream_quay_rhdh() -> bool:
     return REGISTRY_BASE + "/" == QUAY_RHDH_PREFIX
 
 
-def is_downstream_rarc() -> bool:
+def is_downstream_rhec() -> bool:
     """Check if the user explicitly requested registry.access.redhat.com output via the ``-r`` flag."""
-    return REGISTRY_BASE.startswith(RARC_DOMAIN)
+    return REGISTRY_BASE.startswith(RHEC_DOMAIN)
 
 
 def _is_quay_rhdh_ref(registry_reference: str) -> bool:
@@ -136,8 +136,8 @@ def get_query_registry_reference(registry_reference: str) -> str:
 
     Per-reference check, so it works correctly with mixed-registry plugin_builds.
     """
-    if registry_reference.startswith(RARC_RHDH_PREFIX):
-        return registry_reference.replace(RARC_RHDH_PREFIX, QUAY_RHDH_PREFIX)
+    if registry_reference.startswith(RHEC_RHDH_PREFIX):
+        return registry_reference.replace(RHEC_RHDH_PREFIX, QUAY_RHDH_PREFIX)
     return registry_reference
 
 
@@ -146,21 +146,21 @@ def get_output_registry_reference(registry_reference: str) -> str:
 
     Leaves non-quay.io/rhdh refs (e.g., ghcr.io, quay.io/rhdh-community) unchanged.
     """
-    if is_downstream_rarc() and _is_quay_rhdh_ref(registry_reference):
-        return registry_reference.replace(QUAY_RHDH_PREFIX, RARC_RHDH_PREFIX)
+    if is_downstream_rhec() and _is_quay_rhdh_ref(registry_reference):
+        return registry_reference.replace(QUAY_RHDH_PREFIX, RHEC_RHDH_PREFIX)
     return registry_reference
 
 
 # quay tags carry a plugin-version suffix (2.1.1--0.3.18); r.a.r.c tags do not
 # (2.1.1, or 2.1.1-<epoch> for an immutable per-push tag).
-def rarc_base_tag(tag: str) -> str:
+def rhec_base_tag(tag: str) -> str:
     """Strip the quay plugin suffix from a tag: ``2.1.1--0.3.18`` → ``2.1.1``.
 
-    >>> rarc_base_tag("2.1.1--0.3.18")
+    >>> rhec_base_tag("2.1.1--0.3.18")
     '2.1.1'
-    >>> rarc_base_tag("bs_1.49.4__2.18.0")
+    >>> rhec_base_tag("bs_1.49.4__2.18.0")
     'bs_1.49.4'
-    >>> rarc_base_tag("2.1.1")
+    >>> rhec_base_tag("2.1.1")
     '2.1.1'
     """
     for sep in ("--", "__"):
@@ -170,12 +170,12 @@ def rarc_base_tag(tag: str) -> str:
     return tag
 
 
-def rarc_newest_timestamp_tag(tags: list, base_tag: str) -> str | None:
+def rhec_newest_timestamp_tag(tags: list, base_tag: str) -> str | None:
     """Newest ``<base>-<epoch>`` tag from a tag list, or None.
 
-    >>> rarc_newest_timestamp_tag(["2.1.1-100", "2.1.1-1797610521", "2.1.1-source"], "2.1.1")
+    >>> rhec_newest_timestamp_tag(["2.1.1-100", "2.1.1-1797610521", "2.1.1-source"], "2.1.1")
     '2.1.1-1797610521'
-    >>> rarc_newest_timestamp_tag(["2.1.1", "2.1.1-source"], "2.1.1") is None
+    >>> rhec_newest_timestamp_tag(["2.1.1", "2.1.1-source"], "2.1.1") is None
     True
     """
     best = None
@@ -189,7 +189,7 @@ def rarc_newest_timestamp_tag(tags: list, base_tag: str) -> str | None:
     return best
 
 
-RARC_INDEX_ACCEPT = (
+RHEC_INDEX_ACCEPT = (
     "application/vnd.oci.image.index.v1+json, "
     "application/vnd.docker.distribution.manifest.list.v2+json, "
     "application/vnd.oci.image.manifest.v1+json, "
@@ -197,32 +197,32 @@ RARC_INDEX_ACCEPT = (
 )
 
 
-def _rarc_get(path: str, accept: str) -> requests.Response:
+def _rhec_get(path: str, accept: str) -> requests.Response:
     """Anonymous GET against registry.access.redhat.com (no credentials needed)."""
     return requests.get(
-        f"https://{RARC_DOMAIN}{path}",
+        f"https://{RHEC_DOMAIN}{path}",
         headers={"Accept": accept},
         timeout=30,
     )
 
 
-def _rarc_resolve_index(repository: str, base_tag: str):
+def _rhec_resolve_index(repository: str, base_tag: str):
     """Resolve the r.a.r.c manifest index for ``base_tag``.
 
     Tries ``<base_tag>`` first, then the newest ``<base_tag>-<epoch>`` timestamp
     tag. Returns ``(index_json, resolved_tag, top_digest)`` or ``None`` when
     the repository or tag does not exist on r.a.r.c.
     """
-    response = _rarc_get(f"/v2/{repository}/manifests/{base_tag}", RARC_INDEX_ACCEPT)
+    response = _rhec_get(f"/v2/{repository}/manifests/{base_tag}", RHEC_INDEX_ACCEPT)
     if response.status_code == 404:
-        tags_response = _rarc_get(f"/v2/{repository}/tags/list", "*/*")
+        tags_response = _rhec_get(f"/v2/{repository}/tags/list", "*/*")
         if tags_response.status_code != 200:
             return None
-        newest = rarc_newest_timestamp_tag(tags_response.json().get("tags") or [], base_tag)
+        newest = rhec_newest_timestamp_tag(tags_response.json().get("tags") or [], base_tag)
         if not newest:
             return None
         base_tag = newest
-        response = _rarc_get(f"/v2/{repository}/manifests/{base_tag}", RARC_INDEX_ACCEPT)
+        response = _rhec_get(f"/v2/{repository}/manifests/{base_tag}", RHEC_INDEX_ACCEPT)
     if response.status_code != 200:
         return None
     return response.json(), base_tag, response.headers.get("Docker-Content-Digest", "")
@@ -538,12 +538,13 @@ def _manifest_metadata(digest: str, manifest: dict, registry: str, repository: s
     return metadata
 
 
-def _fetch_rarc_metadata(registry_reference: str) -> dict | None:
+def _fetch_rhec_metadata(registry_reference: str) -> dict | None:
     """Fetch plugin metadata from registry.access.redhat.com directly (``-r`` mode).
 
     quay tags are mutable: a Konflux rebuild re-pushing a tag after its last
     r.a.r.c promotion leaves the quay-pinned digest absent from r.a.r.c, so
-    under rarc output the digest must be resolved from r.a.r.c itself. Resolves
+    under --rhec output the digest must be resolved from registry.access.redhat.com
+    itself. Resolves
     ``<base_tag>`` (or the newest ``<base_tag>-<epoch>`` timestamp tag), picks
     the amd64 child manifest, and reads its config labels. Returns ``None``
     when the plugin has not been published to r.a.r.c.
@@ -555,21 +556,21 @@ def _fetch_rarc_metadata(registry_reference: str) -> dict | None:
     Returns:
         Metadata dict with a r.a.r.c-resident ``digest``, or ``None``.
     """
-    if registry_reference.startswith(RARC_RHDH_PREFIX):
-        repo_and_tag = registry_reference[len(RARC_DOMAIN) + 1:]
+    if registry_reference.startswith(RHEC_RHDH_PREFIX):
+        repo_and_tag = registry_reference[len(RHEC_DOMAIN) + 1:]
     else:
         # keep the rhdh/ namespace: r.a.r.c paths are /v2/rhdh/<repo>/...
         repo_and_tag = registry_reference[len("quay.io/"):]
     repository, _, tag = repo_and_tag.rpartition(':')
 
-    resolved = _rarc_resolve_index(repository, rarc_base_tag(tag))
+    resolved = _rhec_resolve_index(repository, rhec_base_tag(tag))
     if resolved is None:
         log_warn(
-            f"{registry_reference} is not published to {RARC_DOMAIN}: "
-            f"no tag for {rarc_base_tag(tag)}; promote the plugin before generating a --rhec index"
+            f"{registry_reference} is not published to {RHEC_DOMAIN}: "
+            f"no tag for {rhec_base_tag(tag)}; promote the plugin before generating a --rhec index"
         )
         return None
-    index, _rarc_tag, top_digest = resolved
+    index, rhec_tag, top_digest = resolved
 
     manifests = index.get('manifests') or []
     child = next(
@@ -581,26 +582,26 @@ def _fetch_rarc_metadata(registry_reference: str) -> dict | None:
 
     if child is None:
         # Single-manifest response (no index): the body already is the manifest.
-        manifest_response = _rarc_get(
-            f"/v2/{repository}/manifests/{_rarc_tag}",
+        manifest_response = _rhec_get(
+            f"/v2/{repository}/manifests/{rhec_tag}",
             'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
         )
         if manifest_response.status_code != 200:
             return None
         digest = top_digest or 'sha256:' + hashlib.sha256(manifest_response.content).hexdigest()
         return _manifest_metadata(
-            digest, manifest_response.json(), RARC_DOMAIN, repository, {}, None
+            digest, manifest_response.json(), RHEC_DOMAIN, repository, {}, None
         )
 
     child_digest = child['digest']
-    manifest_response = _rarc_get(
+    manifest_response = _rhec_get(
         f"/v2/{repository}/manifests/{child_digest}",
         'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
     )
     if manifest_response.status_code != 200:
         return None
     return _manifest_metadata(
-        child_digest, manifest_response.json(), RARC_DOMAIN, repository, {}, None
+        child_digest, manifest_response.json(), RHEC_DOMAIN, repository, {}, None
     )
 
 
@@ -641,18 +642,19 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
         >>> _fetch_image_metadata("quay.io/rhdh/plugin:nonexistent-tag")
         None
     """
-    # Under -r (rarc output), resolve quay.io/rhdh refs against r.a.r.c itself:
+    # Under --rhec (registry.access.redhat.com output), resolve quay.io/rhdh
+    # refs against registry.access.redhat.com itself:
     # quay tags are mutable and can drift past the last r.a.r.c promotion.
     # Digest-pinned refs are content-addressed, so the generic path is fine.
     if (
-        is_downstream_rarc()
+        is_downstream_rhec()
         and '@' not in registry_reference
         and ':' in registry_reference
         and (
-            registry_reference.startswith((QUAY_RHDH_PREFIX, RARC_RHDH_PREFIX))
+            registry_reference.startswith((QUAY_RHDH_PREFIX, RHEC_RHDH_PREFIX))
         )
     ):
-        return _fetch_rarc_metadata(registry_reference)
+        return _fetch_rhec_metadata(registry_reference)
 
     try:
         # Swap r.a.r.c → quay.io for queries as r.a.r.c is not always accessible without authentication
@@ -1501,7 +1503,7 @@ def update_plugin_build_files(
 def main():
     usage="""
 Usage: python3 generatePluginBuildInfo.py [--debug] \\
-    -r|--registry image-registry \\
+    (-r|--registry image-registry | --rhec) \\
     [-d|--overlays-dir PATH] \\
     [-b|--plugin-builds-dir PATH]
 
@@ -1514,6 +1516,11 @@ Examples:
     python3 generatePluginBuildInfo.py \\
         -b plugin_builds/supported \\
         -r quay.io/rhdh
+
+    # RH Ecosystem Catalog output: resolve digests from registry.access.redhat.com
+    python3 generatePluginBuildInfo.py \\
+        -b plugin_builds/supported \\
+        --rhec
 """
 
     global REGISTRY_BASE
@@ -1542,9 +1549,14 @@ Examples:
     parser.add_argument(
         '-r', '--registry',
         type=str,
-        required=True,
+        default=None,
         metavar='BASE',
         help='Registry base (e.g., ghcr.io/redhat-developer/rhdh-plugin-export-overlays, quay.io/rhdh)',
+    )
+    parser.add_argument(
+        '--rhec',
+        action='store_true',
+        help='Alias for --registry registry.access.redhat.com/rhdh (RH Ecosystem Catalog output)',
     )
     parser.add_argument(
         '--report-file',
@@ -1560,6 +1572,12 @@ Examples:
 
     args = parser.parse_args()
     set_debug(args.debug)
+    if getattr(args, 'rhec', False):
+        args.registry = RHEC_RHDH_PREFIX.rstrip('/')
+    if not args.registry:
+        print(f"\n{Colors.RED}[ERROR] either --rhec or --registry is required{Colors.NORM}\n{usage}", file=sys.stderr)
+        sys.exit(2)
+
     REGISTRY_BASE = args.registry.rstrip('/')
 
     overlays_dir = Path(args.overlays_dir)
