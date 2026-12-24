@@ -25,7 +25,7 @@
 #   LOKI_RUSTFS_ROLLOUT_TIMEOUT RustFS deployment wait (default: 600)
 #   LOKI_DISCOVER_ONLY          If true/1, skip install and fail when route is missing
 #   LOKI_COLLECTOR_POD_SELECTOR Collector pod label selector (default: app.kubernetes.io/component=collector)
-#   LOKI_COLLECTOR_WAIT_TIMEOUT Collector pod Ready wait (default: 300)
+#   LOKI_COLLECTOR_WAIT_TIMEOUT Collector DaemonSet rollout wait (default: 300)
 #
 set -euo pipefail
 
@@ -708,9 +708,18 @@ wait_for_collector_pods_ready() {
     return 1
   fi
 
-  if ! oc wait --for=condition=Ready pod -l "${selector}" -n "${LOKI_NS}" \
-    --timeout="${COLLECTOR_WAIT_TIMEOUT}s" >&2; then
+  # Wait on the DaemonSet rollout rather than `oc wait pod -l`: the latter resolves
+  # the pod list once, so a collector pod the operator replaces right after the
+  # ClusterLogForwarder becomes Ready can never turn Ready and burns the timeout.
+  # `oc rollout status` re-reads the live DaemonSet status and follows replacement.
+  local ds
+  ds="$(oc get daemonset -n "${LOKI_NS}" -l "${selector}" -o name 2>/dev/null | head -n1 || true)"
+  # The cluster-logging operator names the DaemonSet after the ClusterLogForwarder.
+  [[ -z "${ds}" ]] && ds="daemonset/collector"
+  log "Waiting for ${ds} rollout in ${LOKI_NS} (timeout ${COLLECTOR_WAIT_TIMEOUT}s)..."
+  if ! oc rollout status "${ds}" -n "${LOKI_NS}" --timeout="${COLLECTOR_WAIT_TIMEOUT}s" >&2; then
     log "ERROR: Collector pods matching ${selector} in ${LOKI_NS} did not become Ready"
+    oc get daemonset -n "${LOKI_NS}" -o wide >&2 || true
     oc get pods -n "${LOKI_NS}" -l "${selector}" -o wide >&2 || true
     return 1
   fi
