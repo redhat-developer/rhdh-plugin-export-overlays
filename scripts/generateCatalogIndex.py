@@ -75,11 +75,6 @@ def build_packages_dir_image_index(packages_dir: Path) -> dict[str, Path]:
     return index
 
 
-def is_registry_rarc() -> bool:
-    """Check if REGISTRY_BASE is registry.access.redhat.com. Used to determine if queries should be routed through quay.io for unauthenticated access."""
-    return REGISTRY_BASE.startswith("registry.access.redhat.com")
-
-
 def get_query_registry_reference(registry_reference: str) -> str:
     """
     Get the registry reference to use for querying.
