@@ -1583,7 +1583,7 @@ def update_plugin_build_files(
 def main():
     usage="""
 Usage: python3 generatePluginBuildInfo.py [--debug] \\
-    -r|--registry image-registry \\
+    (-r|--registry image-registry | --rhec) \\
     [-d|--overlays-dir PATH] \\
     [-b|--plugin-builds-dir PATH]
 
@@ -1624,9 +1624,14 @@ Examples:
     parser.add_argument(
         '-r', '--registry',
         type=str,
-        required=True,
+        default=None,
         metavar='BASE',
         help='Registry base (e.g., ghcr.io/redhat-developer/rhdh-plugin-export-overlays, quay.io/rhdh)',
+    )
+    parser.add_argument(
+        '--rhec',
+        action='store_true',
+        help='Alias for --registry registry.access.redhat.com/rhdh (RH Ecosystem Catalog output)',
     )
     parser.add_argument(
         '--report-file',
@@ -1642,6 +1647,12 @@ Examples:
 
     args = parser.parse_args()
     set_debug(args.debug)
+    if getattr(args, 'rhec', False):
+        args.registry = RHEC_RHDH_PREFIX.rstrip('/')
+    if not args.registry:
+        print(f"\n{Colors.RED}[ERROR] either --rhec or --registry is required{Colors.NORM}\n{usage}", file=sys.stderr)
+        sys.exit(2)
+
     REGISTRY_BASE = args.registry.rstrip('/')
 
     overlays_dir = Path(args.overlays_dir)
