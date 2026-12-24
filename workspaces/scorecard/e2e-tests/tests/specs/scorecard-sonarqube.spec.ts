@@ -15,6 +15,9 @@ test.describe.serial("Scorecard SonarQube Tests", () => {
   let scorecard: ScorecardHelpers;
 
   test.beforeAll(async ({ browser, rhdh }) => {
+    // Setup normally takes about 9 minutes; this leaves room for one rescan.
+    // deploy() would otherwise cap the whole hook at 600s.
+    test.setTimeout(30 * 60 * 1000);
     const namespace = rhdh.deploymentConfig.namespace;
     await test.runOnce(`scorecard-sonarqube-setup-${namespace}`, async () => {
       await deploySonarQube(rhdh.k8sClient, namespace);
@@ -26,6 +29,7 @@ test.describe.serial("Scorecard SonarQube Tests", () => {
       await deployRhdh(rhdh, {
         appConfig: "tests/config/sonarqube/app-config-rhdh.yaml",
         dynamicPlugins: "tests/config/sonarqube/dynamic-plugins.yaml",
+        deployTimeout: null,
       });
     } finally {
       delete process.env.SONARQUBE_TOKEN;
@@ -72,6 +76,10 @@ test.describe.serial("Scorecard SonarQube Tests", () => {
     await catalog.goToByName("sonarqube-low");
     await scorecard.openTab();
 
+    // deploySonarQube already waits for CE SUCCESS and a coverage measure on
+    // both projects (and resubmits the scan once if a task was dropped).
+    // expectScorecardValue only waits for the scorecard backend to pull and
+    // render that stored value.
     await scorecard.expectScorecardValue(
       SONARQUBE_METRICS.codeCoverage.title,
       "DangerousOutlinedIcon",
