@@ -1,0 +1,74 @@
+# Test-only single-node Elasticsearch. No external route or credentials: use only
+# in an isolated E2E namespace, never as a production deployment example.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elasticsearch-search-smoke
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elasticsearch-search-smoke
+  template:
+    metadata:
+      labels:
+        app: elasticsearch-search-smoke
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.17.10
+          # Official image keeps plugins group-writable for OpenShift's random UID:0.
+          # Install the matching analysis plugin before starting the entrypoint.
+          command: ["/bin/tini", "--", "/bin/bash", "-euc"]
+          args:
+            - |
+              /usr/share/elasticsearch/bin/elasticsearch-plugin install --batch analysis-kuromoji
+              exec /usr/local/bin/docker-entrypoint.sh eswrapper
+          env:
+            - name: discovery.type
+              value: single-node
+            - name: xpack.security.enabled
+              value: "false"
+            - name: ES_JAVA_OPTS
+              value: -Xms512m -Xmx512m
+          ports:
+            - containerPort: 9200
+              name: http
+          startupProbe:
+            httpGet:
+              path: /_cluster/health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /_cluster/health
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+              ephemeral-storage: 2Gi
+            limits:
+              memory: 2Gi
+              ephemeral-storage: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch-search-smoke
+spec:
+  selector:
+    app: elasticsearch-search-smoke
+  ports:
+    - name: http
+      port: 9200
+      targetPort: http

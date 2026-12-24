@@ -70,3 +70,6 @@ apiconnect/plugins/apic-backstage
 # 09/29: commented out as not yet compatible with BS 1.54 for RHDH 2.1 - can come back if later updated by plugin owners
 # dynatrace-dql/plugins/dql
 # dynatrace-dql/plugins/dql-backend
+
+# Community optional extra for RHDHPLAN-1675
+backstage/plugins/search-backend-module-elasticsearch

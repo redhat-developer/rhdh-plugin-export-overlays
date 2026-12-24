@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/redhat-developer/rhdh-plugins/refs/heads/main/workspaces/extensions/json-schema/plugins.json
+apiVersion: extensions.backstage.io/v1alpha1
+kind: Plugin
+metadata:
+  name: elasticsearch-search
+  namespace: rhdh
+  title: Elasticsearch Search Backend
+  description: Use an external Elasticsearch service as an optional search engine for catalog and TechDocs content.
+  annotations:
+    extensions.backstage.io/pre-installed: 'false'
+  tags:
+    - search
+  links:
+    - title: Source Code
+      url: https://github.com/backstage/backstage/tree/master/plugins/search-backend-module-elasticsearch
+    - title: Backstage Search Documentation
+      url: https://backstage.io/docs/features/search/search-engines/#elasticsearch
+    - title: Issues
+      url: https://github.com/backstage/backstage/issues
+spec:
+  author: Backstage Community
+  publisher: Red Hat
+  support:
+    provider: Red Hat
+    level: community
+  lifecycle: active
+  categories:
+    - Backstage Core
+  highlights:
+    - Optional external Elasticsearch search engine
+    - Catalog and TechDocs search indexing
+  description: |
+    This community-supported backend module connects the Backstage Search plugin to an
+    external Elasticsearch service. It does not provision an Elasticsearch cluster.
+    PostgreSQL remains the default RHDH search engine. On RHDH builds that include the
+    RHIDP-17593 search-engine switch, set `RHDH_SEARCH_ENGINE=elasticsearch` on every
+    backend replica before enabling this module; earlier builds register PostgreSQL
+    statically and cannot use both engines. For rollback, disable this module, remove
+    the Elasticsearch configuration, unset `RHDH_SEARCH_ENGINE`, and allow PostgreSQL
+    search to reindex. Verify the switch is available in your target build first.
+
+    Configure `search.elasticsearch` for your provider and authenticate to the external
+    service as required. Validate indexing and queries after installation; newly created
+    Elasticsearch indices do not inherit templates added after their creation. Language-
+    specific analyzers, including Elasticsearch's optional `analysis-kuromoji` plugin,
+    require separate cluster setup and reindexing. Neither Elasticsearch nor this module
+    alone guarantees Japanese search relevance.
+  packages:
+    - backstage-plugin-search-backend-module-elasticsearch

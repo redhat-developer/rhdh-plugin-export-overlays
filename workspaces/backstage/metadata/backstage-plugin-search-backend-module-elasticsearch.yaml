@@ -1,0 +1,35 @@
+apiVersion: extensions.backstage.io/v1alpha1
+kind: Package
+metadata:
+  name: backstage-plugin-search-backend-module-elasticsearch
+  namespace: rhdh
+  title: Elasticsearch Search Backend Module
+  links:
+    - url: https://red.ht/rhdh
+      title: Homepage
+    - url: https://github.com/backstage/backstage/issues
+      title: Bugs
+    - title: Source Code
+      url: https://github.com/backstage/backstage/tree/master/plugins/search-backend-module-elasticsearch
+  annotations:
+    backstage.io/source-location: url:https://github.com/backstage/backstage/tree/master/plugins/search-backend-module-elasticsearch
+  tags:
+    - search
+spec:
+  packageName: "@backstage/plugin-search-backend-module-elasticsearch"
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-search-backend-module-elasticsearch:bs_1.54.9__1.8.7!backstage-plugin-search-backend-module-elasticsearch
+  version: 1.8.7
+  backstage:
+    role: backend-plugin-module
+    supportedVersions: 1.54.9
+  author: Red Hat
+  support: community
+  lifecycle: active
+  partOf:
+    - elasticsearch-search
+  appConfigExamples:
+    - title: Elasticsearch connection (requires a compatible RHDH search-engine switch)
+      content:
+        search:
+          elasticsearch:
+            node: ${ELASTICSEARCH_URL}

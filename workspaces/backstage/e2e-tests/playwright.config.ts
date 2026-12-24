@@ -100,5 +100,9 @@ export default playwrightDefineConfig({
       name: "backstage-github-auth",
       testMatch: /tests\/specs\/github-auth\.spec\.ts/,
     },
+    {
+      name: "backstage-elasticsearch-japanese",
+      testMatch: /tests\/specs\/elasticsearch-japanese\.spec\.ts/,
+    },
   ],
 });
