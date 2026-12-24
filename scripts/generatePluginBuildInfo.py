@@ -88,7 +88,7 @@ def is_downstream_quay_rhdh() -> bool:
 
 
 def is_downstream_rhec() -> bool:
-    """Check if the user explicitly requested registry.access.redhat.com output via the ``-r`` flag."""
+    """Check if the user explicitly requested registry.access.redhat.com output via the ``--rhec`` flag."""
     return REGISTRY_BASE.startswith(RHEC_DOMAIN)
 
 
@@ -142,7 +142,7 @@ def get_query_registry_reference(registry_reference: str) -> str:
 
 
 def get_output_registry_reference(registry_reference: str) -> str:
-    """Reverse swap: quay.io/rhdh → r.a.r.c, but ONLY when the user requested r.a.r.c output via ``-r``.
+    """Reverse swap: quay.io/rhdh → r.a.r.c, but ONLY when the user requested r.a.r.c output via ``--rhec``.
 
     Leaves non-quay.io/rhdh refs (e.g., ghcr.io, quay.io/rhdh-community) unchanged.
     """
@@ -539,7 +539,7 @@ def _manifest_metadata(digest: str, manifest: dict, registry: str, repository: s
 
 
 def _fetch_rhec_metadata(registry_reference: str) -> dict | None:
-    """Fetch plugin metadata from registry.access.redhat.com directly (``-r`` mode).
+    """Fetch plugin metadata from registry.access.redhat.com directly (--rhec resolution mode).
 
     quay tags are mutable: a Konflux rebuild re-pushing a tag after its last
     r.a.r.c promotion leaves the quay-pinned digest absent from r.a.r.c, so

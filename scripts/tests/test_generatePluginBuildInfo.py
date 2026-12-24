@@ -399,7 +399,7 @@ class TestFetchImageMetadata:
 
 
 # ---------------------------------------------------------------------------
-# rhec (--rhec) mode — digests resolve from registry.access.redhat.com directly
+# --rhec resolution mode — digests resolve from registry.access.redhat.com directly
 # ---------------------------------------------------------------------------
 
 RHEC_BASE = "registry.access.redhat.com/rhdh"
@@ -454,7 +454,7 @@ def test_rhec_newest_timestamp_tag():
 
 
 class TestRhecDirectMetadata:
-    """--rhec mode must resolve digests from registry.access.redhat.com, not from the mutable quay tag."""
+    """--rhec resolution mode must resolve digests from registry.access.redhat.com, not from the mutable quay tag."""
 
     REF = "quay.io/rhdh/backstage-plugin-x:2.1.1--1.0.0"
 
@@ -541,7 +541,7 @@ class TestRhecDirectMetadata:
         assert index.status_code == 200
         assert metadata["digest"] in [m["digest"] for m in index.json()["manifests"]]
 
-    def test_quay_mode_untouched_without_r_flag(self):
+    def test_quay_mode_untouched_without_rhec(self):
         """Without --rhec the quay path is used (no registry.access.redhat.com queries)."""
         generatePluginBuildInfo.REGISTRY_BASE = "quay.io/rhdh"
         quay_digest = "sha256:" + "q" * 64
