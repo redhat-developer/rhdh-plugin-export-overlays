@@ -287,15 +287,21 @@ test.describe("Admin > Extensions", () => {
       await uiHelper.clickButton("Actions");
       await page.getByText("Edit").click();
       await uiHelper.verifyHeading("Application Topology for Kubernetes");
-      // Wait for the code editor content to load from backend before asserting
-      await expect(
-        page
-          .getByText(
-            "- package: ./dynamic-plugins/dist/backstage-community-plugin-topology",
-            { exact: true },
-          )
-          .first(),
-      ).toBeVisible({ timeout: 30_000 });
+      // Extensions 0.17.x (bundled in RHDH 1.10) can drop the generated YAML
+      // when Monaco mounts after the config fetch (fixed upstream in
+      // rhdh-plugins#5444). Reset re-runs the population once the editor exists.
+      const packageLine = page
+        .getByText(
+          "- package: ./dynamic-plugins/dist/backstage-community-plugin-topology",
+          { exact: true },
+        )
+        .first();
+      await expect(async () => {
+        if (!(await packageLine.isVisible())) {
+          await page.getByRole("button", { name: "Reset" }).click();
+        }
+        await expect(packageLine).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
       await uiHelper.verifyText("disabled: false");
       await uiHelper.verifyText("Apply");
       await uiHelper.verifyHeading("Default configuration");
