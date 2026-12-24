@@ -312,7 +312,7 @@ class TestGetQueryRegistryReference:
             pytest.param(
                 "registry.access.redhat.com/rhdh/plugin:1.11--1.5.4",
                 "quay.io/rhdh/plugin:1.11--1.5.4",
-                id="rarc_to_quay",
+                id="rhec_to_quay",
             ),
             pytest.param(
                 "quay.io/rhdh/plugin:1.11--1.5.4",
