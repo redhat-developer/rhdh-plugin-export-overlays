@@ -250,9 +250,19 @@ test.describe("Admin > Extensions", () => {
       await uiHelper.clickButton("Actions");
       await page.getByText("Edit").click();
       await uiHelper.verifyHeading(plugin);
-      await uiHelper.verifyText(
-        new RegExp(`-\\s+package:\\s+oci://.+/${packageSuffix}`),
-      );
+      // extensions 1.0.3 (RHDH 2.1) drops codeEditor.setValue() when the config
+      // arrives before Monaco mounts (fixed upstream in rhdh-plugins#5444 /
+      // extensions 1.1.2). Reset re-applies the config once the editor is
+      // mounted. Remove when release-2.1 picks up extensions >= 1.1.2.
+      const packageLine = page
+        .getByText(new RegExp(`-\\s+package:\\s+oci://.+/${packageSuffix}`))
+        .first();
+      await expect(async () => {
+        if (!(await packageLine.isVisible())) {
+          await page.getByRole("button", { name: "Reset" }).click();
+        }
+        await expect(packageLine).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
 
       await uiHelper.verifyText(/^\s+(disabled:\sfalse|enabled:\strue)/);
       await uiHelper.verifyText("Apply");
