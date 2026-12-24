@@ -453,7 +453,7 @@ def test_rhec_newest_timestamp_tag():
     assert generatePluginBuildInfo.rhec_newest_timestamp_tag(["2.1.1"], "2.1.1") is None
 
 
-class TestRarcDirectMetadata:
+class TestRhecDirectMetadata:
     """--rhec resolution mode must resolve digests from registry.access.redhat.com, not from the mutable quay tag."""
 
     REF = "quay.io/rhdh/backstage-plugin-x:2.1.1--1.0.0"
