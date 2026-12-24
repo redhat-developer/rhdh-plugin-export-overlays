@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: '@backstage-community/plugin-lighthouse'
   # Tag: bs_1.54.9__0.26.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse@sha256:585def320bf6f2d8957df6b90181a9db28c380f111e55f4b1f0f2f21318ab4df"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-lighthouse@sha256:1dc75926639b9c812f57d629f56842a153612b39e43d63949ff04773fe15150f"
   version: 0.26.0
   backstage:
     role: frontend-plugin
