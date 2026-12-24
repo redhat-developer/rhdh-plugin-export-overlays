@@ -33,7 +33,7 @@ from plugin_utils import BuildReport
         pytest.param(
             "registry.access.redhat.com/rhdh/plugin:1.11--1.5.4",
             ("quay.io", "rhdh/plugin", "1.11--1.5.4"),
-            id="rarc-swapped-to-quay",
+            id="rhec-swapped-to-quay",
         ),
         pytest.param(
             "quay.io/rhdh/plugin@sha256:abc123",
@@ -284,7 +284,7 @@ def test_alias_prefix_reuses_one_skopeo_list(mock_run):
         pytest.param(
             "registry.access.redhat.com/rhdh/plugin:1.11",
             "quay.io/rhdh/plugin:1.11",
-            id="rarc-swaps-to-quay",
+            id="rhec-swaps-to-quay",
         ),
         pytest.param(
             "quay.io/rhdh/plugin:1.11",
@@ -312,14 +312,14 @@ class TestGetOutputRegistryReference:
     def teardown_method(self):
         generatePluginBuildInfo.REGISTRY_BASE = ""
 
-    def test_rarc_base_swaps_quay_rhdh_ref(self):
+    def test_rhec_base_swaps_quay_rhdh_ref(self):
         generatePluginBuildInfo.REGISTRY_BASE = "registry.access.redhat.com/rhdh"
         ref = "quay.io/rhdh/plugin:1.11--1.5.4"
         assert generatePluginBuildInfo.get_output_registry_reference(ref) == (
             "registry.access.redhat.com/rhdh/plugin:1.11--1.5.4"
         )
 
-    def test_rarc_base_does_not_swap_ghcr_ref(self):
+    def test_rhec_base_does_not_swap_ghcr_ref(self):
         generatePluginBuildInfo.REGISTRY_BASE = "registry.access.redhat.com/rhdh"
         ref = "ghcr.io/org/repo/plugin:bs_1.45.3__1.2.0"
         assert generatePluginBuildInfo.get_output_registry_reference(ref) == ref
@@ -396,6 +396,166 @@ class TestFetchImageMetadata:
         bad_ref = "ghcr.io/redhat-developer/rhdh-plugin-export-overlays/this-plugin-does-not-exist:bs_1.0.0__1.0.0"
         metadata = generatePluginBuildInfo._fetch_image_metadata(bad_ref)
         assert metadata is None
+
+
+# ---------------------------------------------------------------------------
+# --rhec resolution mode — digests resolve from registry.access.redhat.com directly
+# ---------------------------------------------------------------------------
+
+RHEC_BASE = "registry.access.redhat.com/rhdh"
+
+
+def _index_response(children, digest="sha256:" + "d" * 64, status_code=200):
+    """Manifest-list response fixture."""
+    body = {"manifests": [
+        {"digest": c["digest"], "platform": {"architecture": c.get("arch", "amd64"), "os": "linux"}}
+        for c in children
+    ]}
+    return MagicMock(
+        status_code=status_code,
+        json=MagicMock(return_value=body),
+        headers={"Docker-Content-Digest": digest},
+    )
+
+
+def _child_manifest_responses(digest, annotations=None, labels=None, env=None, status_code=200):
+    """Child-manifest response followed by its config-blob response."""
+    manifest = {
+        "config": {"digest": "sha256:" + "c" * 64},
+        "annotations": annotations or {},
+    }
+    config = {"config": {"Labels": labels or {}, "Env": env or []}}
+    manifest_response = MagicMock(
+        status_code=status_code,
+        json=MagicMock(return_value=manifest),
+        content=b"{}",
+        headers={"Docker-Content-Digest": digest},
+    )
+    blob_response = MagicMock(
+        status_code=200,
+        json=MagicMock(return_value=config),
+    )
+    return [manifest_response, blob_response]
+
+
+@pytest.mark.parametrize("tag,expected", [
+    ("2.1.1--0.3.18", "2.1.1"),
+    ("bs_1.49.4__2.18.0", "bs_1.49.4"),
+    ("2.1.1", "2.1.1"),
+])
+def test_rhec_base_tag(tag, expected):
+    assert generatePluginBuildInfo.rhec_base_tag(tag) == expected
+
+
+def test_rhec_newest_timestamp_tag():
+    tags = ["2.1.1-100", "2.1.1-1797610521", "2.1.1-source", "2.1.1"]
+    assert generatePluginBuildInfo.rhec_newest_timestamp_tag(tags, "2.1.1") == "2.1.1-1797610521"
+    assert generatePluginBuildInfo.rhec_newest_timestamp_tag(["2.1.1"], "2.1.1") is None
+
+
+class TestRhecDirectMetadata:
+    """--rhec resolution mode must resolve digests from registry.access.redhat.com, not from the mutable quay tag."""
+
+    REF = "quay.io/rhdh/backstage-plugin-x:2.1.1--1.0.0"
+
+    def setup_method(self):
+        self._orig = generatePluginBuildInfo.REGISTRY_BASE
+        generatePluginBuildInfo.REGISTRY_BASE = RHEC_BASE
+
+    def teardown_method(self):
+        generatePluginBuildInfo.REGISTRY_BASE = self._orig
+
+    def _fetch(self, side_effect):
+        with patch.object(generatePluginBuildInfo.requests, "get", side_effect=side_effect):
+            return generatePluginBuildInfo._fetch_image_metadata(self.REF)
+
+    def test_digest_comes_from_rhec_child_not_quay_tag(self):
+        rhec_child = "sha256:" + "b" * 64
+        responses = [
+            _index_response([{"digest": rhec_child}]),
+            *_child_manifest_responses(rhec_child, labels={"build-date": "2026-12-16T21:36:43Z", "vcs-ref": "oldcommit"}),
+        ]
+        metadata = self._fetch(responses)
+        assert metadata is not None
+        assert metadata["digest"] == rhec_child
+        assert metadata["build-date"] == "2026-12-16T21:36:43Z"
+        assert metadata["vcs-ref"] == "oldcommit"
+
+    def test_timestamp_tag_fallback_when_base_tag_missing(self):
+        rhec_child = "sha256:" + "b" * 64
+        not_found = MagicMock(status_code=404)
+        tags_list = MagicMock(status_code=200, json=MagicMock(return_value={"tags": ["2.1.1-100", "2.1.1-1797610521"]}))
+        responses = [
+            not_found,                          # manifests/2.1.1 -> 404
+            tags_list,                          # tags/list
+            _index_response([{"digest": rhec_child}]),
+            *_child_manifest_responses(rhec_child),
+        ]
+        metadata = self._fetch(responses)
+        assert metadata is not None
+        assert metadata["digest"] == rhec_child
+
+    def test_not_published_returns_none(self):
+        not_found = MagicMock(status_code=404)
+        tags_list = MagicMock(status_code=200, json=MagicMock(return_value={"tags": ["2.1.1-source"]}))
+        with patch.object(generatePluginBuildInfo, "log_warn") as warn:
+            metadata = self._fetch([not_found, tags_list])
+        assert metadata is None
+        assert any("not published" in str(call.args[0]) for call in warn.call_args_list)
+
+    def test_picks_amd64_child_from_multiarch_index(self):
+        amd = "sha256:" + "1" * 64
+        arm = "sha256:" + "2" * 64
+        responses = [
+            _index_response([{"digest": arm, "arch": "arm64"}, {"digest": amd}]),
+            *_child_manifest_responses(amd),
+        ]
+        metadata = self._fetch(responses)
+        assert metadata is not None
+        assert metadata["digest"] == amd
+
+    def test_rhec_prefixed_input_ref_also_resolves_from_rhec(self):
+        self.REF = "registry.access.redhat.com/rhdh/backstage-plugin-x:2.1.1--1.0.0"
+        rhec_child = "sha256:" + "b" * 64
+        responses = [
+            _index_response([{"digest": rhec_child}]),
+            *_child_manifest_responses(rhec_child),
+        ]
+        metadata = self._fetch(responses)
+        assert metadata is not None
+        assert metadata["digest"] == rhec_child
+
+    def test_real_rhec_digest_matches_registry_access_child(self):
+        """Live check: the microsoft-provider 2.1.1 digest is a child of the r.a.r.c index."""
+        import requests
+        ref = "quay.io/rhdh/backstage-plugin-auth-backend-module-microsoft-provider:2.1.1--0.3.18"
+        metadata = generatePluginBuildInfo._fetch_image_metadata(ref)
+        assert metadata is not None
+        assert SHA256_DIGEST_RE.match(metadata["digest"])
+        assert metadata.get("build-date")
+        index = requests.get(
+            "https://registry.access.redhat.com/v2/rhdh/backstage-plugin-auth-backend-module-microsoft-provider/manifests/2.1.1",
+            headers={"Accept": "application/vnd.oci.image.index.v1+json"},
+            timeout=30,
+        )
+        assert index.status_code == 200
+        assert metadata["digest"] in [m["digest"] for m in index.json()["manifests"]]
+
+    def test_quay_mode_untouched_without_rhec(self):
+        """Without --rhec the quay path is used (no registry.access.redhat.com queries)."""
+        generatePluginBuildInfo.REGISTRY_BASE = "quay.io/rhdh"
+        quay_digest = "sha256:" + "q" * 64
+        manifest = MagicMock(
+            status_code=200,
+            json=MagicMock(return_value={"config": {"digest": "sha256:" + "c" * 64}}),
+            headers={"Docker-Content-Digest": quay_digest},
+        )
+        blob = MagicMock(status_code=404)
+        with patch.object(generatePluginBuildInfo, "get_registry_auth", return_value=(None, {})), \
+             patch.object(generatePluginBuildInfo.requests, "get", side_effect=[manifest, blob]):
+            metadata = generatePluginBuildInfo._fetch_image_metadata(self.REF)
+        assert metadata is not None
+        assert metadata["digest"] == quay_digest
 
 
 # ---------------------------------------------------------------------------
@@ -905,7 +1065,7 @@ spec:
 
 class TestUpdatePluginBuildFiles:
     @pytest.fixture(autouse=True)
-    def _rarc_registry(self, monkeypatch):
+    def _rhec_registry(self, monkeypatch):
         monkeypatch.setattr(
             generatePluginBuildInfo,
             "REGISTRY_BASE",

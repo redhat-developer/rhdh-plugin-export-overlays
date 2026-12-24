@@ -44,8 +44,8 @@ DEFAULT_MIDSTREAM_BRANCH = "main"
 
 # Registry path constants
 QUAY_RHDH_PREFIX = "quay.io/rhdh/"
-RARC_DOMAIN = "registry.access.redhat.com"
-RARC_RHDH_PREFIX = RARC_DOMAIN + "/rhdh/"
+RHEC_DOMAIN = "registry.access.redhat.com"
+RHEC_RHDH_PREFIX = RHEC_DOMAIN + "/rhdh/"
 
 DYNAMIC_PACKAGES_ANNOTATION = "io.backstage.dynamic-packages"
 
@@ -87,9 +87,9 @@ def is_downstream_quay_rhdh() -> bool:
     return REGISTRY_BASE + "/" == QUAY_RHDH_PREFIX
 
 
-def is_downstream_rarc() -> bool:
-    """Check if the user explicitly requested registry.access.redhat.com output via the ``-r`` flag."""
-    return REGISTRY_BASE.startswith(RARC_DOMAIN)
+def is_downstream_rhec() -> bool:
+    """Check if the user explicitly requested registry.access.redhat.com output via the ``--rhec`` flag."""
+    return REGISTRY_BASE.startswith(RHEC_DOMAIN)
 
 
 def _is_quay_rhdh_ref(registry_reference: str) -> bool:
@@ -136,19 +136,96 @@ def get_query_registry_reference(registry_reference: str) -> str:
 
     Per-reference check, so it works correctly with mixed-registry plugin_builds.
     """
-    if registry_reference.startswith(RARC_RHDH_PREFIX):
-        return registry_reference.replace(RARC_RHDH_PREFIX, QUAY_RHDH_PREFIX)
+    if registry_reference.startswith(RHEC_RHDH_PREFIX):
+        return registry_reference.replace(RHEC_RHDH_PREFIX, QUAY_RHDH_PREFIX)
     return registry_reference
 
 
 def get_output_registry_reference(registry_reference: str) -> str:
-    """Reverse swap: quay.io/rhdh → r.a.r.c, but ONLY when the user requested r.a.r.c output via ``-r``.
+    """Reverse swap: quay.io/rhdh → r.a.r.c, but ONLY when the user requested r.a.r.c output via ``--rhec``.
 
     Leaves non-quay.io/rhdh refs (e.g., ghcr.io, quay.io/rhdh-community) unchanged.
     """
-    if is_downstream_rarc() and _is_quay_rhdh_ref(registry_reference):
-        return registry_reference.replace(QUAY_RHDH_PREFIX, RARC_RHDH_PREFIX)
+    if is_downstream_rhec() and _is_quay_rhdh_ref(registry_reference):
+        return registry_reference.replace(QUAY_RHDH_PREFIX, RHEC_RHDH_PREFIX)
     return registry_reference
+
+
+# quay tags carry a plugin-version suffix (2.1.1--0.3.18); r.a.r.c tags do not
+# (2.1.1, or 2.1.1-<epoch> for an immutable per-push tag).
+def rhec_base_tag(tag: str) -> str:
+    """Strip the quay plugin suffix from a tag: ``2.1.1--0.3.18`` → ``2.1.1``.
+
+    >>> rhec_base_tag("2.1.1--0.3.18")
+    '2.1.1'
+    >>> rhec_base_tag("bs_1.49.4__2.18.0")
+    'bs_1.49.4'
+    >>> rhec_base_tag("2.1.1")
+    '2.1.1'
+    """
+    for sep in ("--", "__"):
+        cut = tag.find(sep)
+        if cut > 0:
+            return tag[:cut]
+    return tag
+
+
+def rhec_newest_timestamp_tag(tags: list, base_tag: str) -> str | None:
+    """Newest ``<base>-<epoch>`` tag from a tag list, or None.
+
+    >>> rhec_newest_timestamp_tag(["2.1.1-100", "2.1.1-1797610521", "2.1.1-source"], "2.1.1")
+    '2.1.1-1797610521'
+    >>> rhec_newest_timestamp_tag(["2.1.1", "2.1.1-source"], "2.1.1") is None
+    True
+    """
+    best = None
+    best_n = -1
+    pattern = re.compile(rf"^{re.escape(base_tag)}-(\d+)$")
+    for tag in tags:
+        match = pattern.match(tag)
+        if match and int(match.group(1)) > best_n:
+            best_n = int(match.group(1))
+            best = tag
+    return best
+
+
+RHEC_INDEX_ACCEPT = (
+    "application/vnd.oci.image.index.v1+json, "
+    "application/vnd.docker.distribution.manifest.list.v2+json, "
+    "application/vnd.oci.image.manifest.v1+json, "
+    "application/vnd.docker.distribution.manifest.v2+json"
+)
+
+
+def _rhec_get(path: str, accept: str) -> requests.Response:
+    """Anonymous GET against registry.access.redhat.com (no credentials needed)."""
+    return requests.get(
+        f"https://{RHEC_DOMAIN}{path}",
+        headers={"Accept": accept},
+        timeout=30,
+    )
+
+
+def _rhec_resolve_index(repository: str, base_tag: str):
+    """Resolve the r.a.r.c manifest index for ``base_tag``.
+
+    Tries ``<base_tag>`` first, then the newest ``<base_tag>-<epoch>`` timestamp
+    tag. Returns ``(index_json, resolved_tag, top_digest)`` or ``None`` when
+    the repository or tag does not exist on r.a.r.c.
+    """
+    response = _rhec_get(f"/v2/{repository}/manifests/{base_tag}", RHEC_INDEX_ACCEPT)
+    if response.status_code == 404:
+        tags_response = _rhec_get(f"/v2/{repository}/tags/list", "*/*")
+        if tags_response.status_code != 200:
+            return None
+        newest = rhec_newest_timestamp_tag(tags_response.json().get("tags") or [], base_tag)
+        if not newest:
+            return None
+        base_tag = newest
+        response = _rhec_get(f"/v2/{repository}/manifests/{base_tag}", RHEC_INDEX_ACCEPT)
+    if response.status_code != 200:
+        return None
+    return response.json(), base_tag, response.headers.get("Docker-Content-Digest", "")
 
 
 def parse_registry_reference(registry_reference: str) -> tuple[str, str, str] | None:
@@ -399,6 +476,135 @@ def resolve_fallback_tag(registry_reference: str) -> dict | None:
     }
 
 
+def _manifest_metadata(digest: str, manifest: dict, registry: str, repository: str, headers: dict, auth, log_ref: str | None = None) -> dict:
+    """Shared manifest → metadata extraction for the quay and r.a.r.c paths.
+
+    Builds the metadata dict from a manifest body: the digest, OCI manifest
+    annotations (``io.backstage.dynamic-packages``), and — via the config blob
+    — ``build-date``/``vcs-ref`` labels and ``upstream``/``midstream`` env vars.
+    ``log_ref`` names the artifact in warnings (defaults to registry/repository).
+    """
+    metadata = {'digest': digest}
+    log_ref = log_ref or f"{registry}/{repository}"
+
+    manifest_annotations = manifest.get('annotations', {})
+    dynamic_packages = manifest_annotations.get(DYNAMIC_PACKAGES_ANNOTATION)
+    # Kept even when empty: dropping it here is what made an artifact that ships
+    # nothing indistinguishable downstream from one that never declared anything.
+    if dynamic_packages is not None:
+        metadata[DYNAMIC_PACKAGES_ANNOTATION] = dynamic_packages
+
+    # An artifact that ships no dynamic packages installs as a no-op, and the
+    # absence only surfaces much later. Report it here, where it is still named.
+    packages = decode_dynamic_packages(dynamic_packages)
+    if packages is None:
+        log_warn(
+            f"{log_ref} has a malformed {DYNAMIC_PACKAGES_ANNOTATION} "
+            "annotation: it is not base64-encoded JSON, so the packages it ships "
+            "cannot be determined"
+        )
+    elif not packages and DYNAMIC_PACKAGES_ANNOTATION in manifest_annotations:
+        log_warn(
+            f"{log_ref} declares an empty {DYNAMIC_PACKAGES_ANNOTATION} "
+            "annotation: the artifact ships no dynamic packages and installing it "
+            "is a no-op"
+        )
+
+    config_digest = None
+    if 'config' in manifest and 'digest' in manifest['config']:
+        config_digest = manifest['config']['digest']
+
+    if config_digest:
+        blob_url = f"https://{registry}/v2/{repository}/blobs/{config_digest}"
+        blob_response = requests.get(blob_url, headers=headers, auth=auth, timeout=30)
+
+        if blob_response.status_code == 200:
+            config = blob_response.json()
+            config_data = config.get('config', {})
+
+            labels = config_data.get('Labels', {})
+            if 'build-date' in labels:
+                metadata['build-date'] = labels['build-date']
+            if 'vcs-ref' in labels:
+                metadata['vcs-ref'] = labels['vcs-ref']
+
+            env_vars = config_data.get('Env', [])
+            for env_var in env_vars:
+                if env_var.startswith('UPSTREAM_REPO='):
+                    metadata['upstream'] = env_var.split('=', 1)[1]
+                elif env_var.startswith('MIDSTREAM_REPO='):
+                    metadata['midstream'] = env_var.split('=', 1)[1]
+
+    return metadata
+
+
+def _fetch_rhec_metadata(registry_reference: str) -> dict | None:
+    """Fetch plugin metadata from registry.access.redhat.com directly (--rhec resolution mode).
+
+    quay tags are mutable: a Konflux rebuild re-pushing a tag after its last
+    r.a.r.c promotion leaves the quay-pinned digest absent from r.a.r.c, so
+    under --rhec output the digest must be resolved from registry.access.redhat.com
+    itself. Resolves
+    ``<base_tag>`` (or the newest ``<base_tag>-<epoch>`` timestamp tag), picks
+    the amd64 child manifest, and reads its config labels. Returns ``None``
+    when the plugin has not been published to r.a.r.c.
+
+    Args:
+        registry_reference: quay.io/rhdh/... or registry.access.redhat.com/rhdh/...
+            reference with a tag (``--`` suffix stripped for the r.a.r.c lookup).
+
+    Returns:
+        Metadata dict with a r.a.r.c-resident ``digest``, or ``None``.
+    """
+    if registry_reference.startswith(RHEC_RHDH_PREFIX):
+        repo_and_tag = registry_reference[len(RHEC_DOMAIN) + 1:]
+    else:
+        # keep the rhdh/ namespace: r.a.r.c paths are /v2/rhdh/<repo>/...
+        repo_and_tag = registry_reference[len("quay.io/"):]
+    repository, _, tag = repo_and_tag.rpartition(':')
+
+    resolved = _rhec_resolve_index(repository, rhec_base_tag(tag))
+    if resolved is None:
+        log_warn(
+            f"{registry_reference} is not published to {RHEC_DOMAIN}: "
+            f"no tag for {rhec_base_tag(tag)}; promote the plugin before generating a --rhec index"
+        )
+        return None
+    index, rhec_tag, top_digest = resolved
+
+    manifests = index.get('manifests') or []
+    child = next(
+        (m for m in manifests if (m.get('platform') or {}).get('architecture') == 'amd64'),
+        None,
+    )
+    if child is None and manifests:
+        child = manifests[0]
+
+    if child is None:
+        # Single-manifest response (no index): the body already is the manifest.
+        manifest_response = _rhec_get(
+            f"/v2/{repository}/manifests/{rhec_tag}",
+            'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
+        )
+        if manifest_response.status_code != 200:
+            return None
+        digest = top_digest or 'sha256:' + hashlib.sha256(manifest_response.content).hexdigest()
+        return _manifest_metadata(
+            digest, manifest_response.json(), RHEC_DOMAIN, repository, {}, None
+        )
+
+    child_digest = child['digest']
+    manifest_response = _rhec_get(
+        f"/v2/{repository}/manifests/{child_digest}",
+        'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json',
+    )
+    if manifest_response.status_code != 200:
+        return None
+    return _manifest_metadata(
+        child_digest, manifest_response.json(), RHEC_DOMAIN, repository, {}, None
+    )
+
+
 def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
     """Fetch container image metadata via Docker Registry HTTP API v2.
 
@@ -436,6 +642,20 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
         >>> _fetch_image_metadata("quay.io/rhdh/plugin:nonexistent-tag")
         None
     """
+    # Under --rhec (registry.access.redhat.com output), resolve quay.io/rhdh
+    # refs against registry.access.redhat.com itself:
+    # quay tags are mutable and can drift past the last r.a.r.c promotion.
+    # Digest-pinned refs are content-addressed, so the generic path is fine.
+    if (
+        is_downstream_rhec()
+        and '@' not in registry_reference
+        and ':' in registry_reference
+        and (
+            registry_reference.startswith((QUAY_RHDH_PREFIX, RHEC_RHDH_PREFIX))
+        )
+    ):
+        return _fetch_rhec_metadata(registry_reference)
+
     try:
         # Swap r.a.r.c → quay.io for queries as r.a.r.c is not always accessible without authentication
         query_ref = get_query_registry_reference(registry_reference)
@@ -482,60 +702,10 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
             digest = 'sha256:' + hashlib.sha256(manifest_response.content).hexdigest()
 
         manifest = manifest_response.json()
-
-        # Get config blob to extract labels
-        config_digest = None
-        if 'config' in manifest and 'digest' in manifest['config']:
-            config_digest = manifest['config']['digest']
-
-        metadata = {'digest': digest}
-
-        # Extract OCI manifest-level annotations (e.g., io.backstage.dynamic-packages)
-        manifest_annotations = manifest.get('annotations', {})
-        dynamic_packages = manifest_annotations.get(DYNAMIC_PACKAGES_ANNOTATION)
-        # Kept even when empty: dropping it here is what made an artifact that ships
-        # nothing indistinguishable downstream from one that never declared anything.
-        if dynamic_packages is not None:
-            metadata[DYNAMIC_PACKAGES_ANNOTATION] = dynamic_packages
-
-        # An artifact that ships no dynamic packages installs as a no-op, and the
-        # absence only surfaces much later. Report it here, where it is still named.
-        packages = decode_dynamic_packages(dynamic_packages)
-        if packages is None:
-            log_warn(
-                f"{registry_reference} has a malformed {DYNAMIC_PACKAGES_ANNOTATION} "
-                "annotation: it is not base64-encoded JSON, so the packages it ships "
-                "cannot be determined"
-            )
-        elif not packages and DYNAMIC_PACKAGES_ANNOTATION in manifest_annotations:
-            log_warn(
-                f"{registry_reference} declares an empty {DYNAMIC_PACKAGES_ANNOTATION} "
-                "annotation: the artifact ships no dynamic packages and installing it "
-                "is a no-op"
-            )
-
-        if config_digest:
-            blob_url = f"https://{registry}/v2/{repository}/blobs/{config_digest}"
-            blob_response = requests.get(blob_url, headers=headers, auth=auth, timeout=30)
-
-            if blob_response.status_code == 200:
-                config = blob_response.json()
-                config_data = config.get('config', {})
-
-                labels = config_data.get('Labels', {})
-                if 'build-date' in labels:
-                    metadata['build-date'] = labels['build-date']
-                if 'vcs-ref' in labels:
-                    metadata['vcs-ref'] = labels['vcs-ref']
-
-                env_vars = config_data.get('Env', [])
-                for env_var in env_vars:
-                    if env_var.startswith('UPSTREAM_REPO='):
-                        metadata['upstream'] = env_var.split('=', 1)[1]
-                    elif env_var.startswith('MIDSTREAM_REPO='):
-                        metadata['midstream'] = env_var.split('=', 1)[1]
-
-        return metadata
+        return _manifest_metadata(
+            digest, manifest, registry, repository, headers, auth,
+            log_ref=registry_reference,
+        )
 
     except requests.exceptions.Timeout:
         log_warn(f"Timeout getting metadata for {registry_reference}")
@@ -1333,7 +1503,7 @@ def update_plugin_build_files(
 def main():
     usage="""
 Usage: python3 generatePluginBuildInfo.py [--debug] \\
-    -r|--registry image-registry \\
+    (-r|--registry image-registry | --rhec) \\
     [-d|--overlays-dir PATH] \\
     [-b|--plugin-builds-dir PATH]
 
@@ -1346,6 +1516,11 @@ Examples:
     python3 generatePluginBuildInfo.py \\
         -b plugin_builds/supported \\
         -r quay.io/rhdh
+
+    # RH Ecosystem Catalog output: resolve digests from registry.access.redhat.com
+    python3 generatePluginBuildInfo.py \\
+        -b plugin_builds/supported \\
+        --rhec
 """
 
     global REGISTRY_BASE
@@ -1374,9 +1549,14 @@ Examples:
     parser.add_argument(
         '-r', '--registry',
         type=str,
-        required=True,
+        default=None,
         metavar='BASE',
         help='Registry base (e.g., ghcr.io/redhat-developer/rhdh-plugin-export-overlays, quay.io/rhdh)',
+    )
+    parser.add_argument(
+        '--rhec',
+        action='store_true',
+        help='Alias for --registry registry.access.redhat.com/rhdh (RH Ecosystem Catalog output)',
     )
     parser.add_argument(
         '--report-file',
@@ -1392,6 +1572,12 @@ Examples:
 
     args = parser.parse_args()
     set_debug(args.debug)
+    if getattr(args, 'rhec', False):
+        args.registry = RHEC_RHDH_PREFIX.rstrip('/')
+    if not args.registry:
+        print(f"\n{Colors.RED}[ERROR] either --rhec or --registry is required{Colors.NORM}\n{usage}", file=sys.stderr)
+        sys.exit(2)
+
     REGISTRY_BASE = args.registry.rstrip('/')
 
     overlays_dir = Path(args.overlays_dir)

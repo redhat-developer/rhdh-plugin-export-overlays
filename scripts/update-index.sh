@@ -99,6 +99,9 @@ Usage:
 
 Arguments:
   -r,  --registry              Registry base (e.g., ghcr.io/redhat-developer/rhdh-plugin-export-overlays)
+       --rhec                  Alias for --registry registry.access.redhat.com/rhdh
+                               (RH Ecosystem Catalog output; digests resolve
+                               from registry.access.redhat.com directly)
   -d,  --overlays-dir          Path to overlays repo root (contains workspaces/)
                                (default: .)
   -o,  --output-dir            Output directory for catalog-index
@@ -160,6 +163,10 @@ while [[ "$#" -gt 0 ]]; do
     '-r' | '--registry')
         REGISTRY="$2"
         shift 2
+        ;;
+    '--rhec')
+        REGISTRY="registry.access.redhat.com/rhdh"
+        shift
         ;;
     '-v' | '--rhdh-version')
         RHDH_VERSION="$2"
