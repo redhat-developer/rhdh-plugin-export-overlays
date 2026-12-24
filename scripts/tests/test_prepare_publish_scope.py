@@ -2,8 +2,11 @@
 
 The `publish` required status only exists once this script creates it, so its
 workspace scoping decides whether a PR can merge at all. Covered here:
-e2e-tests-only changes must not count as publishable workspaces (RHIDP-18915
-follow-up — a repo-wide yarn bump rewrites workspaces/*/e2e-tests/package.json).
+- a single workspace with only e2e-tests changes still publishes (PR e2e needs
+  pr_* images)
+- multi-workspace e2e-only diffs (RHIDP-18915 follow-up — a repo-wide yarn bump
+  rewriting workspaces/*/e2e-tests/package.json) stay "nothing to publish"
+- e2e-only edits in other workspaces do not inflate the one-workspace scope
 """
 
 import json
@@ -16,6 +19,10 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
+
+PENDING = "pending"
+SUCCESS = "success"
+WORKSPACES_ACR = "workspaces/acr"
 
 
 def prepare_scope(tmp_path, files, branch="chore/some-bump"):
@@ -55,7 +62,16 @@ def prepare_scope(tmp_path, files, branch="chore/some-bump"):
     return json.loads(result.stdout)
 
 
-def test_e2e_tests_only_changes_are_not_publishable(tmp_path):
+def test_single_workspace_e2e_tests_only_changes_are_publishable(tmp_path):
+    result = prepare_scope(tmp_path, [
+        "workspaces/acr/e2e-tests/package.json",
+        "workspaces/acr/e2e-tests/tests/specs/acr.spec.ts",
+    ])
+    assert result["outputs"]["workspace"] == WORKSPACES_ACR
+    assert result["status"]["state"] == PENDING
+
+
+def test_multi_workspace_e2e_tests_only_changes_are_not_publishable(tmp_path):
     result = prepare_scope(tmp_path, [
         ".yarn/releases/yarn-4.19.0.cjs",
         "smoke-tests-native/package.json",
@@ -63,7 +79,7 @@ def test_e2e_tests_only_changes_are_not_publishable(tmp_path):
         "workspaces/tech-radar/e2e-tests/package.json",
     ])
     assert result["outputs"]["workspace"] == ""
-    assert result["status"]["state"] == "success"
+    assert result["status"]["state"] == SUCCESS
     assert result["status"]["description"] == "no workspaces changed; nothing to publish"
 
 
@@ -72,8 +88,17 @@ def test_mixed_e2e_tests_and_plugin_files_still_scope_to_the_workspace(tmp_path)
         "workspaces/acr/e2e-tests/package.json",
         "workspaces/acr/plugins/backstage-plugin-acr/overlay/x",
     ])
-    assert result["outputs"]["workspace"] == "workspaces/acr"
-    assert result["status"]["state"] == "pending"
+    assert result["outputs"]["workspace"] == WORKSPACES_ACR
+    assert result["status"]["state"] == PENDING
+
+
+def test_e2e_tests_in_other_workspaces_do_not_block_plugin_publish(tmp_path):
+    result = prepare_scope(tmp_path, [
+        "workspaces/acr/plugins/backstage-plugin-acr/overlay/x",
+        "workspaces/tech-radar/e2e-tests/package.json",
+    ])
+    assert result["outputs"]["workspace"] == WORKSPACES_ACR
+    assert result["status"]["state"] == PENDING
 
 
 def test_multiple_publishable_workspaces_fail_closed(tmp_path):
