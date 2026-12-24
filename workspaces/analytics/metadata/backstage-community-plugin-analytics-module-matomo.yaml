@@ -16,11 +16,11 @@ metadata:
   tags: []
 spec:
   packageName: "@backstage-community/plugin-analytics-module-matomo"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-analytics-module-matomo:bs_1.57.1__1.33.0
-  version: 1.33.0
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-analytics-module-matomo:bs_1.58.0__1.34.0
+  version: 1.34.0
   backstage:
     role: frontend-plugin-module
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: The Backstage Community
   support: community
   lifecycle: active
