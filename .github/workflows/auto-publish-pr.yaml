@@ -5,6 +5,9 @@ on:
       pr-number:
         type: string
         required: true
+      expected-head-sha:
+        type: string
+        required: true
     # For the plugin-path check pr-actions.yaml runs after this workflow.
     outputs:
       workspace:
@@ -44,9 +47,15 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+          INPUT_EXPECTED_HEAD_SHA: ${{ inputs.expected-head-sha }}
         with:
           script: |
             const prNumber = Number(core.getInput('pr_number'));
+            const expectedHeadSha = core.getInput('expected_head_sha').toLowerCase();
+            if (!Number.isSafeInteger(prNumber) || prNumber < 1 || !/^[0-9a-f]{40}$/.test(expectedHeadSha)) {
+              core.setFailed('A positive PR number and full expected head SHA are required.');
+              return;
+            }
             const currentPullRequest = await github.rest.pulls.get({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -56,10 +65,14 @@ jobs:
             core.setOutput('target-branch', targetBranch);
             const prBranch = currentPullRequest.data.head.ref;
             core.setOutput('overlay-branch', prBranch);
-            const prRepo = currentPullRequest.data.head.repo.full_name;
+            const prRepo = currentPullRequest.data.head.repo?.full_name;
+            const prCommit = currentPullRequest.data.head.sha;
+            if (!prRepo || prCommit !== expectedHeadSha || currentPullRequest.data.state !== 'open') {
+              core.setFailed(`PR #${prNumber} is closed, has no head repository, or its head ${prCommit} differs from approved commit ${expectedHeadSha}.`);
+              return;
+            }
             core.setOutput('overlay-repo', prRepo);
             core.setOutput('pr-number', prNumber);
-            const prCommit = currentPullRequest.data.head.sha;
             core.setOutput('overlay-commit', prCommit);
             let workspace = '';
             // e2e-tests/ never enters the published OCI artifacts, so a PR that only
@@ -87,6 +100,10 @@ jobs:
               if (workspaces.length === 1) {
                 workspace = `workspaces/${workspaces[0]}`;
               }
+            }
+            if (workspace !== '' && !/^workspaces\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(workspace)) {
+              core.setFailed(`Unexpected workspace path on PR #${prNumber}.`);
+              return;
             }
             core.setOutput('workspace', workspace);
             const workflowRun = await github.rest.actions.getWorkflowRun({
@@ -167,6 +184,7 @@ jobs:
         env:
           INPUT_TARGET_BRANCH: ${{ needs.prepare.outputs.target-branch }}
           INPUT_OVERLAY_BRANCH: ${{ needs.prepare.outputs.overlay-branch }}
+          INPUT_OVERLAY_COMMIT: ${{ needs.prepare.outputs.overlay-commit }}
           INPUT_OVERLAY_REPO: ${{ needs.prepare.outputs.overlay-repo }}
           INPUT_PR_NUMBER: ${{ needs.prepare.outputs.pr-number }}
         with:
@@ -195,13 +213,14 @@ jobs:
 
             const prRepository = core.getInput('overlay_repo');
             const prBranch = core.getInput('overlay_branch');
+            const prCommit = core.getInput('overlay_commit');
             const owner = prRepository.split('/')[0];
             const repo = prRepository.split('/')[1];
             const { data: targetFile } = await github.rest.repos.getContent({
               owner,
               repo,
               path,
-              ref: prBranch,
+              ref: prCommit,
             });
             if (!('type' in targetFile) || targetFile.type !== 'file') {
               core.warning(`\`${path}\` is not a file on branch ${prBranch}`);
@@ -228,6 +247,8 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.workspace != ''
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
     outputs:
       only-metadata-changed: ${{ steps.check.outputs.only-metadata-changed }}
       only-e2e-tests-changed: ${{ steps.check.outputs.only-e2e-tests-changed }}
@@ -271,6 +292,9 @@ jobs:
       needs.prepare.outputs.workspace != '' &&
       needs.detect-changes.outputs.only-metadata-changed == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
 
     outputs:
       metadata-validation-passed: ${{ steps.validate-metadata.outputs.validation-passed }}
@@ -284,8 +308,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.prepare.outputs.overlay-repo }}
-          ref: ${{ needs.prepare.outputs.overlay-branch }}
+          ref: ${{ needs.prepare.outputs.overlay-commit }}
           path: overlay-repo
+          persist-credentials: false
 
       - name: Read source configuration
         id: source-config
@@ -318,6 +343,7 @@ jobs:
           repository: ${{ steps.source-config.outputs.plugins-repo }}
           ref: ${{ steps.source-config.outputs.plugins-repo-ref }}
           path: source-repo
+          persist-credentials: false
 
       - name: Checkout plugins repository (workspace)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -329,6 +355,7 @@ jobs:
             ${{ steps.source-config.outputs.plugins-root }}
           sparse-checkout-cone-mode: false
           path: source-repo
+          persist-credentials: false
 
       - name: Setup Node.js ${{ steps.source-config.outputs.node-version }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -369,7 +396,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   export:
-    name: Publish PR Dynamic Plugin Images
+    name: Build PR Dynamic Plugin Images
     needs:
       - prepare
       - check-up-to-date
@@ -387,29 +414,96 @@ jobs:
       overlay-branch: ${{ needs.prepare.outputs.overlay-commit }}
       overlay-repo: ${{ needs.prepare.outputs.overlay-repo }}
       workspace-path: ${{ needs.prepare.outputs.workspace }}
-      publish-container: true
+      # Store built images in an artifact, don't publish them to the registry.
+      publish-container: false
+      archive-container: true
+      image-archive-artifact-name: ${{ format('oci-images-pr-{0}', needs.prepare.outputs.pr-number) }}
       image-repository-prefix: ${{ needs.prepare.outputs.image-repository-prefix }}
       image-tag-prefix: ${{ format('pr_{0}__', needs.prepare.outputs.pr-number) }}
-      image-registry-user: ${{ github.actor }}
-
-    secrets:
-      image-registry-password: ${{ secrets.GITHUB_TOKEN }}
 
     permissions:
-      contents: write
-      attestations: write
+      contents: read
+      packages: read
+
+  publish-images:
+    name: Push validated PR images
+    needs:
+      - prepare
+      - export
+    if: |
+      needs.export.result == 'success' &&
+      needs.export.outputs.published-exports != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
       packages: write
-      id-token: write
+    steps:
+      - name: Download OCI images
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: oci-images-pr-${{ needs.prepare.outputs.pr-number }}
+          path: oci-images
+
+      - name: Checkout trusted publisher
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ job.workflow_sha }}
+          path: trusted
+          sparse-checkout: |
+            scripts/publish-pr-images/package.json
+            scripts/publish-pr-images/src/publish.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+
+      - name: Install gh and skopeo
+        run: |
+          if [[ ! -x /usr/bin/gh || ! -x /usr/bin/skopeo ]]; then
+            sudo apt-get update
+            sudo apt-get install -y gh skopeo
+          fi
+          test -x /usr/bin/gh
+          test -x /usr/bin/skopeo
+          test ! -w /usr/bin
+          test ! -w /usr/bin/gh
+          test ! -w /usr/bin/skopeo
+
+      - name: Log in to GitHub Container Registry
+        uses: redhat-actions/podman-login@7719287bc958425c28c9137c5c95a2c13dae854b # v2.0.1
+        with:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ghcr.io
+
+      # This script is from the reusable workflow's commit. The artifact is
+      # data; no PR-provided code runs in this write-token job.
+      - name: Validate and push preview images
+        env:
+          PR_NUMBER: ${{ needs.prepare.outputs.pr-number }}
+          EXPECTED_HEAD_SHA: ${{ needs.prepare.outputs.overlay-commit }}
+          IMAGE_PREFIX: ${{ needs.prepare.outputs.image-repository-prefix }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node trusted/scripts/publish-pr-images/src/publish.ts
 
   instrument:
     name: Instrument plugin images for E2E coverage
     needs:
       - prepare
       - export
+      - publish-images
     # Only run if workspace has e2e-tests/ directory
     if: |
       always() &&
       needs.export.result == 'success' &&
+      needs.publish-images.result == 'success' &&
       needs.export.outputs.published-exports != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -417,17 +511,32 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout PR metadata
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.prepare.outputs.overlay-repo }}
           ref: ${{ needs.prepare.outputs.overlay-commit }}
+          path: pr-data
+          persist-credentials: false
+
+      - name: Checkout trusted instrumentation script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}
+          # Use the exact commit of this reusable workflow, independent of the
+          # PR head and of any older release branch targeted by the PR.
+          ref: ${{ job.workflow_sha }}
+          path: trusted
+          sparse-checkout: scripts/instrument-plugin.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
 
       - name: Check if workspace has E2E tests
         id: check-e2e
         env:
           WORKSPACE: ${{ needs.prepare.outputs.workspace }}
         run: |
-          if [[ -d "${WORKSPACE}/e2e-tests" ]]; then
+          if [[ -d "pr-data/${WORKSPACE}/e2e-tests" ]]; then
             echo "has-e2e=true" >> "$GITHUB_OUTPUT"
             echo "Workspace has E2E tests directory"
           else
@@ -452,11 +561,13 @@ jobs:
         env:
           PUBLISHED_EXPORTS: ${{ needs.export.outputs.published-exports }}
           WORKSPACE: ${{ needs.prepare.outputs.workspace }}
+          EXPECTED_IMAGE_PREFIX: ${{ needs.prepare.outputs.image-repository-prefix }}
+          EXPECTED_PREVIEW_PR: ${{ needs.prepare.outputs.pr-number }}
         run: |
           echo "Published exports:"
           echo "$PUBLISHED_EXPORTS"
           echo ""
-          echo "$PUBLISHED_EXPORTS" | ./scripts/instrument-plugin.sh "$WORKSPACE"
+          echo "$PUBLISHED_EXPORTS" | bash ./trusted/scripts/instrument-plugin.sh "pr-data/$WORKSPACE"
 
   check-backstage-compatibility:
     name: Check workspace backstage compatibility
@@ -468,8 +579,10 @@ jobs:
       needs.detect-changes.outputs.only-metadata-changed != 'true'
 
     uses: redhat-developer/rhdh-plugin-export-utils/.github/workflows/check-backstage-compatibility.yaml@main
+    permissions:
+      contents: read
     with:
-      overlay-branch: ${{ needs.prepare.outputs.overlay-branch }}
+      overlay-branch: ${{ needs.prepare.outputs.overlay-commit }}
       overlay-repo: ${{ needs.prepare.outputs.overlay-repo }}
       workspace-path: ${{ needs.prepare.outputs.workspace }}
       artifact-name-suffix: -pr-${{ needs.prepare.outputs.pr-number }}
@@ -483,6 +596,7 @@ jobs:
       - check-up-to-date
       - detect-changes
       - export
+      - publish-images
       - check-backstage-compatibility
       - validate-metadata-only
     if: always() && needs.prepare.outputs.workspace != ''
@@ -518,6 +632,7 @@ jobs:
           INPUT_METADATA_WARNING_COUNT: ${{ needs.validate-metadata-only.outputs.metadata-warning-count }}
           INPUT_CHECK_UP_TO_DATE_RESULT: ${{ needs.check-up-to-date.result }}
           INPUT_EXPORT_RESULT: ${{ needs.export.result }}
+          INPUT_PUBLISH_IMAGES_RESULT: ${{ needs.publish-images.result }}
           INPUT_CHECK_BACKSTAGE_COMPATIBILITY_RESULT: ${{ needs.check-backstage-compatibility.result }}
           INPUT_VALIDATE_METADATA_RESULT: ${{ needs.validate-metadata-only.result }}
           INPUT_DETECT_CHANGES_RESULT: ${{ needs.detect-changes.result }}
@@ -528,6 +643,7 @@ jobs:
             const onlyMetadataChanged = core.getInput('only_metadata_changed') === 'true';
             const checkUpToDateResult = core.getInput('check_up_to_date_result');
             const exportResult = core.getInput('export_result');
+            const publishImagesResult = core.getInput('publish_images_result');
             const checkBackstageCompatibilityResult = core.getInput('check_backstage_compatibility_result');
             const workflowRun = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner,
@@ -547,7 +663,7 @@ jobs:
                         (detectResult === 'success' || detectResult === 'skipped');
               publishSuccess = false;
             } else {
-              publishSuccess = exportResult === 'success';
+              publishSuccess = exportResult === 'success' && publishImagesResult === 'success';
               success = publishSuccess && checkBackstageCompatibilityResult === 'success';
             }
 
@@ -578,14 +694,16 @@ jobs:
                   failedExports.forEach(line => {
                     body += `\n- ${line}`;
                   });
-                } else {
+                } else if (publishSuccess) {
                   body += '\n\n#### Publishing process\n✅ Finished successfully.';
                 }
-                if (publishedExports.length > 0) {
+                if (publishedExports.length > 0 && publishSuccess) {
                   body += `\n\n✅ Published container images:`;
                   publishedExports.forEach(line => {
                     body += `\n- ${line}`;
                   });
+                } else if (publishedExports.length > 0) {
+                  body += '\n\nThe images were built, but publishing did not complete.';
                 }
               }
 
@@ -645,7 +763,7 @@ jobs:
             });
 
       - name: Stage published exports
-        if: needs.export.outputs.published-exports != ''
+        if: needs.publish-images.result == 'success' && needs.export.outputs.published-exports != ''
         env:
           PUBLISHED_EXPORTS: ${{ needs.export.outputs.published-exports }}
           WORKSPACE: ${{ needs.prepare.outputs.workspace }}
@@ -662,7 +780,7 @@ jobs:
           printf "%s\n" "$PUBLISHED_EXPORTS" > published-exports/published-exports.txt
 
       - name: Upload published-exports artifact
-        if: needs.export.outputs.published-exports != ''
+        if: needs.publish-images.result == 'success' && needs.export.outputs.published-exports != ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: published-exports-pr-${{ needs.prepare.outputs.pr-number }}

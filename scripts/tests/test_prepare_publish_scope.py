@@ -15,27 +15,29 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+APPROVED_SHA = "a" * 40
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
 
 
-def prepare_scope(tmp_path, files, branch="chore/some-bump"):
+def prepare_scope(tmp_path, files, branch="chore/some-bump", head_sha=APPROVED_SHA):
     workflow = yaml.safe_load((ROOT / ".github/workflows/auto-publish-pr.yaml").read_text())
     step = next(s for s in workflow["jobs"]["prepare"]["steps"] if s.get("name") == "Get PR branch data")
     script = step["with"]["script"].replace("${{ github.run_id }}", "123")
-    fixture = {"script": script, "files": files, "branch": branch}
+    fixture = {"script": script, "files": files, "branch": branch, "head_sha": head_sha}
     driver = r"""
       const fixture = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-      const inputs = { pr_number: '42' };
+      const inputs = { pr_number: '42', expected_head_sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' };
       const outputs = {};
       const core = {
         getInput: name => inputs[name] || '',
         setOutput: (name, value) => { outputs[name] = value; },
+        setFailed: message => { outputs.failed = message; },
         warning: () => {}, notice: () => {},
       };
       let status;
       const github = { rest: {
         pulls: {
-          get: async () => ({ data: { base: { ref: 'main' }, head: { ref: fixture.branch, repo: { full_name: 'owner/repo' }, sha: 'abc' } } }),
+          get: async () => ({ data: { state: 'open', base: { ref: 'main', sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }, head: { ref: fixture.branch, repo: { full_name: 'owner/repo' }, sha: fixture.head_sha } } }),
           listFiles: async () => {},
         },
         actions: { getWorkflowRun: async () => ({ data: { html_url: 'https://example.com/publish' } }) },
@@ -83,3 +85,9 @@ def test_multiple_publishable_workspaces_fail_closed(tmp_path):
     ])
     assert result["status"]["state"] == "failure"
     assert "publish each separately" in result["status"]["description"]
+
+
+def test_changed_pr_head_is_rejected_before_publishing(tmp_path):
+    result = prepare_scope(tmp_path, ["workspaces/acr/source.json"], head_sha="c" * 40)
+    assert "differs from approved commit" in result["outputs"]["failed"]
+    assert "status" not in result

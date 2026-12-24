@@ -80,6 +80,7 @@ def publish_comment(tmp_path, **scenario):
         "only_metadata_changed": "true" if scenario.get("metadataOnly") else "false",
         "check_up_to_date_result": scenario.get("upToDate", "success"),
         "export_result": scenario.get("exportResult", "success"),
+        "publish_images_result": scenario.get("publishImagesResult", "success"),
         "check_backstage_compatibility_result": scenario.get("compatibility", "success"),
         "validate_metadata_result": "success",
         "detect_changes_result": "success",
@@ -116,7 +117,15 @@ def requests_e2e(body):
     return bool(re.search(r"^/test e2e-ocp-helm$", body, re.MULTILINE))
 
 
-@pytest.mark.parametrize("scenario", [{"exportResult": "failure"}, {"metadataOnly": True}, {"upToDate": "failure"}])
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        {"exportResult": "failure"},
+        {"publishImagesResult": "failure"},
+        {"metadataOnly": True},
+        {"upToDate": "failure"},
+    ],
+)
 def test_failed_or_skipped_publish_states_e2e_was_not_requested(tmp_path, scenario):
     result = publish_comment(tmp_path, **scenario)
     assert not requests_e2e(result["body"])

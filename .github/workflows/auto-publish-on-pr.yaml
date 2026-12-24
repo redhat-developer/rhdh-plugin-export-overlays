@@ -47,6 +47,7 @@ jobs:
     uses: redhat-developer/rhdh-plugin-export-overlays/.github/workflows/auto-publish-pr.yaml@main
     with:
       pr-number: ${{ github.event.pull_request.number }}
+      expected-head-sha: ${{ github.event.pull_request.head.sha }}
     permissions:
       contents: write
       attestations: write

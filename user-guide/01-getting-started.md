@@ -327,10 +327,10 @@ Owner obligations for that path are documented in [03 - Plugin Owner Responsibil
 Comment on your PR:
 
 ```
-/publish
+/publish <full PR head SHA>
 ```
 
-This builds and publishes test OCI artifacts tagged as `pr_<number>__<version>`.
+Copy the current full 40-character PR head SHA from GitHub. This builds and publishes test OCI artifacts tagged as `pr_<number>__<version>`. A new commit requires a new approval comment.
 
 <a name="run-smoke-tests"></a>
 
@@ -344,7 +344,7 @@ For checks of published artifacts, see the [post-publish smoke workflow](https:/
 
 After a successful `/publish`, the workflow uses the published exports from that run. The smoke workflow runs as a synchronous downstream job in the same workflow run, so those exports come from the publish that just finished rather than from an earlier run looked up by polling. A PR that changes only metadata files is skipped, because the publish step produces no new container image to boot.
 
-To rerun the tests, comment `/smoketest` on the PR. A rerun needs the published-exports artifact from a successful `/publish` for that PR. If the artifact is missing or expired, run `/publish` again.
+To rerun the tests, comment `/smoketest` on the PR. A rerun needs the published-exports artifact from a successful `/publish` for that PR. If the artifact is missing or expired, run `/publish <full PR head SHA>` again.
 
 The PR must resolve to one workspace. The workflow takes the workspace name from a head branch matching `workspaces/release-*__<name>`; otherwise, the changed files must touch exactly one workspace. If neither identifies a workspace, the command is cancelled before the smoke workflow starts.
 

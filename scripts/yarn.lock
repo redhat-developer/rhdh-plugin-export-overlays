@@ -2016,6 +2016,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"publish-pr-images@workspace:publish-pr-images":
+  version: 0.0.0-use.local
+  resolution: "publish-pr-images@workspace:publish-pr-images"
+  dependencies:
+    "@types/node": "catalog:"
+    typescript: "catalog:"
+    vite-plus: "catalog:"
+  bin:
+    publish-pr-images: src/publish.ts
+  languageName: unknown
+  linkType: soft
+
 "react-is@npm:^17.0.1":
   version: 17.0.2
   resolution: "react-is@npm:17.0.2"
