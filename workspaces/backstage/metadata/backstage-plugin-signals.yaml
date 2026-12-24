@@ -16,11 +16,11 @@ metadata:
   tags: []
 spec:
   packageName: "@backstage/plugin-signals"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-signals:bs_1.57.1__0.0.37!backstage-plugin-signals
-  version: 0.0.37
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-signals:bs_1.58.0__0.0.38!backstage-plugin-signals
+  version: 0.0.38
   backstage:
     role: frontend-plugin
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Red Hat
   support: generally-available
   lifecycle: active

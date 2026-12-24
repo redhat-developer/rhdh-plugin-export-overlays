@@ -17,11 +17,11 @@ metadata:
     - authentication
 spec:
   packageName: "@backstage/plugin-auth-backend-module-guest-provider"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-auth-backend-module-guest-provider:bs_1.57.1__0.2.25
-  version: 0.2.25
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-auth-backend-module-guest-provider:bs_1.58.0__0.2.26
+  version: 0.2.26
   backstage:
     role: backend-plugin-module
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Red Hat
   support: generally-available
   lifecycle: active

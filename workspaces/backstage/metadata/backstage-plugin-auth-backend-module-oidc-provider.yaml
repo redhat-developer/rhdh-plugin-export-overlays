@@ -17,11 +17,11 @@ metadata:
     - authentication
 spec:
   packageName: "@backstage/plugin-auth-backend-module-oidc-provider"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-auth-backend-module-oidc-provider:bs_1.57.1__0.4.23
-  version: 0.4.23
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-auth-backend-module-oidc-provider:bs_1.58.0__0.4.24
+  version: 0.4.24
   backstage:
     role: backend-plugin-module
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Red Hat
   support: generally-available
   lifecycle: active

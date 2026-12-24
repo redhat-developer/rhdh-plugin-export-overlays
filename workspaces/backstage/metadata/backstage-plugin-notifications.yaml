@@ -16,11 +16,11 @@ metadata:
   tags: []
 spec:
   packageName: "@backstage/plugin-notifications"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-notifications:bs_1.57.1__0.6.2!backstage-plugin-notifications
-  version: 0.6.2
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-notifications:bs_1.58.0__0.6.3!backstage-plugin-notifications
+  version: 0.6.3
   backstage:
     role: frontend-plugin
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Red Hat
   support: tech-preview
   lifecycle: active

@@ -16,11 +16,11 @@ metadata:
   tags: []
 spec:
   packageName: "@backstage/plugin-mcp-actions-backend"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-mcp-actions-backend:bs_1.57.1__0.2.4!backstage-plugin-mcp-actions-backend
-  version: 0.2.4
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-mcp-actions-backend:bs_1.58.0__0.2.5!backstage-plugin-mcp-actions-backend
+  version: 0.2.5
   backstage:
     role: backend-plugin
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Backstage
   support: dev-preview
   lifecycle: active

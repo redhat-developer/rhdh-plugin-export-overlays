@@ -17,11 +17,11 @@ metadata:
     - software-catalog
 spec:
   packageName: "@backstage/plugin-catalog-backend-module-ldap"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-catalog-backend-module-ldap:bs_1.57.1__0.13.0!backstage-plugin-catalog-backend-module-ldap
-  version: 0.13.0
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-catalog-backend-module-ldap:bs_1.58.0__0.13.1!backstage-plugin-catalog-backend-module-ldap
+  version: 0.13.1
   backstage:
     role: backend-plugin-module
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: Red Hat
   support: generally-available
   lifecycle: active
