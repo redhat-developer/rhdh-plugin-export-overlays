@@ -14,6 +14,10 @@ import {
   userHasAnnotation,
 } from "../../support/api/catalog-query-helpers.js";
 import {
+  type AppConfig,
+  applyAppConfigAndRestart,
+} from "../../support/app-config-restart.js";
+import {
   GITHUB_AUTH_CATALOG_TOKEN,
   GITHUB_CUSTOM_ANNOTATION,
   GITHUB_INGESTED_GROUPS,
@@ -27,8 +31,6 @@ const CATALOG_TOKEN = GITHUB_AUTH_CATALOG_TOKEN;
 const APP_CONFIG_PATH = "tests/config/github-auth/app-config-rhdh.yaml";
 const HOMEPAGE_WRAPPER_DIST_NAME =
   "red-hat-developer-hub-backstage-plugin-homepage";
-
-type AppConfig = Record<string, unknown>;
 
 function setNestedProperty(
   obj: Record<string, unknown>,
@@ -91,33 +93,6 @@ async function readLiveAppConfig(
     return undefined;
   }
   return parsed as AppConfig;
-}
-
-/**
- * Mid-suite app-config update (e.g. switching GitHub sign-in resolvers).
- * Uses scaleDownAndRestart, rollout status, then waitUntilReady — same restart
- * path as Helm deploy() upgrades.
- *
- * @see https://redhat-developer.github.io/rhdh-e2e-test-utils/api/deployment/rhdh-deployment.html#scaledownandrestart
- */
-async function applyAppConfigAndRestart(
-  rhdh: RHDHDeployment,
-  appConfig: AppConfig,
-): Promise<void> {
-  const ns = rhdh.deploymentConfig.namespace;
-  await rhdh.k8sClient.applyConfigMapFromObject(
-    "app-config-rhdh",
-    appConfig,
-    ns,
-  );
-  await rhdh.scaleDownAndRestart();
-  const deployment =
-    rhdh.deploymentConfig.method === "operator"
-      ? "backstage-developer-hub"
-      : "redhat-developer-hub";
-  // waitUntilReady() is true while the old pod still serves; gate on rollout completion.
-  await $`oc rollout status deployment/${deployment} -n ${ns} --timeout=300s`;
-  await rhdh.waitUntilReady();
 }
 
 test.describe.configure({ mode: "serial" });
