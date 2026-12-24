@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: '@backstage-community/plugin-tekton'
   # Tag: bs_1.54.9__4.0.5
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton@sha256:a7f8b1ba0181e231dbbb86e881a1da380399d3c464d1d0cba789aff0c9d3536e"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton@sha256:208539b7727fcee9343d45b6eadbc6da645a7eafef3694ffba1abd4001a5342d"
   version: 4.0.5
   backstage:
     role: frontend-plugin

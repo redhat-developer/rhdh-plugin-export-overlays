@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: '@backstage-community/plugin-rbac'
   # Tag: bs_1.54.9__2.3.6
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-rbac@sha256:6518c1b72a71f4c0d1f091edd60da4a1df0ed57578b3b7a22cd197e52fb3e01f"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-rbac@sha256:5f51f01e12e1bbfeb52fe3f43d1b706ddde9a28f4a226618b2e2cc960695c846"
   version: 2.3.6
   backstage:
     role: frontend-plugin

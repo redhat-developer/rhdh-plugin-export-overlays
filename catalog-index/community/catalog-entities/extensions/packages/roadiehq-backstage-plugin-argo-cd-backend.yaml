@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@roadiehq/backstage-plugin-argo-cd-backend"
   # Tag: bs_1.54.9__4.9.0
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-argo-cd-backend@sha256:c4b3ac23b860c9586874eb51044795675b480276f101b7ab322ce101234b813d"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-argo-cd-backend@sha256:057dc3e945009d3f5e46bcad574fc0897b21b1e800b0c378c0dfec8ad22976bc"
   version: 4.9.0
   backstage:
     role: backend-plugin
