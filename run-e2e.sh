@@ -252,6 +252,17 @@ resolve_rhdh_image_from_pr_comment() {
 }
 resolve_rhdh_image_from_pr_comment
 
+# Record the runner's RHDH image selection for the auto-merge gate in
+# .github/workflows/auto-publish-on-pr.yaml: it merges automatically only
+# when this file says "chart" (no override). Keep the file name and the
+# "chart" marker in sync with that guard. ARTIFACT_DIR is ci-operator's
+# artifact directory; local runs leave it unset and never feed the gate, and
+# a failed write aborts the run (set -e) — a green presubmit without image
+# evidence must not exist.
+if [[ -n "${ARTIFACT_DIR:-}" ]]; then
+    printf '%s\n' "${RHDH_IMAGE:-chart}" > "${ARTIFACT_DIR}/rhdh-image.txt"
+fi
+
 # Playwright
 export CI="${CI:-true}"                                  # Enables CI mode (forbidOnly, teardown)
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.59.1}"       # @playwright/test version to pin

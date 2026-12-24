@@ -125,7 +125,7 @@ When working with Pull Requests, use these comment commands on the PR (handled b
 | `/publish` | Build and publish test OCI artifacts |
 | `/smoketest` | Re-run smoke tests with the default branch-derived RHDH image (requires prior `/publish`) |
 | `/smoketest <tag>` | Re-run smoke tests with `quay.io/rhdh-community/rhdh:<tag>` (allowlisted tag formats, requires prior `/publish`) |
-| `/test <prow-job> <tag>` | Run that Helm e2e presubmit against `quay.io/rhdh-community/rhdh:<tag>` (same tag formats as `/smoketest`). The runner honours a tag from a writer on a standalone comment line, posted within the last 6 hours. A plain `/test <prow-job>` resets the preference. Helm installs only |
+| `/test <prow-job> <tag>` | Run that Helm e2e presubmit against `quay.io/rhdh-community/rhdh:<tag>` (same tag formats as `/smoketest`). The runner honours a tag from a writer on a standalone comment line, posted within the last 6 hours. A plain `/test <prow-job>` resets the preference. Helm installs only. The run records its RHDH image selection as a `rhdh-image.txt` artifact, and `Auto-merge when green` leaves the merge to a human while it names an override — merge manually, or reset with a plain `/test <prow-job>` and re-run the auto-publish workflow |
 | `/update-versions` | Copy [`versions.json`](../versions.json) from the PR base branch onto the PR branch so it matches the release line |
 | `/update-commit` | Re-run automatic plugin repo ref discovery for that workspace and update the PR branch |
 
