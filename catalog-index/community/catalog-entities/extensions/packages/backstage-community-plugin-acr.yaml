@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage-community/plugin-acr"
   # Tag: bs_1.54.9__1.28.1
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr@sha256:7fbb8e84ee39544a60d92aa8ed0c58d0daa0480e09b51e667d0ad46ac13834e3"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-acr@sha256:85f8e78c18d564a7e816ed89d6cfc6712798c37ef69fb11aab427340a71922e1"
   version: 1.28.1
   backstage:
     role: frontend-plugin

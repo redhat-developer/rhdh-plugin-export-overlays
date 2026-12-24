@@ -17,7 +17,7 @@ metadata:
 spec:
   packageName: "@backstage/plugin-notifications-backend"
   # Tag: bs_1.54.9__0.6.8
-  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-notifications-backend@sha256:f708c52c80ed4a3cc73804cae9ecaf151f04c726356a6fb05d3b0570d563c5a0"
+  dynamicArtifact: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-notifications-backend@sha256:7df40353428404e44246d4f137c800e3ff3419cb59fdc99dcb1076100137a36c"
   version: 0.6.8
   backstage:
     role: backend-plugin

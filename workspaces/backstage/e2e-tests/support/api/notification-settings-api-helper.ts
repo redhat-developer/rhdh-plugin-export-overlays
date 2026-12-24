@@ -51,11 +51,40 @@ function withEmailOriginState(
   ];
 }
 
+const TOKEN_FETCH_ATTEMPTS = 3;
+const TOKEN_FETCH_BACKOFF_MS = 1_000;
+const TRANSIENT_SOCKET_ERROR = /socket hang up|ECONNRESET|ETIMEDOUT/;
+
 export class NotificationSettingsApiHelper {
+  // Reused across calls so cleanup in a `finally` does not need a second
+  // /api/auth/oidc/refresh round trip; session tokens outlive a test.
+  private token?: string;
+
   constructor(private readonly page: Page) {}
 
+  private async getToken(): Promise<string> {
+    this.token ??= await this.fetchToken(TOKEN_FETCH_ATTEMPTS);
+    return this.token;
+  }
+
+  // AuthApiHelper.getToken() takes no request options, so transient socket
+  // errors on the refresh call are retried here.
+  private async fetchToken(attemptsLeft: number): Promise<string> {
+    try {
+      return await new AuthApiHelper(this.page).getToken();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attemptsLeft <= 1 || !TRANSIENT_SOCKET_ERROR.test(message)) {
+        throw error;
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, TOKEN_FETCH_BACKOFF_MS));
+    return this.fetchToken(attemptsLeft - 1);
+  }
+
   private async authHeaders(): Promise<Record<string, string>> {
-    const token = await new AuthApiHelper(this.page).getToken();
+    const token = await this.getToken();
 
     return {
       Accept: "application/json",
@@ -68,7 +97,7 @@ export class NotificationSettingsApiHelper {
     const headers = await this.authHeaders();
     const settingsResponse = await this.page.request.get(
       "/api/notifications/settings",
-      { headers },
+      { headers, maxRetries: 2 },
     );
     expect(
       settingsResponse.ok(),
@@ -114,7 +143,7 @@ export class NotificationSettingsApiHelper {
         async () => {
           const response = await this.page.request.get(
             "/api/notifications/settings",
-            { headers },
+            { headers, maxRetries: 2 },
           );
           if (!response.ok()) {
             return false;
