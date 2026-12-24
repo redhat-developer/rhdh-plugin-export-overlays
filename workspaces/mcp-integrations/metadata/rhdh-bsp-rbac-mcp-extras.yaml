@@ -32,4 +32,8 @@ spec:
         backend:
           actions:
             pluginSources:
-              - rbac-mcp-extras
+              - 'kubernetes'
+              - 'scaffolder'
+              - 'catalog'
+              - 'techdocs-mcp-extras'
+              - 'rbac-mcp-extras'
