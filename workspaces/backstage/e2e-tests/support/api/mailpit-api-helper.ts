@@ -21,6 +21,11 @@ interface MailpitSearchResponse {
   messages: MailpitMessage[];
 }
 
+// Playwright retries ECONNRESET ("socket hang up") on its own up to this many
+// times; waitForMessages() also keeps polling through these errors.
+const SEARCH_MAX_RETRIES = 3;
+const TRANSIENT_SOCKET_ERROR = /socket hang up|ECONNRESET|ETIMEDOUT/;
+
 export class MailpitApiHelper {
   private context: APIRequestContext | undefined;
 
@@ -83,11 +88,23 @@ export class MailpitApiHelper {
     let lastCount = 0;
 
     while (Date.now() < deadline) {
-      const response = await this.search(query);
-      lastCount = response.messages_count;
+      let response: MailpitSearchResponse | undefined;
+      try {
+        response = await this.search(query);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!TRANSIENT_SOCKET_ERROR.test(message)) {
+          throw error;
+        }
+        // Router reloads can drop the pooled connection; keep polling.
+      }
 
-      if (lastCount >= expectedCount) {
-        return response.messages;
+      if (response) {
+        lastCount = response.messages_count;
+
+        if (lastCount >= expectedCount) {
+          return response.messages;
+        }
       }
 
       await new Promise((resolve) => setTimeout(resolve, 2_000));
@@ -102,6 +119,7 @@ export class MailpitApiHelper {
     const context = await this.getContext();
     const response = await context.get("/api/v1/search", {
       params: { query },
+      maxRetries: SEARCH_MAX_RETRIES,
     });
 
     if (!response.ok()) {
