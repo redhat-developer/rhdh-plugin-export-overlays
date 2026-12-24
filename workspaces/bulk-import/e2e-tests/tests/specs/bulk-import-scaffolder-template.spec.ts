@@ -14,6 +14,11 @@ import {
 import { signInForScaffolderTemplateTests } from "../../support/utils/auth";
 
 test.describe.serial("Bulk Import via Scaffolder Template", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   const repositoryParametersGitHub: RepositoryParameters =
     defaultGitHubRepositoryParameters();
 

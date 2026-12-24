@@ -17,6 +17,11 @@ import {
 } from "../support/test-helper";
 
 test.describe("Intelligent Assistant screen context smoke", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator dynamic-plugins-root volume is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   test.describe.configure({ mode: "serial", timeout: 5 * 60 * 1000 });
 
   let context: BrowserContext;

@@ -15,6 +15,11 @@ import {
 } from "../utils/constants";
 
 test.describe.serial("Scorecard Plugin Tests", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let context: BrowserContext | undefined;
   let page: Page;
   let catalog: CatalogPage;
