@@ -2,13 +2,13 @@ import { test, expect, Page } from "@red-hat-developer-hub/e2e-test-utils/test";
 import {
   LoginHelper,
   UIhelper,
-  AuthApiHelper,
   RbacApiHelper,
 } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import { ORCHESTRATOR_COMPONENTS } from "../support/pages/orchestrator-obj.js";
 import {
   TEMPLATE_PERMISSION_BASE_POLICIES,
   removeBaselineRole,
+  getTokenWithRetry,
   setupAuthenticatedPage,
   createOrchestratorPO,
   deleteRoleAndPolicies,
@@ -406,7 +406,7 @@ export function registerOrchestratorRbacTests(): void {
         await page.context().clearCookies();
         await page.goto("/");
         await loginAsKeycloakUserWithRetry(page, loginHelper);
-        apiToken = await new AuthApiHelper(page).getToken();
+        apiToken = await getTokenWithRetry(page);
         const rbacApi = await RbacApiHelper.build(apiToken);
 
         const rolePostResponse = await rbacApi.createRoles({

@@ -1,10 +1,10 @@
 import { test, expect } from "@red-hat-developer-hub/e2e-test-utils/test";
 import { OrchestratorPage } from "@red-hat-developer-hub/e2e-test-utils/pages";
-import { AuthApiHelper } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import {
   cleanupGreetingComponentEntity,
   clickCreateAndWaitForScaffolderTerminalState,
   createOrchestratorPO,
+  getTokenWithRetry,
   setupAuthenticatedPage,
 } from "../support/utils/test-helpers.js";
 
@@ -62,9 +62,7 @@ export function registerEntityWorkflowIntegrationTests(
       uiHelper,
     }) => {
       const orchestratorPo = createOrchestratorPO(page, uiHelper);
-      await cleanupGreetingComponentEntity(
-        await new AuthApiHelper(page).getToken(),
-      );
+      await cleanupGreetingComponentEntity(await getTokenWithRetry(page));
       await orchestratorPo.openGreetingTemplateFromSelfService();
       await orchestratorPo.fillGreetingTemplateFormAndSubmit({
         selectLanguage: true,
@@ -143,9 +141,7 @@ export function registerEntityWorkflowIntegrationTests(
       uiHelper,
     }) => {
       const orchestratorPo = createOrchestratorPO(page, uiHelper);
-      await cleanupGreetingComponentEntity(
-        await new AuthApiHelper(page).getToken(),
-      );
+      await cleanupGreetingComponentEntity(await getTokenWithRetry(page));
       await orchestratorPo.openGreetingTemplateFromSelfService();
       await orchestratorPo.fillGreetingTemplateFormAndSubmit({
         submitCreate: false,

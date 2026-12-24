@@ -380,7 +380,7 @@ async function createBaselineRoleViaApi(browser: Browser): Promise<void> {
   await withTempPage(browser, async (page) => {
     const loginHelper = new LoginHelper(page);
     await loginHelper.loginAsKeycloakUser();
-    const token = await new AuthApiHelper(page).getToken();
+    const token = await getTokenWithRetry(page);
     await deleteRoleAndPolicies(token, BASELINE_ROLE_NAME);
     await createRoleWithPolicies(
       token,
@@ -407,6 +407,20 @@ async function withTempPage(
   }
 }
 
+/**
+ * AuthApiHelper.getToken() makes a single /api/auth/oidc/refresh request with
+ * no retry, so a transient connection reset (e.g. "socket hang up" during an
+ * OpenShift router reload) would fail the whole test or hook. Retries any
+ * failure for up to 30s; a permanent one, such as a 401, is reported after that.
+ */
+export async function getTokenWithRetry(page: Page): Promise<string> {
+  let token = "";
+  await expect(async () => {
+    token = await new AuthApiHelper(page).getToken();
+  }).toPass({ intervals: [1_000, 2_000, 5_000], timeout: 30_000 });
+  return token;
+}
+
 export async function setupAuthenticatedPage(
   browser: Browser,
   testInfo: TestInfo,
@@ -420,7 +434,7 @@ export async function setupAuthenticatedPage(
   const uiHelper = new UIhelper(page);
   const loginHelper = new LoginHelper(page);
   await loginHelper.loginAsKeycloakUser();
-  const apiToken = await new AuthApiHelper(page).getToken();
+  const apiToken = await getTokenWithRetry(page);
   return { page, uiHelper, loginHelper, apiToken };
 }
 
@@ -514,7 +528,7 @@ export async function removeBaselineRole(
       await withTempPage(browser, async (page) => {
         const loginHelper = new LoginHelper(page);
         await loginHelper.loginAsKeycloakUser();
-        const token = await new AuthApiHelper(page).getToken();
+        const token = await getTokenWithRetry(page);
         await deleteRoleAndPolicies(token, BASELINE_ROLE_NAME);
 
         const rbacApi = await RbacApiHelper.build(token);
@@ -547,7 +561,7 @@ export async function cleanupGreetingComponentEntity(
   });
   try {
     const locationsUrl = `${process.env.RHDH_BASE_URL}/api/catalog/locations`;
-    const response = await context.get(locationsUrl);
+    const response = await context.get(locationsUrl, { maxRetries: 2 });
     if (!response.ok()) {
       throw new Error(`Catalog location lookup failed: ${response.status()}`);
     }
