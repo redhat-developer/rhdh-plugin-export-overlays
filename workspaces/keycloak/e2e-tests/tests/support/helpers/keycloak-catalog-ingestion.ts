@@ -17,6 +17,11 @@ async function catalogQuery(
     }
     const body = (await response.json()) as { items?: unknown[] };
     return body.items ?? [];
+  } catch {
+    // Transient network errors (e.g. socket hang up during a router reload)
+    // must not escape: callers run inside expect.poll, which does not retry
+    // on a thrown error. An empty result lets the poll try again.
+    return [];
   } finally {
     await context.dispose();
   }
