@@ -1,3 +1,7 @@
+# The keycloak auth profile sets `signInPage: oidc`. With the app-auth sign-in
+# page, signInPage alone decides which providers are shown, so list guest too.
+signInPage: [oidc, guest]
+
 auth:
   environment: development
   providers:
