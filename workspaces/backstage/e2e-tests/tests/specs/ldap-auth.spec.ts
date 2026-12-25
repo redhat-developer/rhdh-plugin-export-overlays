@@ -41,21 +41,26 @@ test.describe("LDAP auth provider", { tag: "@auth-tests" }, () => {
       await openldap.deploy(namespace);
       openldap.exportEnv();
 
-      const keycloakAdmin = new KeycloakHelper();
-      await keycloakAdmin.connect({
-        baseUrl: process.env.KEYCLOAK_BASE_URL!,
-        username: "admin",
-        password: "admin123",
-      });
-      await keycloakAdmin.configureLdapRealm({
-        realm: "rhdh-ldap",
-        ldap: {
-          connectionUrl: openldap.getServiceUrl(),
-          bindDn: openldap.getBindConfig().bindDn,
-          bindCredential: openldap.getBindConfig().bindSecret,
-          usersDn: openldap.getBindConfig().usersDn,
-        },
-      });
+      // The Keycloak Admin API calls can hit a transient socket reset
+      // ("fetch failed: other side closed"); configureLdapRealm is
+      // idempotent, so retry the whole connect + configure sequence.
+      await expect(async () => {
+        const keycloakAdmin = new KeycloakHelper();
+        await keycloakAdmin.connect({
+          baseUrl: process.env.KEYCLOAK_BASE_URL!,
+          username: "admin",
+          password: "admin123",
+        });
+        await keycloakAdmin.configureLdapRealm({
+          realm: "rhdh-ldap",
+          ldap: {
+            connectionUrl: openldap.getServiceUrl(),
+            bindDn: openldap.getBindConfig().bindDn,
+            bindCredential: openldap.getBindConfig().bindSecret,
+            usersDn: openldap.getBindConfig().usersDn,
+          },
+        });
+      }).toPass({ timeout: 120_000, intervals: [5_000] });
     });
 
     openldap.deploymentConfig.namespace = namespace;

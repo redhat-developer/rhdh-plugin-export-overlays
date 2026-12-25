@@ -17,6 +17,10 @@ export async function catalogQuery(
     }
     const body = (await response.json()) as { items?: unknown[] };
     return body.items ?? [];
+  } catch {
+    // Treat dropped connections / unparsable bodies like a non-OK response
+    // so callers polling with expect.poll retry instead of failing.
+    return [];
   } finally {
     await context.dispose();
   }
