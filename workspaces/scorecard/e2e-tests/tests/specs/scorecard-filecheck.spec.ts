@@ -20,8 +20,12 @@ test.describe.serial("Scorecard Filecheck Tests", () => {
       appConfig: "tests/config/filecheck/app-config-rhdh.yaml",
       dynamicPlugins: "tests/config/filecheck/dynamic-plugins.yaml",
     });
-    // Wait 2 minutes for deployment to stabilize before running tests
-    await new Promise((resolve) => setTimeout(resolve, 2 * 60 * 1000));
+    // Wait 2 minutes for deployment to stabilize before running tests. Only
+    // once per run: a restarted worker reuses the existing deployment.
+    await test.runOnce(
+      `scorecard-filecheck-stabilize-${rhdh.deploymentConfig.namespace}`,
+      () => new Promise((resolve) => setTimeout(resolve, 2 * 60 * 1000)),
+    );
     ({ context, catalog, scorecard, aggregated } = await createScorecardContext(
       browser,
       rhdh.rhdhUrl,
@@ -44,8 +48,6 @@ test.describe.serial("Scorecard Filecheck Tests", () => {
   });
 
   test.describe("Aggregated scorecard drill-down", () => {
-    test.describe.configure({ retries: 1 });
-
     test("Aggregated scorecard (README file exists): drill-down and table UI", async () => {
       await aggregated.runAggregatedScorecardDrilldownScenario(
         () => scorecard.navigateToHome(),
