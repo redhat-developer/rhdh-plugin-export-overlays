@@ -62,7 +62,9 @@ test.describe("Test Keycloak plugin", () => {
     page: Page;
     uiHelper: UIhelper;
   }) => {
-    const keycloakUsers = await keycloakHelper.getUsers(keycloakRealm);
+    const keycloakUsers = await withKeycloakRetry(() =>
+      keycloakHelper.getUsers(keycloakRealm),
+    );
     const backStageUsersLocator = CatalogUsersPO.getListOfUsers(page);
     await uiHelper.waitForLoad();
     await backStageUsersLocator.first().waitFor({ state: "visible" });
@@ -108,9 +110,8 @@ async function checkUserDetails(
     `${keycloakUser.firstName ?? ""} ${keycloakUser.lastName ?? ""}`.trim(),
   );
 
-  const groups = await keycloakHelper.getGroupsOfUser(
-    keycloakRealm,
-    keycloakUser.username,
+  const groups = await withKeycloakRetry(() =>
+    keycloakHelper.getGroupsOfUser(keycloakRealm, keycloakUser.username),
   );
   for (const group of groups) {
     await expect(
@@ -119,6 +120,17 @@ async function checkUserDetails(
   }
 
   await CatalogUsersPO.visitBaseURL(page);
+}
+
+// Keycloak Admin API calls go through the shared Keycloak route; a single
+// dropped connection ("fetch failed: other side closed") must not fail the
+// test. Only wrap read-only calls, which are safe to repeat.
+async function withKeycloakRetry<T>(fn: () => Promise<T>): Promise<T> {
+  let result!: T;
+  await expect(async () => {
+    result = await fn();
+  }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 5_000] });
+  return result;
 }
 
 test.describe("Test Keycloak plugin metrics", () => {
