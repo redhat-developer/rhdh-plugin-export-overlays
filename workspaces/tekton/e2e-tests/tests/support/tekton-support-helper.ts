@@ -71,10 +71,16 @@ export class TektonSupportHelper {
   }
 
   async ensurePipelineRunsTableIsNotEmpty(): Promise<void> {
-    const rowCount = await this.page
-      .locator('table[aria-labelledby="Pipeline Runs"] tbody tr')
-      .count();
-    expect(rowCount).toBeGreaterThan(0);
+    // Exclude the colspan empty-state row ("No Pipeline Runs found") and wait
+    // across the plugin's 10s polls: the first Kubernetes fetch can come back
+    // without PipelineRuns (e.g. a transient 429 from the API server).
+    await expect(
+      this.page
+        .locator(
+          'table[aria-labelledby="Pipeline Runs"] tbody tr:not(:has(td[colspan]))',
+        )
+        .first(),
+    ).toBeVisible({ timeout: 30_000 });
   }
 
   async search(value: string): Promise<void> {
