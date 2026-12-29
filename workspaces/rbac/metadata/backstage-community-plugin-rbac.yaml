@@ -16,38 +16,15 @@ metadata:
   tags: []
 spec:
   packageName: "@backstage-community/plugin-rbac"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-rbac:bs_1.54.9__2.3.6
-  version: 2.3.6
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-rbac:bs_1.58.0__3.1.0
+  version: 3.1.0
   backstage:
     role: frontend-plugin
-    supportedVersions: 1.54.9
+    supportedVersions: 1.58.0
   author: Red Hat
   support: generally-available
   lifecycle: active
   partOf:
     - rbac
-  appConfigExamples:
-    - title: Default configuration
-      content:
-        dynamicPlugins:
-          frontend:
-            backstage-community.plugin-rbac:
-              translationResources:
-                - importName: rbacTranslations
-                  ref: rbacTranslationRef
-              appIcons:
-                - name: rbacIcon
-                  importName: RbacIcon
-                  module: Legacy
-              dynamicRoutes:
-                - path: /rbac
-                  importName: RbacPage
-                  module: Legacy
-                  menuItem:
-                    icon: rbacIcon
-                    text: RBAC
-                    textKey: menuItem.rbac
-              menuItems:
-                rbac:
-                  parent: default.admin
-                  icon: rbacIcon
+  appConfigNotRequired: true
+  appConfigExamples: []

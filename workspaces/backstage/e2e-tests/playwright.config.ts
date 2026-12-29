@@ -24,6 +24,9 @@ export default playwrightDefineConfig({
     {
       name: "backstage-gitlab-discovery",
       testMatch: /tests\/specs\/gitlab-discovery\.spec\.ts/,
+      // Like github-discovery, depends on a scheduled provider refresh and an
+      // external GitLab instance; allow one retry before failing the PR check.
+      retries: process.env.CI ? 1 : 0,
     },
     {
       name: "backstage-gitlab-events-discovery",
@@ -48,6 +51,16 @@ export default playwrightDefineConfig({
     {
       name: "backstage-notifications-email",
       testMatch: /tests\/specs\/notifications-email\.spec\.ts/,
+    },
+    {
+      name: "backstage-openssl-pqc-https",
+      testMatch: /tests\/specs\/openssl-pqc-https\.spec\.ts/,
+    },
+    {
+      // Namespace is the project name. The Helm route label is
+      // redhat-developer-hub-<namespace> and must stay within 63 characters.
+      name: "backstage-notif-email-pqc-ml-kem",
+      testMatch: /tests\/specs\/notifications-email-pqc\.spec\.ts/,
     },
     {
       name: "backstage-signals",

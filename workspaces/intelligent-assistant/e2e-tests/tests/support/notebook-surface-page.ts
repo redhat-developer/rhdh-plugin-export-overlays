@@ -72,11 +72,16 @@ export class NotebookSurfacePage {
   }
 
   async clickCreateNotebookFromEmptyList(): Promise<void> {
-    await this.createNotebookFromEmptyStateButton().click();
+    await this.clickPrimaryNotebookCreate();
   }
 
   async clickPrimaryNotebookCreate(): Promise<void> {
     await this.createNotebookFromEmptyStateButton().click();
+    const dialog = this.page.getByRole("dialog", {
+      name: /^Create a new notebook\b/,
+    });
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(dialog).toBeHidden();
   }
 
   closeNotebookButton(): Locator {

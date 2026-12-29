@@ -7,7 +7,6 @@ import fs from "fs";
 import yaml from "js-yaml";
 import os from "os";
 import path from "path";
-import { openChatDrawer } from "./sidebar";
 
 function isNightlyMode(): boolean {
   if (process.env.GIT_PR_NUMBER) {
@@ -30,8 +29,13 @@ function isMcpNightlyDisabled(): boolean {
 }
 
 function dynamicPluginsFile(): string {
-  if (isNightlyMode() && isMcpNightlyDisabled()) {
-    return "tests/config/dynamic-plugins-nightly.yaml";
+  if (isNightlyMode()) {
+    if (process.env.INSTALLATION_METHOD === "operator") {
+      return "tests/config/dynamic-plugins-operator.yaml";
+    }
+    if (isMcpNightlyDisabled()) {
+      return "tests/config/dynamic-plugins-nightly.yaml";
+    }
   }
   return "tests/config/dynamic-plugins-mcp.yaml";
 }
@@ -50,6 +54,23 @@ function lightspeedDeployConfig() {
 type LightspeedStackConfig = {
   inference?: {
     providers?: Array<Record<string, unknown>>;
+  };
+};
+
+type BackstageCR = {
+  spec: {
+    application?: {
+      extraFiles?: {
+        configMaps?: [
+          {
+            name?: string;
+            key?: string;
+            mountPath?: string;
+            containers?: string[];
+          },
+        ];
+      };
+    };
   };
 };
 
@@ -112,7 +133,47 @@ async function patchOpenAiAllowedModels(rhdh: RHDHDeployment): Promise<void> {
 
   const tmp = path.join(os.tmpdir(), `${ns}-lightspeed-stack.yaml`);
   fs.writeFileSync(tmp, yaml.dump(config));
-  await rhdh.k8sClient.createOrUpdateConfigMap(cm, ns, tmp, dataKey);
+
+  if (isOperator) {
+    const newConfigMap = `${cm}-test`;
+    await rhdh.k8sClient.createOrUpdateConfigMap(
+      newConfigMap,
+      ns,
+      tmp,
+      dataKey,
+    );
+
+    const extraFile = {
+      name: newConfigMap,
+      key: dataKey,
+      mountPath: "/app-root",
+      containers: ["lightspeed-core"],
+    };
+    const backstageName = "developer-hub";
+    const backstage = await $({
+      stdio: ["pipe", "pipe", "pipe"],
+    })`oc get backstage ${backstageName} -n ${ns} -o yaml`;
+    const backstageConfig = yaml.load(
+      backstage.buffer().toString(),
+    ) as BackstageCR;
+    if (!backstageConfig.spec.application) {
+      backstageConfig.spec.application = {};
+    }
+    if (!backstageConfig.spec.application.extraFiles) {
+      backstageConfig.spec.application.extraFiles = {};
+    }
+    if (!backstageConfig.spec.application.extraFiles.configMaps) {
+      backstageConfig.spec.application.extraFiles.configMaps = [extraFile];
+    } else {
+      backstageConfig.spec.application.extraFiles.configMaps.push(extraFile);
+    }
+    const tmpFile = path.join(os.tmpdir(), `${ns}-backstage.yaml`);
+    fs.writeFileSync(tmpFile, yaml.dump(backstageConfig));
+
+    await $`oc apply -f ${tmpFile}`;
+  } else {
+    await rhdh.k8sClient.createOrUpdateConfigMap(cm, ns, tmp, dataKey);
+  }
   const resource = isOperator
     ? "deployment/backstage-developer-hub"
     : "deployment/redhat-developer-hub";
@@ -348,15 +409,4 @@ export async function openLightspeed(page: Page): Promise<void> {
   ).toBeHidden({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/intelligent-assistant/, { timeout: 60_000 });
   await chatUi.first().waitFor({ state: "visible", timeout: 120_000 });
-}
-
-/** Reload IA and recover Keycloak session (in-memory hub sessions). */
-export async function reloadLightspeedAuthenticated(page: Page): Promise<void> {
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await ensureKeycloakSession(page);
-  await openLightspeed(page);
-  const drawerOpen = page.getByRole("button", { name: "Close drawer panel" });
-  if (!(await drawerOpen.isVisible())) {
-    await openChatDrawer(page);
-  }
 }

@@ -2,7 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { expectChatInputValue } from "./conversation-helper";
 import {
   closeChatHistoryDrawer,
+  closeSettingsPanel,
   openChatHistoryDrawer,
+  openSettingsPanel,
 } from "./lightspeed-page";
 import { openLightspeed } from "./test-helper";
 
@@ -161,7 +163,7 @@ export class SavedPromptsPage {
   }
 
   async closeSettingsPanel(): Promise<void> {
-    await this.page.getByRole("button", { name: "Close MCP settings" }).click();
+    await closeSettingsPanel(this.page);
   }
 
   async applySavedPromptFromKebab(
@@ -191,13 +193,7 @@ export class SavedPromptsPage {
   }
 
   async openSavedPromptsSettingsTab(): Promise<void> {
-    await this.page
-      .locator(".pf-chatbot__header")
-      .getByRole("button", { name: "Options" })
-      .click();
-    await this.page
-      .getByRole("menuitem", { name: "MCP and Prompt Settings" })
-      .click();
+    await openSettingsPanel(this.page);
     await this.page
       .getByRole("button", { name: "Saved prompts", exact: true })
       .click();

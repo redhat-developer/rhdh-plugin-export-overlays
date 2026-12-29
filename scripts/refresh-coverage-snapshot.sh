@@ -14,7 +14,7 @@
 # Example (from a passing PR e2e run — open its Playwright/Prow artifacts and
 # copy the coverage/ directory URL):
 #   ./scripts/refresh-coverage-snapshot.sh global-header \
-#     'https://gcsweb-ci.../artifacts/e2e-test-results/coverage/'
+#     'https://gcs.ci.openshift.org/gcs/test-platform-results-public/.../artifacts/e2e-test-results/coverage/'
 #
 # Writes coverage-snapshots/<workspace>.lcov. Commit the result. The snapshot
 # only needs refreshing when a workspace's coverage actually changes (i.e. when

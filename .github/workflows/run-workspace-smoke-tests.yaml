@@ -285,8 +285,7 @@ jobs:
       contains(fromJSON('[
         "workspaces/github-notifications",
         "workspaces/mcp-integrations",
-        "workspaces/scaffolder-backend-module-servicenow",
-        "workspaces/scaffolder-backend-module-sonarqube"
+        "workspaces/scaffolder"
       ]'), inputs.workspace)
     runs-on: ubuntu-latest
     timeout-minutes: 10

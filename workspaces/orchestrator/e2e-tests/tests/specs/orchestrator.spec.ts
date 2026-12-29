@@ -16,9 +16,9 @@ function skipOrchestratorDeploy(): boolean {
 
 // Layer 4b: SonataFlow / OSL + published OCI artifact.
 test.describe("Orchestrator", () => {
+  test.describe.configure({ timeout: 3_600_000 });
+
   test.beforeAll(async ({ rhdh }, testInfo) => {
-    // SonataFlow + OpenShift Logging install + RHDH deploy can exceed 40 minutes in CI.
-    test.setTimeout(60 * 60 * 1000);
     await test.runOnce(
       `orchestrator-setup-${testInfo.project.name}`,
       async () => {
@@ -52,10 +52,13 @@ test.describe("Orchestrator", () => {
           throw err;
         }
         process.env.SONATAFLOW_DATA_INDEX_URL = `http://sonataflow-platform-data-index-service.${project}.svc.cluster.local`;
-        await configureOrchestratorLoki();
+        await configureOrchestratorLoki(project);
         try {
           await prepareRhdhHelmRedeploy(project);
-          await rhdh.deploy({ timeout: 1_800_000 });
+          // deploy() replaces the hook budget with its own timeout, which a
+          // fresh cluster needs: operators, Knative and workflow deploys run
+          // before RHDH comes up.
+          await rhdh.deploy({ timeout: 3_000_000 });
         } catch (err) {
           logOrchestratorDeployFailureDiagnostics(project);
           throw err;

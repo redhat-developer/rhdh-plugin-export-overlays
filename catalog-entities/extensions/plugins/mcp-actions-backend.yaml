@@ -52,9 +52,9 @@ spec:
 
      - **Client Integration**: Connect any compatible MCP client to RHDH to interact with the MCP tools
      - **Protocol support**: Supports both SSE and Streamable protocols for MCP clients
-     - **Integrations with the Software Catalog**: The `Software Catalog MCP Extras` plugin can be deployed on this MCP server to provide Red Hat–specific catalog tools
+     - **Integrations with the Software Catalog**: RHDH 2.2 and later use the MCP actions registered by the Catalog backend.
      - **Integrations with Techdocs**: The `Techdocs MCP Extras` plugin can be deployed on this MCP server to provide Red Hat–specific documentation tools
-     - **Integrations with Scaffolder**: The `Scaffolder MCP Extras` plugin can be deployed on this MCP server to provide Red Hat–specific scaffolder tools
+     - **Integrations with Scaffolder**: RHDH 2.2 and later use the MCP actions registered by the Scaffolder backend.
 
 
      ## Support
@@ -66,9 +66,7 @@ spec:
 
 
  packages: # link to the name used in the associated package documents in ../packages
-   - rhdh-bsp-software-ctlg-mcp-extras
    - rhdh-bsp-techdocs-mcp-extras
-   - rhdh-bsp-scaffolder-mcp-extras
    - backstage-plugin-mcp-actions-backend
 
  installation: |
@@ -90,11 +88,17 @@ spec:
          enabled: true
      ```
 
-     If you also wish to install the Red Hat MCP Extras plugins, consult the installation instructions for the `Software Catalog MCP Extras`, `Techdocs MCP Extras`, or `Scaffolder MCP Extras` plugins.
+     For Red Hat MCP Extras, see the installation instructions on their individual Marketplace listings.
 
      ## RHDH Configuration
 
      ### Complete Configuration Reference
+
+     On RHDH 2.2 and later, add `catalog`, `kubernetes`, and `scaffolder` to
+     `backend.actions.pluginSources` to expose actions from those backends.
+     For the Kubernetes actions, enable and configure the Kubernetes backend.
+     Use the Catalog actions to look up template metadata by querying entities of
+     kind `Template`.
 
     
      Configure a static token for the MCP server in your App Config, where `<MCP_TOKEN>` is some value specified by you:

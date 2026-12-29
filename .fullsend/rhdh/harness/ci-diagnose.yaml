@@ -21,8 +21,8 @@
 # only on issue/PR/comment/label events (see ADR 0033 + ghaevent.go) — or
 # (b) a maintainer commenting `/fs-diagnose` directly on the PR.
 agent: rhdh/agents/ci-diagnose.md
-model: claude-opus-4-6
-image: ghcr.io/redhat-developer/rhdh-fullsend-code:latest
+model: opus
+image: ghcr.io/redhat-developer/rhdh-fullsend-code:0.57.1
 policy: rhdh/policies/ci-diagnose.yaml
 
 # The SSRF pre-tool hook resolves DNS itself before allowing an outbound
@@ -33,7 +33,7 @@ policy: rhdh/policies/ci-diagnose.yaml
 # Mirror every host in policies/ci-diagnose.yaml's prow_artifacts block.
 security:
   sandbox_hooks:
-    ssrf_egress_allowlist: "storage.googleapis.com:443,prow.ci.openshift.org:443,gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com:443"
+    ssrf_egress_allowlist: "storage.googleapis.com:443,prow.ci.openshift.org:443,gcs.ci.openshift.org:443"
 
 role: review
 slug: fullsend-ai-review

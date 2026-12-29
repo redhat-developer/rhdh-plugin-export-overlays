@@ -12,7 +12,7 @@ metadata:
     extensions.backstage.io/pre-installed: 'true' # this means the plugin yaml is preinstalled, not the plugin itself, all other plugins are marked as 'custom'
   links:
     - title: readme
-      url: https://github.com/backstage/community-plugins/blob/main/workspaces/scaffolder-backend-module-servicenow/plugins/scaffolder-backend-module-servicenow/README.md
+      url: https://github.com/backstage/community-plugins/blob/main/workspaces/scaffolder/plugins/scaffolder-backend-module-servicenow/README.md
     - title: Homepage
       url: https://red.ht/rhdh
     - title: Issues
@@ -20,7 +20,7 @@ metadata:
     - title: Documentation for Red Hat Developer Hub
       url: https://docs.redhat.com/en/documentation/red_hat_developer_hub/latest/html/configuring_dynamic_plugins/con-servicenow-custom-actions_assembly-managing-labels-annotations-topology
     - title: Source Code
-      url: https://github.com/backstage/community-plugins/tree/main/workspaces/scaffolder-backend-module-servicenow
+      url: https://github.com/backstage/community-plugins/tree/main/workspaces/scaffolder/plugins/scaffolder-backend-module-servicenow
   tags: 
     - scaffolder
 

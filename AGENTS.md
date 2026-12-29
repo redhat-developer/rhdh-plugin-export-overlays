@@ -68,7 +68,7 @@ On a PR, comment:
 - `/override-backstage` — Override workspace Backstage compatibility version (creates `backstage.json` and rewrites metadata OCI tags)
 - `/update-versions` — Copy `versions.json` from the PR base branch onto the PR branch (release-line alignment)
 - `/update-commit` — Re-run automatic plugin repo ref discovery for the single touched workspace and update the PR
-- `/test` or `/test e2e-tests` — Run e2e tests. Only relevant for PRs that modify workspaces containing an `e2e-tests/` directory (e.g., the `backstage` workspace)
+- `/test <prow-job>` — Run one of the OpenShift CI e2e presubmits, named exactly: `e2e-ocp-helm`, `e2e-ocp-helm-nightly-pr-scoped`, `e2e-ocp-helm-nightly`, or the `e2e-ocp-operator*` equivalents. A bare `/test` does nothing here — no e2e job is queued on a PR until it is named. The `*-nightly-pr-scoped` variants set `E2E_NIGHTLY_MODE=true` and still derive the changed workspaces from the diff, which is what you want when the PR touches metadata rather than plugin code. Only relevant for PRs that modify workspaces containing an `e2e-tests/` directory (e.g., the `backstage` workspace)
 
 ### Important Workflows (`.github/workflows/`)
 
@@ -77,9 +77,10 @@ On a PR, comment:
 | `update-plugins-repo-refs.yaml` | Daily + manual | Auto-generates PRs for plugin version updates |
 | `publish-workspace-plugins.yaml` | Push to `main` / release branches | Publishes final OCI images, then smoke tests each workspace it just published against its new `bs_*` tag |
 | `pr-actions.yaml` | PR comments | Handles `/publish`, `/smoketest`, `/override-backstage`, `/update-versions`, and `/update-commit` commands |
-| `run-workspace-smoke-tests.yaml` | `workflow_call`, from `workspace-tests.yaml` | Verifies plugins load in an RHDH container. Runs on the PR's `pr_*` images, NOT on what was published — the published tag is covered by `publish-workspace-plugins.yaml` and the nightly sweep |
+| `run-workspace-smoke-tests.yaml` | `workflow_call`, from `pr-actions.yaml` (synchronous) or `workspace-tests.yaml` (manual dispatch) | Verifies plugins load in an RHDH container. Runs on the PR's `pr_*` images, NOT on what was published — the published tag is covered by `publish-workspace-plugins.yaml` and the nightly sweep |
 | `community-plugin-sweep.yaml` | Nightly per tier + manual | Load-tests every published package with the Docker-free `smoke-tests-native/` harness — one `spec.support` tier per nightly cron, largest tier first; the workflow's own `SUPPORT` block is the mapping |
-| `catalog-index-sanity.yaml` | Daily + manual | Installs and boots every package the published plugin-catalog-index declares (same harness, catalog-index mode) |
+| `catalog-index-sanity.yaml` | Daily (main + `RELEASE_BRANCHES`) + manual | Installs and boots every package the published plugin-catalog-index declares (same harness, catalog-index mode), one index per maintained release line |
+| `release-plugin-sanity.yaml` | Daily (main + `RELEASE_BRANCHES`) + `/sanity <chart>` on the `release-sanity` issue | Boots the real RHDH image of a CI chart with every catalog index and community plugin, and fails when one does not load, or when two share an install directory even with every plugin loaded; then loads each community frontend package in the app in headless Chromium and fails when one throws (`yarn release-sanity`) |
 | `check-backstage-compatibility.yaml` | Push + PRs | Gates release branch creation on compatibility |
 | `sync-user-guide-to-wiki.yaml` | Weekly + manual | Syncs `user-guide/` to GitHub Wiki with placeholder injection |
 
@@ -329,19 +330,21 @@ Plugin metadata at `workspaces/*/metadata/*.yaml` is actively consumed during de
 | Mode | Detection | Plugin Packages | Config Injection |
 |------|-----------|----------------|-----------------|
 | **PR check** | `GIT_PR_NUMBER` set | PR-built OCI images (`pr_{number}__{version}`) | Yes — metadata `appConfigExamples` injected |
-| **Nightly** | `E2E_NIGHTLY_MODE=true` | Released OCI refs from `spec.dynamicArtifact` | No — uses whatever config is in the file |
-| **Local dev** | Neither set | Local paths as-is (bundled in container) | Yes — metadata `appConfigExamples` injected |
+| **Nightly** | `E2E_NIGHTLY_MODE=true` | `{{inherit}}` for `default.packages.yaml` packages, else `spec.dynamicArtifact` | Only for plugins outside `default.packages.yaml` |
+| **Local dev** | Neither set | Metadata `spec.dynamicArtifact` (wrapper → its local `dist` path) | Yes — metadata `appConfigExamples` injected |
 
 Priority: `GIT_PR_NUMBER` (forces PR mode) > `E2E_NIGHTLY_MODE` > `JOB_NAME` containing `periodic-`
+
+**The `package` field in a hand-written `dynamic-plugins.yaml` is a hint, not a pin.** Every entry is matched by image name against `metadata/*.yaml` in the same workspace, and a match replaces the entry with the metadata's `spec.dynamicArtifact` (or the PR image, or `{{inherit}}`). The tag you write is honoured only when no metadata file matches the image name, so in `tests/config/*.yaml` a stale tag and a fresh one deploy the same artifact. That is normal — many workspace E2E configs carry a tag that differs from metadata — so **do not open a PR to bump them**; nothing changes. The same rewrite is why `ref://` is not an option for a plugin outside `default.packages.yaml`: there is no `includes` entry for the installer to resolve.
 
 **PR mode** requires:
 - `GIT_PR_NUMBER` set (CI exports it automatically; locally: `export GIT_PR_NUMBER=1845`)
 - OCI images published via `/publish` PR comment before running tests
 - `source.json` and `plugins-list.yaml` in the workspace root (used to fetch plugin versions from the source repo and build OCI URLs like `oci://ghcr.io/.../plugin-name:pr_1845__1.2.3`)
 
-**Without `GIT_PR_NUMBER` (local dev):** Plugins use local paths (`./dynamic-plugins/dist/...`) bundled inside the RHDH container image. Metadata configs are still injected from `spec.appConfigExamples`. This is the default mode for `yarn test` from a workspace.
+**Without `GIT_PR_NUMBER` (local dev):** packaging falls through to metadata — wrapper plugins resolve to their `./dynamic-plugins/dist/...` path bundled inside the RHDH container image, and OCI plugins resolve to their published `spec.dynamicArtifact`. Metadata configs are still injected from `spec.appConfigExamples`. This is the default mode for `yarn test` from a workspace.
 
-**Nightly mode** uses released OCI refs directly from each plugin's `spec.dynamicArtifact` in metadata (e.g., `oci://ghcr.io/.../plugin:bs_1.45.3__1.13.0`). No config injection — plugins use their baked-in defaults. Enabled via `E2E_NIGHTLY_MODE=true` or when `JOB_NAME` contains `periodic-`.
+**Nightly mode** resolves entries through metadata as well: packages in `default.packages.yaml` become `oci://{registry}/{plugin}:{{inherit}}`, so RHDH takes both the tag and the configuration from its built-in defaults, while everything else uses `spec.dynamicArtifact` as-is and still gets `appConfigExamples` injected. Enabled via `E2E_NIGHTLY_MODE=true` or when `JOB_NAME` contains `periodic-`.
 
 When no `dynamic-plugins.yaml` exists, ALL metadata files are read to auto-generate the complete plugin configuration. This is the recommended approach — most workspaces don't need a `dynamic-plugins.yaml`.
 
@@ -353,7 +356,9 @@ All files in `tests/config/` are **optional** — only create them when you need
 - `rhdh-secrets.yaml` — Kubernetes Secret manifest for injecting env vars into RHDH
 - `dynamic-plugins.yaml` — Plugin overrides (usually NOT needed — auto-generated from metadata)
 - `value_file.yaml` — Helm chart value overrides
-- `subscription.yaml` — Operator subscription overrides
+- `subscription.yaml` — Operator `Backstage` CR overrides (not an OLM Subscription)
+
+Helm reads `value_file.yaml`; the operator reads `subscription.yaml` (a `Backstage` CR, not an OLM Subscription). Put shared application settings in `app-config-rhdh.yaml`. The failure-analysis skill's [Installation Methods](.fullsend/skills/e2e-failure-analysis/reference/workspace-analysis.md#installation-methods) section covers operator-specific diagnosis: which diagnostics are captured, flavour/workload/ConfigMap checks, and config-array merging.
 
 **Environment variables in RHDH config:** To use an env var in `app-config-rhdh.yaml`, it must first be defined in `rhdh-secrets.yaml`. The flow is:
 
@@ -465,12 +470,12 @@ CI=false GIT_PR_NUMBER=1845 ./run-e2e.sh --secrets -w tech-radar
 
 ### CI behavior for local runs
 
-The current checkout and `e2e-test-utils` 2.2.1 have these local-run caveats:
+The current checkout has these local-run caveats:
 
 - The root runner sets an unset or empty `CI` to `"true"`. Use `CI=true` for automatic namespace cleanup or `CI=false` to retain deployments for debugging.
 - `CI=false` is a nonempty string. It still enables `forbidOnly` and ignores `RHDH_SKIP_PLUGIN_METADATA_INJECTION=true`; it does not fully disable CI behavior.
 - In `backstage`, GitHub-discovery and TechDocs projects use one retry with either string and zero with `CI` unset. GitLab scaffolder resource cleanup defaults to enabled only for `CI=true`; override it independently with `GITLAB_SCAFFOLDER_CLEANUP=true` or `false`.
-- For nightly reproduction with `CI=false`, also set `E2E_NIGHTLY_MODE=true` and `RELEASE_BRANCH_NAME=main` (or the target release branch). The shared metadata resolver still requires the branch despite the shell preflight accepting its absence.
+- For local nightly reproduction, set `E2E_NIGHTLY_MODE=true`. The root runner defaults `RELEASE_BRANCH_NAME` to `main` and `RHDH_VERSION` to `next`; when reproducing another release, set both explicitly (for example `RELEASE_BRANCH_NAME=release-2.1 RHDH_VERSION=2.1`). Set the branch explicitly for direct workspace runs with a nonempty `CI`, or when reproducing a Prow job locally.
 - Set `CI` in the launching shell, not workspace `.env` files: those load after Playwright configuration evaluation and can make configuration and cleanup use different values.
 
 Direct workspace runs normally need no `CI` setting. The workspace example uses `unset CI` once to clear any inherited value for subsequent commands in that shell. For a single command without changing the shell's environment, use `env -u CI yarn test:secrets --headed` from the workspace directory instead.
@@ -490,13 +495,14 @@ oc delete project <namespace>
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `RHDH_VERSION` | RHDH version to deploy; the root runner sets it, and workspace configuration may override it | Entry-point/config dependent |
+| `RHDH_VERSION` | RHDH version to deploy; workspace configuration may override it | `next` in root runner |
 | `INSTALLATION_METHOD` | `"helm"` or `"operator"` | `"helm"` |
 | `GIT_PR_NUMBER` | PR number — enables PR mode with PR-built OCI images | - |
 | `E2E_NIGHTLY_MODE` | `"true"` or `"1"` — enables nightly mode with released OCI refs | - |
-| `RELEASE_BRANCH_NAME` | Branch for nightly default-package resolution; required when `CI` is nonempty, including `"false"` | `main` only when `CI` is unset or empty |
+| `RELEASE_BRANCH_NAME` | Branch for nightly default-package resolution | `main` in local root runs; supplied by Prow jobs |
 | `JOB_NAME` | CI job name; `periodic-` prefix triggers nightly mode | - |
 | `SKIP_KEYCLOAK_DEPLOYMENT` | Skip Keycloak in global setup | - |
+| `SKIP_OPERATOR_INSTALLATION` | Reuse an installed operator when `INSTALLATION_METHOD=operator` | Unset (install operator) |
 | `CI` | See [CI behavior for local runs](#ci-behavior-for-local-runs) for cleanup and focused-test behavior | `true` in root runner |
 | `E2E_TEST_UTILS_PATH` | Local e2e-test-utils build path (takes precedence over version) | - |
 | `E2E_TEST_UTILS_VERSION` | Pin e2e-test-utils npm version | `latest` (nightly) |
@@ -507,15 +513,19 @@ oc delete project <namespace>
 | Job | When | Workspaces | OCI Images |
 |-----|------|-----------|------------|
 | PR check (`e2e-ocp-helm`) | PR with e2e changes | Changed workspace only | PR-built (`pr_` tags) |
-| Nightly (`e2e-ocp-helm-nightly`) | Daily cron / manual | All workspaces | Released (metadata refs) |
+| PR check (`e2e-ocp-operator`) | PR with e2e changes (operator lane) | Changed workspace only | PR-built (`pr_` tags) |
+| Nightly (`e2e-ocp-helm-nightly`) | Mon/Wed/Fri on `main`; weekdays on release branches; manual | All workspaces | Released (metadata refs) |
+| Nightly (`e2e-ocp-operator-nightly`) | Tue/Thu on `main`; weekdays on release branches where enabled; manual | All workspaces | Released (metadata refs) |
 
-Trigger nightly manually: comment `/test e2e-ocp-helm-nightly` on a PR.
+Trigger nightly manually: comment `/test e2e-ocp-helm-nightly` (or `/test e2e-ocp-operator-nightly`) on a PR.
+
+Operator jobs are enabled in OpenShift CI on `main` and `release-2.1`. Diagnose the installation method from the build log, not the job name alone.
 
 ### Failure Analysis
 
 A Claude Code skill is available at `.claude/skills/` for investigating E2E failures:
 
-- **`e2e-failure-analysis`** — structured workflow: artifact download, diagnostics, grouping by error signature, trace correlation (including the Playwright trace CLI), cluster log search, and config comparison
+- **`e2e-failure-analysis`** — structured workflow: artifact download, diagnostics, grouping by error signature, trace correlation (including the Playwright trace CLI), cluster log search, and config comparison. Its architecture reference covers Helm and operator configuration differences.
 
 ## E2E Nightly Fix Conventions
 
@@ -530,9 +540,18 @@ When fixing E2E test failures from `[fullsend] E2E:` issues:
 - Repository config (`CLAUDE.md`, `CODEOWNERS`, `.fullsend/`)
 
 ### Skipping tests (product_bug classification)
-When the issue says `fix_category: product_bug`, add `test.skip` instead
-of fixing the test:
+When the issue says `fix_category: product_bug`, add a skip scoped to the lane
+where the bug occurs instead of fixing the test. The CI step sets
+`E2E_NIGHTLY_MODE=true` for both Helm and operator nightlies, so a bare nightly
+skip silently drops the other lane's coverage:
 
+    # Operator-only defect
+    test.skip(process.env.INSTALLATION_METHOD === "operator", "<root cause summary>");
+
+    # Helm-only defect
+    test.skip(process.env.INSTALLATION_METHOD !== "operator", "<root cause summary>");
+
+    # Affects both lanes
     test.skip(!!process.env.E2E_NIGHTLY_MODE, "<root cause summary>");
 
 ### Verification

@@ -12,16 +12,16 @@ metadata:
   tags: 
     - scaffolder
   links:
-    - url: https://github.com/RoadieHQ/roadie-backstage-plugins/blob/main/plugins/scaffolder-actions/scaffolder-backend-module-http-request/README.md
-      title: readme  
+    - url: https://github.com/backstage/community-plugins/blob/main/workspaces/scaffolder/plugins/scaffolder-backend-module-http-request/README.md
+      title: readme
     - title: Homepage
       url: https://red.ht/rhdh
     - title: Issues
-      url: https://github.com/RoadieHQ/roadie-backstage-plugins/issues
+      url: https://github.com/backstage/community-plugins/issues
     - title: Documentation for Red Hat Developer Hub
       url: https://docs.redhat.com/en/documentation/red_hat_developer_hub
     - title: Source Code
-      url: https://github.com/RoadieHQ/roadie-backstage-plugins/blob/main/plugins/scaffolder-actions/scaffolder-backend-module-http-request/
+      url: https://github.com/backstage/community-plugins/tree/main/workspaces/scaffolder/plugins/scaffolder-backend-module-http-request
     - title: Red Hat Developer Hub Life Cycle Support Policy
       url: https://access.redhat.com/support/policy/updates/developerhub
 spec:
@@ -44,6 +44,8 @@ spec:
   description: |
     An action to fire an arbitrary HTTP request. Use the response in your scaffolder templates. This contains one action: `http:backstage:request`.
 
+    `@backstage-community/plugin-scaffolder-backend-module-http-request` replaces `@roadiehq/scaffolder-backend-module-http-request`. The action ID and template inputs are unchanged, so existing templates do not need edits. Remove the Roadie package when you enable this one.
+
     The `http:backstage:request` action allows the task to call any of the backstage APIs available to the user that triggers it. 
     The action takes care of passing the authentication token of the user to the task execution so that the action can perform actions 
     on behalf of the user that triggers it.
@@ -60,6 +62,6 @@ spec:
     for further details regarding the configuration required.
 
   packages:
-    - roadiehq-scaffolder-backend-module-http-request
+    - backstage-community-plugin-scaffolder-backend-module-http-request
 
 

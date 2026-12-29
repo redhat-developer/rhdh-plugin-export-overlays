@@ -184,7 +184,7 @@ export class ExtensionsPage {
     await this.resetSupportTypeFilter(supportType);
   }
 
-  async verifyKeyValueRowElements(rowTitle: string, rowValue: string) {
+  async verifyKeyValueRowElements(rowTitle: string | RegExp, rowValue: string) {
     const rowLocator = this.page.locator(".v5-MuiTableRow-root");
     await expect(rowLocator.filter({ hasText: rowTitle })).toContainText(
       rowValue,

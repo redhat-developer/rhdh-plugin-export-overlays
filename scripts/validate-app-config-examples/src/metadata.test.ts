@@ -14,6 +14,7 @@ import {
   examplesWithContent,
   evaluateDocument,
   isEmptyContent,
+  dynamicArtifactRef,
   isMetadataPath,
   packageCoordinates,
 } from "./metadata.ts";
@@ -85,6 +86,56 @@ describe("evaluateDocument", () => {
     );
     expect(result.status).toBe("FAIL");
     expect(result.detail).toBe("appConfigExamples[0] must be a mapping");
+  });
+
+  it("fails an example that still wires legacy Scalprum dynamicRoutes", () => {
+    const result = evaluateDocument(
+      `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: Default\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage.plugin-auth:\n              dynamicRoutes:\n                - path: /oauth2/*\n                  importName: Router\n`,
+    );
+    expect(result.status).toBe("FAIL");
+    expect(result.detail).toContain(
+      "still wires legacy Scalprum backstage.plugin-auth.dynamicRoutes",
+    );
+    expect(result.detail).toContain("spec.appConfigNotRequired: true");
+  });
+
+  it("permits legacy routes on Scalprum releases without disabling other structural checks", () => {
+    const legacy = `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: Default\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage.plugin-thing:\n              dynamicRoutes:\n                - path: /thing\n`;
+    expect(evaluateDocument(legacy).status).toBe("FAIL");
+    expect(evaluateDocument(legacy, { allowLegacyScalprum: true }).status).toBe("PASS");
+    expect(
+      evaluateDocument(`${PACKAGE_HEAD}spec:\n  appConfigExamples: []\n`, {
+        allowLegacyScalprum: true,
+      }).status,
+    ).toBe("FAIL");
+  });
+
+  it("fails an example that still wires legacy Scalprum mountPoints, not just dynamicRoutes", () => {
+    const result = evaluateDocument(
+      `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: Default\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage-community.plugin-announcements:\n              mountPoints:\n                - mountPoint: home.page/cards\n                  importName: AnnouncementsCard\n`,
+    );
+    expect(result.status).toBe("FAIL");
+    expect(result.detail).toContain("still wires legacy Scalprum");
+    expect(result.detail).toContain("mountPoints");
+  });
+
+  it("checks every example, not only the first one", () => {
+    const result = evaluateDocument(
+      `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: First\n      content:\n        app:\n          x: 1\n    - title: Second\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage.plugin-thing:\n              dynamicRoutes:\n                - path: /thing\n`,
+    );
+    expect(result.status).toBe("FAIL");
+    expect(result.detail).toContain("appConfigExamples[1]");
+  });
+
+  it("still passes the dynamicPlugins.frontend keys that carry working config", () => {
+    // themes, entityTabs, translationResources and analyticsApiExtensions are
+    // not legacy route wiring, so the Scalprum rule must not reject them.
+    for (const key of ["themes", "entityTabs", "translationResources", "analyticsApiExtensions"]) {
+      const result = evaluateDocument(
+        `${PACKAGE_HEAD}spec:\n  appConfigExamples:\n    - title: Default\n      content:\n        dynamicPlugins:\n          frontend:\n            backstage.plugin-thing:\n              ${key}:\n                - importName: Thing\n`,
+      );
+      expect(result.status, `expected ${key} to pass`).toBe("PASS");
+    }
   });
 
   it("fails a missing spec", () => {
@@ -219,5 +270,26 @@ describe("examplesWithContent edge cases", () => {
     expect(examplesWithContent(undefined)).toEqual([]);
     const { doc } = evaluateDocument(`${PACKAGE_HEAD}spec: nope\n`);
     expect(examplesWithContent(doc)).toEqual([]);
+  });
+});
+
+const doc = (spec: Record<string, unknown>, kind = "Package") => ({ kind, spec });
+
+describe("dynamicArtifactRef", () => {
+  it("returns a Package's oci:// ref, selector included", () => {
+    expect(dynamicArtifactRef(doc({ dynamicArtifact: "oci://quay.io/o/a:1!a" }))).toBe(
+      "oci://quay.io/o/a:1!a",
+    );
+  });
+
+  it("ignores in-image packages, non-Packages and absent refs", () => {
+    expect(
+      dynamicArtifactRef(doc({ dynamicArtifact: "./dynamic-plugins/dist/a" })),
+    ).toBeUndefined();
+    expect(
+      dynamicArtifactRef(doc({ dynamicArtifact: "oci://quay.io/o/a:1" }, "Plugin")),
+    ).toBeUndefined();
+    expect(dynamicArtifactRef(doc({}))).toBeUndefined();
+    expect(dynamicArtifactRef(undefined)).toBeUndefined();
   });
 });

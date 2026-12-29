@@ -50,7 +50,7 @@ export class ImageRegistry {
 
   static async getScanCell(page: Page) {
     const locator = page
-      .getByRole("cell")
+      .getByRole("gridcell")
       .filter({ hasText: this.securityScanRegex() });
     await locator.first().waitFor();
     return locator.first();

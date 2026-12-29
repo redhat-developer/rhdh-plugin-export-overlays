@@ -135,30 +135,30 @@ Plugin testing can be performed automatically via CI workflows or manually in yo
 The repository includes an automated smoke testing workflow that verifies plugins load correctly in RHDH.
 
 **Prerequisites:**
-- PR must touch exactly one workspace
+- The PR must resolve to one workspace: it touches exactly one workspace, or its head branch matches `workspaces/release-*__<name>`.
 - At least one published plugin in the workspace must have runnable metadata in `workspaces/<modified_workspace>/metadata/`
+- The PR includes changes other than metadata; smoke tests are skipped when only metadata files were modified
 - Published plugins without runnable metadata are skipped individually
 
 **Triggering smoke tests:**
-- After `/publish`: Smoke tests run automatically upon successful publish completion
+- After `/publish`: A successful publish starts the smoke workflow as a synchronous downstream job in the same workflow run, and the job needs the exports from that run.
 - Manual testing: Use one of these comments on the PR to rerun smoke tests using the latest published artifacts:
-  - `/smoketest` (default image derived from PR target branch)
+  - `/smoketest` (uses `:next` for PRs targeting `main` and `:next-X.Y` for PRs targeting `release-X.Y`)
   - `/smoketest <tag>` (uses `quay.io/rhdh-community/rhdh:<tag>`)
-    - Allowed tags: `pr-4907`, `pr-4929-90eff067`, `next`, `next-1.10-244a2755`, `next-8a0d43e7`
-  - A previous successful `/publish` run is required
+  - A previous successful `/publish` run with a published-exports artifact is required
 
 **Smoke testing workflow steps:**
-1. **Resolve metadata**: Retrieves published OCI references and PR metadata from the `published-exports` artifact
-2. **Prepare test config**: Generates `dynamic-plugins.test.yaml` from any runnable plugin metadata it finds (each plugin's `spec.appConfigExamples[0].content` is placed under `pluginConfig`) and copies other configuration files - base (`smoke-tests/app-config.yaml` and workspace-specific `app-config.test.yaml` app-config and `test.env`). Published plugins without runnable metadata are skipped; if none are runnable, smoke tests are skipped. Each generated `package` line uses `oci://…/image:<tag>` only (no `!package-id` suffix). If a published export tag still includes a legacy `!<plugin reference>` suffix matching the normalized `spec.packageName` (scope stripped, `/` → `-`), the workflow removes that suffix before writing the file.
+1. **Resolve exports**: Retrieves published OCI references from the `published-exports` artifact.
+2. **Prepare test config**: Generates `dynamic-plugins.test.yaml` from any runnable plugin metadata it finds (each plugin's `spec.appConfigExamples[0].content` is placed under `pluginConfig`) and copies the base `smoke-tests/app-config.yaml` and any workspace-specific `app-config.test.yaml` or `test.env`. Published plugins without runnable metadata are skipped; if none are runnable, smoke tests are skipped. Each generated `package` line uses `oci://…/image:<tag>` only (no `!package-id` suffix). If a published export tag still includes a legacy `!<plugin reference>` suffix matching the normalized `spec.packageName` (leading `@` removed, `/` replaced with `-`), the workflow removes that suffix before writing the file.
 3. **Run smoke tests**: Starts RHDH container with layered configuration, installs dynamic plugins from OCI artifacts, and verifies each plugin included in the generated config loads successfully
-4. **Report results**: Posts test status as a commit status check and PR comment with pass/fail results and links to the workflow run
+4. **Report results & E2E trigger**: Posts test status as a commit status check and PR comment with pass/fail results and links to the workflow run. If the smoke run passes or is skipped as a non-failure — a metadata-only change, no runnable plugin metadata, or a missing `smoke-tests/test.env` — and the workspace contains an `e2e-tests/` directory, automatically triggers `/test e2e-ocp-helm`. A failed, cancelled or timed-out run, and a failure while preparing the smoke config, request nothing.
 
 **Environment Variables in Smoke Tests:**
-If your plugin configuration (in `metadata/*.yaml`) uses environment variables (e.g., `${API_TOKEN}`), you must provide them in a `test.env` file located at `workspaces/<workspace>/smoke-tests/test.env`.
-- If the `test.env` file is missing but required, smoke tests are skipped.
-- If the `test.env` file exists but is missing variables, the workflow fails.
+If the metadata example's `dynamicPlugins` configuration uses environment variables (e.g., `${API_TOKEN}`), provide them in `workspaces/<workspace>/smoke-tests/test.env`.
+- If the `test.env` file is missing or empty when required, smoke tests are skipped.
+- If the file is nonempty but missing a required variable, config preparation fails.
 
-- **Results** are reported via PR comment and in the status check. The complete container logs are also available, in the `smoke-tests/run` step.
+**Results:** A green `smoketest` status can mean the tests were skipped. Use the PR comment and linked Actions run to confirm the outcome. See [Run PR workspace smoke tests](./user-guide/01-getting-started.md#run-pr-workspace-smoke-tests) for accepted image tags, what the checks verify, and where to find failure details.
 
 #### Overriding Backstage Compatibility
 
@@ -181,13 +181,22 @@ This creates `backstage.json` with the target version and updates all metadata O
 - If the plugin works with RHDH (either via automatic or manual testing), **change the label** to `tested`
 - Once the PR is merged, the final OCI artifact will be published with the tag: `bs_<backstage_version>__<plugin_version>`
 
-## Local E2E release branch
+## Local E2E runs
 
 The runner defaults to Helm with `RHDH_VERSION=next`. Set `INSTALLATION_METHOD`
 or `RHDH_VERSION` explicitly to override these defaults.
 
+After cluster login and [secret setup](./user-guide/09-managing-e2e-secrets.md#running-tests-with-secrets), run an operator workspace and retain its deployment with:
+
+```bash
+CI=false INSTALLATION_METHOD=operator E2E_NIGHTLY_MODE=true \
+  ./run-e2e.sh --secrets -w quickstart
+```
+
 `run-e2e.sh` defaults `RELEASE_BRANCH_NAME` to `main` for local runs, including
-nightly runs with `CI=false`. Set it explicitly to test another release branch.
+nightly runs with `CI=false`. Set it explicitly to test another release branch,
+together with the matching `RHDH_VERSION` (for example
+`RELEASE_BRANCH_NAME=release-2.1 RHDH_VERSION=2.1`).
 OpenShift CI runs identified by `JOB_NAME` or `PROW_JOB_ID` use the branch supplied
 by the job; the existing nightly branch check still applies there. When cutting a
 release branch, update the local default in `run-e2e.sh` to that release branch.

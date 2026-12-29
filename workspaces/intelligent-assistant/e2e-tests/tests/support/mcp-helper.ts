@@ -5,7 +5,9 @@ import {
   type Response,
 } from "@playwright/test";
 import {
+  closeSettingsPanel,
   openChatbot,
+  openSettingsPanel,
   selectDisplayMode,
   type DisplayMode,
 } from "./lightspeed-page";
@@ -16,8 +18,8 @@ export const MCP_EXTRA_SERVER_NAME = "mcp-observability-tools";
 const MCP_SERVERS_LOADING_TEXT = "Loading MCP servers...";
 
 async function openMcpSettings(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Options" }).click();
-  await page.getByRole("menuitem", { name: "MCP and Prompt Settings" }).click();
+  await openSettingsPanel(page);
+  await page.getByRole("button", { name: "MCP servers", exact: true }).click();
 }
 
 export async function getMcpServerRow(
@@ -89,7 +91,7 @@ async function ensureChatbotIsOpen(page: Page): Promise<void> {
 }
 
 export async function closeMcpSettings(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /close mcp settings/i }).click();
+  await closeSettingsPanel(page);
   await expect(getMcpSettingsTable(page)).toBeHidden();
 }
 

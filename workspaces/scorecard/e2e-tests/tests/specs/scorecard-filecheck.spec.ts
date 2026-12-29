@@ -62,6 +62,8 @@ test.describe.serial("Scorecard Filecheck Tests", () => {
       expected: "exist",
     },
     {
+      // TODO(#4930): GitLab token is expired.
+      // Unskip once a valid token is available.
       entity: "filecheck-scorecard-gitlab",
       key: "readme",
       expected: "exist",
@@ -75,6 +77,11 @@ test.describe.serial("Scorecard Filecheck Tests", () => {
 
   for (const { entity, key, expected } of filecheckCases) {
     test(`filecheck.${key} is '${expected}' for ${entity}`, async () => {
+      // This case depends on the shared GitLab token.
+      test.skip(
+        entity === "filecheck-scorecard-gitlab",
+        "GitLab token expired (#4930); unskip once a valid token is available",
+      );
       await scorecard.expectFilecheckForEntity(
         async () => {
           await catalog.go();

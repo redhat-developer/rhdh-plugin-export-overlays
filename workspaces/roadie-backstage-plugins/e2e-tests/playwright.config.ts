@@ -7,10 +7,5 @@ export default defineConfig({
       testMatch:
         /tests\/specs\/backstage-plugin-github-pull-requests\.spec\.ts/,
     },
-    {
-      name: "scaffolder-backend-module-http-request",
-      testMatch:
-        /tests\/specs\/scaffolder-backend-module-http-request\.spec\.ts/,
-    },
   ],
 });

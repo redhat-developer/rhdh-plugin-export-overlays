@@ -16,34 +16,15 @@ metadata:
   tags: []
 spec:
   packageName: '@red-hat-developer-hub/backstage-plugin-bulk-import'
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-bulk-import:bs_1.54.9__9.1.1
-  version: 9.1.1
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-bulk-import:bs_1.57.1__9.3.0
+  version: 9.3.0
   backstage:
     role: frontend-plugin
-    supportedVersions: 1.54.9
+    supportedVersions: 1.57.1
   author: Red Hat
   support: generally-available
   lifecycle: active
   partOf:
     - bulk-import
-  appConfigExamples:
-    - title: Default configuration
-      content:
-        dynamicPlugins:
-          frontend:
-            red-hat-developer-hub.backstage-plugin-bulk-import:
-              translationResources:
-                - importName: bulkImportTranslations
-                  module: Legacy
-                  ref: bulkImportTranslationRef
-              appIcons:
-                - name: bulkImportIcon
-                  module: Legacy
-                  importName: BulkImportIcon
-              dynamicRoutes:
-                - path: /bulk-import
-                  importName: BulkImportPage
-                  module: Legacy
-                  menuItem:
-                    icon: bulkImportIcon
-                    text: Bulk import
+  appConfigNotRequired: true
+  appConfigExamples: []

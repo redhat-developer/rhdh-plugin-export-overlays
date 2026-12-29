@@ -7,6 +7,15 @@ export const ORCHESTRATOR_COMPONENTS = {
     page.getByRole("link", { name: workflowName }),
   runButton: (page: Page): Locator =>
     page.getByRole("button", { name: "Run", exact: true }),
+  /**
+   * Matched on text: while a freshly deployed workflow is still being indexed
+   * the button is named "Unavailable workflow", so a role/name lookup finds
+   * nothing.
+   */
+  runSubmitButton: (page: Page): Locator =>
+    page.locator("button").filter({ hasText: /^Run$/u }),
+  workflowUnavailable: (page: Page): Locator =>
+    page.getByText(/workflow is currently down or in an error state/iu),
   breadcrumbNav: (page: Page): Locator =>
     page.getByRole("navigation", { name: /breadcrumb/i }),
   templateLink: (page: Page, name: string | RegExp): Locator =>
@@ -46,6 +55,9 @@ export const ORCHESTRATOR_COMPONENTS = {
     page.getByText(
       "An event was sent to trigger this workflow. It will appear once the run starts.",
     ),
+  /** Alert the plugin raises when its Kafka client cannot reach the broker. */
+  kafkaClientError: (page: Page): Locator =>
+    page.getByText(/Error with Kafka client with connection Options/iu),
   runningStatus: (page: Page): Locator =>
     page.getByText("Running", { exact: true }),
   /** Event-started instance without ownership — proves Run as Event produced a run id. */

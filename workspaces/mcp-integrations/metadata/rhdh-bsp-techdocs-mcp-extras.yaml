@@ -16,11 +16,11 @@ metadata:
   tags: []
 spec:
   packageName: "@red-hat-developer-hub/backstage-plugin-techdocs-mcp-extras"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-techdocs-mcp-extras:bs_1.54.9__0.2.6
-  version: 0.2.6
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/red-hat-developer-hub-backstage-plugin-techdocs-mcp-extras:bs_1.58.0__0.3.0
+  version: 0.3.0
   backstage:
     role: backend-plugin
-    supportedVersions: 1.54.9
+    supportedVersions: 1.58.0
   author: Red Hat
   support: dev-preview
   lifecycle: active
@@ -32,7 +32,7 @@ spec:
         backend:
           actions:
             pluginSources:
-              - 'kubernetes-mcp-extras'
-              - 'scaffolder-mcp-extras'
-              - 'software-catalog-mcp-extras'
+              - 'kubernetes'
+              - 'scaffolder'
+              - 'catalog'
               - 'techdocs-mcp-extras'

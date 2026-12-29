@@ -13,6 +13,10 @@ export const ROLES_PAGE_COMPONENTS = {
   getDeleteRoleButton: (page: Page, name: string): Locator =>
     page.getByTestId(`delete-role-${name}`),
 
+  /** CSV / app-config / legacy roles expose a disabled delete control. */
+  getDisabledDeleteRoleButton: (page: Page, name: string): Locator =>
+    page.getByTestId(`disable-delete-role-${name}`),
+
   getFilterInput: (page: Page): Locator => page.getByPlaceholder("Filter"),
 };
 

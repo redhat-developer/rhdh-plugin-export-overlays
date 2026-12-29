@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { APIRequestContext, APIResponse, request } from "@playwright/test";
 
+import { useClassicalTlsGroups } from "../gitlab/classical-tls.js";
 import { bindGitLabClient } from "./gitlab-client.js";
 
 /* eslint-disable @typescript-eslint/naming-convention --
@@ -69,6 +70,7 @@ export class GitLabApiHelper {
   }
 
   private static async getContext(): Promise<APIRequestContext> {
+    useClassicalTlsGroups();
     if (!this.context) {
       this.context = await request.newContext({
         ignoreHTTPSErrors: true,

@@ -15,13 +15,13 @@
 # - midstream: from container env MIDSTREAM_REPO
 
 import argparse
-import base64
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 import requests
 import yaml
@@ -29,6 +29,11 @@ import yaml
 from plugin_utils import (
     BuildReport,
     Colors,
+    REGISTRY_RETRY_ATTEMPTS,
+    REGISTRY_RETRY_DELAY_SECONDS,
+    RegistryUnreachable,
+    decode_dynamic_packages,
+    is_retryable_status,
     log_debug,
     log_info,
     log_warn,
@@ -44,8 +49,8 @@ DEFAULT_MIDSTREAM_BRANCH = "main"
 
 # Registry path constants
 QUAY_RHDH_PREFIX = "quay.io/rhdh/"
-RARC_DOMAIN = "registry.access.redhat.com"
-RARC_RHDH_PREFIX = RARC_DOMAIN + "/rhdh/"
+RHEC_DOMAIN = "registry.access.redhat.com"
+RHEC_RHDH_PREFIX = RHEC_DOMAIN + "/rhdh/"
 
 DYNAMIC_PACKAGES_ANNOTATION = "io.backstage.dynamic-packages"
 
@@ -54,24 +59,16 @@ DYNAMIC_PACKAGES_ANNOTATION = "io.backstage.dynamic-packages"
 VERSION_SUFFIX_RE = re.compile(r'^\d+\.\d+(\.\d+)?$')
 
 
-def decode_dynamic_packages(annotation: str | None) -> list | None:
-    """Decode the ``io.backstage.dynamic-packages`` annotation into its package list.
-
-    Returns the list, ``[]`` when the annotation declares nothing, or ``None`` when it
-    cannot be read. Callers act on those three differently, so they stay distinct.
-    """
-    if not annotation:
-        return []
-    try:
-        decoded = base64.b64decode("".join(annotation.split()), validate=True)
-        packages = json.loads(decoded)
-    except ValueError:
-        return None
-    return packages if isinstance(packages, list) else None
-
-
 # Matches a three-part version prefix (x.y.z), captures x.y for alias resolution
 THREE_PART_PREFIX_RE = re.compile(r'^(\d+\.\d+)\.\d+$')
+
+# Release tags only. Digest, attestation, SBOM, and git-SHA tags never match.
+QUAY_RELEASE_TAG_RE = re.compile(r'^\d+\.\d+\.\d+--\d+\.\d+\.\d+$')
+QUAY_ALIAS_TAG_RE = re.compile(r'^\d+\.\d+--\d+\.\d+\.\d+$')
+GHCR_RELEASE_TAG_RE = re.compile(r'^bs_\d+\.\d+\.\d+__\d+\.\d+\.\d+$')
+
+# One skopeo list-tags payload per image. The x.y-- alias check reads this cache.
+_SKOPEO_TAG_CACHE: dict[tuple[str, str], list[str]] = {}
 
 
 def is_downstream_quay_rhdh() -> bool:
@@ -79,9 +76,9 @@ def is_downstream_quay_rhdh() -> bool:
     return REGISTRY_BASE + "/" == QUAY_RHDH_PREFIX
 
 
-def is_downstream_rarc() -> bool:
-    """Check if the user explicitly requested registry.access.redhat.com output via the ``-r`` flag."""
-    return REGISTRY_BASE.startswith(RARC_DOMAIN)
+def is_downstream_rhec() -> bool:
+    """Check if the user explicitly requested registry.access.redhat.com output via the ``--rhec`` flag."""
+    return REGISTRY_BASE.startswith(RHEC_DOMAIN)
 
 
 def _is_quay_rhdh_ref(registry_reference: str) -> bool:
@@ -128,19 +125,96 @@ def get_query_registry_reference(registry_reference: str) -> str:
 
     Per-reference check, so it works correctly with mixed-registry plugin_builds.
     """
-    if registry_reference.startswith(RARC_RHDH_PREFIX):
-        return registry_reference.replace(RARC_RHDH_PREFIX, QUAY_RHDH_PREFIX)
+    if registry_reference.startswith(RHEC_RHDH_PREFIX):
+        return registry_reference.replace(RHEC_RHDH_PREFIX, QUAY_RHDH_PREFIX)
     return registry_reference
 
 
 def get_output_registry_reference(registry_reference: str) -> str:
-    """Reverse swap: quay.io/rhdh → r.a.r.c, but ONLY when the user requested r.a.r.c output via ``-r``.
+    """Reverse swap: quay.io/rhdh → r.a.r.c, but ONLY when the user requested r.a.r.c output via ``--rhec``.
 
     Leaves non-quay.io/rhdh refs (e.g., ghcr.io, quay.io/rhdh-community) unchanged.
     """
-    if is_downstream_rarc() and _is_quay_rhdh_ref(registry_reference):
-        return registry_reference.replace(QUAY_RHDH_PREFIX, RARC_RHDH_PREFIX)
+    if is_downstream_rhec() and _is_quay_rhdh_ref(registry_reference):
+        return registry_reference.replace(QUAY_RHDH_PREFIX, RHEC_RHDH_PREFIX)
     return registry_reference
+
+
+# quay tags carry a plugin-version suffix (2.1.1--0.3.18); r.a.r.c tags do not
+# (2.1.1, or 2.1.1-<epoch> for an immutable per-push tag).
+def rhec_base_tag(tag: str) -> str:
+    """Strip the quay plugin suffix from a tag: ``2.1.1--0.3.18`` → ``2.1.1``.
+
+    >>> rhec_base_tag("2.1.1--0.3.18")
+    '2.1.1'
+    >>> rhec_base_tag("bs_1.49.4__2.18.0")
+    'bs_1.49.4'
+    >>> rhec_base_tag("2.1.1")
+    '2.1.1'
+    """
+    for sep in ("--", "__"):
+        cut = tag.find(sep)
+        if cut > 0:
+            return tag[:cut]
+    return tag
+
+
+def rhec_newest_timestamp_tag(tags: list, base_tag: str) -> str | None:
+    """Newest ``<base>-<epoch>`` tag from a tag list, or None.
+
+    >>> rhec_newest_timestamp_tag(["2.1.1-100", "2.1.1-1797610521", "2.1.1-source"], "2.1.1")
+    '2.1.1-1797610521'
+    >>> rhec_newest_timestamp_tag(["2.1.1", "2.1.1-source"], "2.1.1") is None
+    True
+    """
+    best = None
+    best_n = -1
+    pattern = re.compile(rf"^{re.escape(base_tag)}-(\d+)$")
+    for tag in tags:
+        match = pattern.match(tag)
+        if match and int(match.group(1)) > best_n:
+            best_n = int(match.group(1))
+            best = tag
+    return best
+
+
+RHEC_INDEX_ACCEPT = (
+    "application/vnd.oci.image.index.v1+json, "
+    "application/vnd.docker.distribution.manifest.list.v2+json, "
+    "application/vnd.oci.image.manifest.v1+json, "
+    "application/vnd.docker.distribution.manifest.v2+json"
+)
+
+
+def _rhec_get(path: str, accept: str, ref: str) -> requests.Response:
+    """Anonymous GET against registry.access.redhat.com with the shared retry."""
+    return _registry_get_with_retry(
+        f"https://{RHEC_DOMAIN}{path}", ref, {"Accept": accept}, None
+    )
+
+
+def _rhec_resolve_index(repository: str, base_tag: str, ref: str):
+    """Resolve the r.a.r.c manifest index for ``base_tag``.
+
+    Tries ``<base_tag>`` first, then the newest ``<base_tag>-<epoch>`` timestamp
+    tag. Returns ``(index_json, resolved_tag, top_digest)`` or ``None`` when
+    the repository or tag does not exist on r.a.r.c. Raises
+    ``RegistryUnreachable`` on transient failures (same semantics as the
+    quay path).
+    """
+    response = _rhec_get(f"/v2/{repository}/manifests/{base_tag}", RHEC_INDEX_ACCEPT, ref)
+    if response.status_code == 404:
+        tags_response = _rhec_get(f"/v2/{repository}/tags/list", "*/*", ref)
+        if tags_response.status_code != 200:
+            return None
+        newest = rhec_newest_timestamp_tag(tags_response.json().get("tags") or [], base_tag)
+        if not newest:
+            return None
+        base_tag = newest
+        response = _rhec_get(f"/v2/{repository}/manifests/{base_tag}", RHEC_INDEX_ACCEPT, ref)
+    if response.status_code != 200:
+        return None
+    return response.json(), base_tag, response.headers.get("Docker-Content-Digest", "")
 
 
 def parse_registry_reference(registry_reference: str) -> tuple[str, str, str] | None:
@@ -191,81 +265,99 @@ def parse_registry_reference(registry_reference: str) -> tuple[str, str, str] | 
     return registry, repository, tag
 
 
+def _version_tags(registry: str, tags: list) -> list[str]:
+    """Keep release tags. Quay keeps ``x.y.z--a.b.c`` and the ``x.y--a.b.c`` alias."""
+    if registry == "ghcr.io":
+        pattern = GHCR_RELEASE_TAG_RE
+        return [tag for tag in tags if isinstance(tag, str) and pattern.match(tag)]
+    kept = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            continue
+        if QUAY_RELEASE_TAG_RE.match(tag) or QUAY_ALIAS_TAG_RE.match(tag):
+            kept.append(tag)
+    return kept
+
+
+def _skopeo_version_tags(registry: str, repository: str) -> list[str]:
+    """Return version tags for one image. A second call for the same image does not run skopeo."""
+    key = (registry, repository)
+    cached = _SKOPEO_TAG_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    command = ["skopeo", "list-tags", f"docker://{registry}/{repository}"]
+    authfile = os.environ.get("REGISTRY_AUTH_FILE")
+    if authfile:
+        command = ["skopeo", "list-tags", "--authfile", authfile, f"docker://{registry}/{repository}"]
+
+    proc = None
+    failure = "no attempt made"
+    for attempt in range(1, REGISTRY_RETRY_ATTEMPTS + 1):
+        try:
+            proc = subprocess.run(command, check=False, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            failure = str(exc)
+            proc = None
+        else:
+            if proc.returncode == 0:
+                break
+            detail = (proc.stderr or "").strip().splitlines()
+            failure = detail[0][:200] if detail else f"exit {proc.returncode}"
+        if attempt < REGISTRY_RETRY_ATTEMPTS:
+            log_warn(
+                f"skopeo list-tags failed for {registry}/{repository} "
+                f"(attempt {attempt}/{REGISTRY_RETRY_ATTEMPTS}): {failure}; "
+                f"retrying in {REGISTRY_RETRY_DELAY_SECONDS:g}s"
+            )
+            time.sleep(REGISTRY_RETRY_DELAY_SECONDS)
+    if proc is None or proc.returncode != 0:
+        # A failed list-tags must not read as "no tags": it caches empty so
+        # the fallback lookup reports no fallback, but the transient cause
+        # is logged above (retry shape matches kfuxRelease.sh, RHIDP-13856).
+        log_warn(f"skopeo list-tags failed for {registry}/{repository}: {failure}")
+        _SKOPEO_TAG_CACHE[key] = []
+        return []
+
+    try:
+        payload = json.loads(proc.stdout or "{}")
+    except json.JSONDecodeError as exc:
+        log_warn(f"skopeo list-tags returned invalid JSON for {registry}/{repository}: {exc}")
+        _SKOPEO_TAG_CACHE[key] = []
+        return []
+
+    version_tags = _version_tags(registry, payload.get("Tags") or [])
+    _SKOPEO_TAG_CACHE[key] = version_tags
+    return version_tags
+
+
 def list_tags_with_prefix(registry: str, repository: str, prefix: str, auth, headers: dict) -> list[str]:
-    """List all tags matching a prefix from the registry, filtered to clean versions, sorted ascending.
+    """List version tags with ``prefix``, sorted ascending.
 
-    Queries the Docker Registry HTTP API v2 with pagination to collect all tags,
-    then filters to only those starting with ``prefix`` whose suffix is a clean
-    version number (e.g. ``2.18.0``, ``1.5``).  This rejects Konflux/Tekton
-    build artifacts such as ``.att``, ``.sbom``, ``.sig``, ``.prefetch``, ``.git``,
-    ``.src``, ``.dockerfile``, bare SHA tags, ``on-pr-*``, ``rhdh-bsp-*``, etc.
+    One ``skopeo list-tags`` call per image returns every tag. This keeps only
+    release tags (``x.y.z--a.b.c``, the ``x.y--a.b.c`` alias, or
+    ``bs_x.y.z__a.b.c`` on ghcr) and then those that start with ``prefix``.
+    Digest, attestation, SBOM, and git-SHA tags are dropped before the sort.
+    The alias lookup reads the cached payload and does not call skopeo again.
 
-    Args:
-        registry: Registry hostname, e.g. ``"ghcr.io"`` or ``"quay.io"``.
-        repository: Image repository path, e.g. ``"rhdh/plugin-foo"``.
-        prefix: Tag prefix to match, e.g. ``"bs_1.49.4__"`` or ``"1.11--"``.
-        auth: Basic-auth tuple ``(username, password)`` or ``None``.
-        headers: Request headers dict (must include Accept and any Bearer token).
+    ``auth`` and ``headers`` are accepted for callers. Skopeo uses
+    ``REGISTRY_AUTH_FILE`` when that variable is set.
 
     Returns:
-        Tags sorted in ascending version order.  The last element is the
-        latest version.  Empty list if no matching tags are found.
-
-    Example:
-        Given these tags in the registry for ``quay.io/rhdh/plugin-foo``::
-
-            "1.11--1.5.4"           # valid
-            "1.11--1.3.0"           # valid
-            "sha256-abc123.att"     # rejected (doesn't match prefix)
-            "on-pr-abc123.prefetch" # rejected (doesn't match prefix)
-
-        With ``prefix="1.11--"``, returns::
-
-            ["1.11--1.3.0", "1.11--1.5.4"]
-
-        Given these tags for ``ghcr.io/org/repo/plugin``::
-
-            "bs_1.49.4__2.14.0"    # valid
-            "bs_1.49.4__2.18.0"    # valid
-            "sha256:d054dbee..."    # rejected (doesn't match prefix)
-
-        With ``prefix="bs_1.49.4__"``, returns::
-
-            ["bs_1.49.4__2.14.0", "bs_1.49.4__2.18.0"]
+        Tags sorted in ascending version order. The last element is the
+        latest version. Empty list if no matching tags are found.
     """
-    matched = []
-    n = 500
-    last = ""
-    while True:
-        url = f"https://{registry}/v2/{repository}/tags/list?n={n}"
-        if last:
-            url += f"&last={requests.utils.quote(last)}"
-        try:
-            resp = requests.get(url, headers=headers, auth=auth, timeout=60)
-            if resp.status_code != 200:
-                break
-            data = resp.json()
-            tags = data.get("tags") or []
-            for t in tags:
-                if t.startswith(prefix) and VERSION_SUFFIX_RE.match(t[len(prefix):]):
-                    matched.append(t)
-            if len(tags) < n:
-                break
-            last = tags[-1] if tags else ""
-            if not last:
-                break
-        except Exception as e:
-            log_debug(f"Error listing tags for {registry}/{repository}: {e}")
-            break
+    del auth, headers
+    matched = [tag for tag in _skopeo_version_tags(registry, repository) if tag.startswith(prefix)]
 
     def version_key(tag: str):
         suffix = tag[len(prefix):]
         parts = []
-        for p in suffix.split('.'):
+        for part in suffix.split('.'):
             try:
-                parts.append((0, int(p)))
+                parts.append((0, int(part)))
             except ValueError:
-                parts.append((1, p))
+                parts.append((1, part))
         return parts
 
     return sorted(matched, key=version_key)
@@ -387,6 +479,169 @@ def resolve_fallback_tag(registry_reference: str) -> dict | None:
     }
 
 
+def _registry_get_with_retry(
+    url: str, registry_reference: str, headers: dict, auth: tuple | None
+) -> requests.Response | None:
+    """GET a registry URL with the shared transient-failure retry.
+
+    Returns the response for 200 and for definitive 4xx (the caller decides
+    what a miss means). Raises ``RegistryUnreachable`` when every retry failed
+    transitively, so callers keep last-known state instead of recording a
+    false "Image not found in registry" (RHIDP-18206). Used for both the
+    manifest GET and the config-blob GET: a blob fetch that slips through as
+    ``None`` metadata would strip a known-good digest the same way.
+    """
+    last_error = "no attempt made"
+    for attempt in range(1, REGISTRY_RETRY_ATTEMPTS + 1):
+        try:
+            response = requests.get(url, headers=headers, auth=auth, timeout=30)
+        except requests.exceptions.RequestException as exc:
+            last_error = str(exc)
+        else:
+            if response.status_code == 200 or not is_retryable_status(response.status_code):
+                return response
+            last_error = f"HTTP {response.status_code}"
+        if attempt < REGISTRY_RETRY_ATTEMPTS:
+            log_warn(
+                f"Transient error fetching {registry_reference} "
+                f"(attempt {attempt}/{REGISTRY_RETRY_ATTEMPTS}): {last_error}; "
+                f"retrying in {REGISTRY_RETRY_DELAY_SECONDS:g}s"
+            )
+            time.sleep(REGISTRY_RETRY_DELAY_SECONDS)
+    raise RegistryUnreachable(
+        f"could not fetch {registry_reference} after {REGISTRY_RETRY_ATTEMPTS} attempts ({last_error})"
+    )
+
+
+def _manifest_metadata(digest: str, manifest: dict, log_ref: str, blob_fetch) -> dict:
+    """Shared manifest → metadata extraction for the quay and r.a.r.c paths.
+
+    Builds the metadata dict from a manifest body: the digest, OCI manifest
+    annotations (``io.backstage.dynamic-packages``), and — via ``blob_fetch`` —
+    ``build-date``/``vcs-ref`` labels and ``upstream``/``midstream`` env vars.
+    ``blob_fetch(config_digest)`` returns the (possibly 4xx) config-blob
+    response, retrying transient failures per caller. ``log_ref`` names the
+    artifact in warnings.
+    """
+    metadata = {'digest': digest}
+
+    manifest_annotations = manifest.get('annotations', {})
+    dynamic_packages = manifest_annotations.get(DYNAMIC_PACKAGES_ANNOTATION)
+    # Kept even when empty: dropping it here is what made an artifact that ships
+    # nothing indistinguishable downstream from one that never declared anything.
+    if dynamic_packages is not None:
+        metadata[DYNAMIC_PACKAGES_ANNOTATION] = dynamic_packages
+
+    # An artifact that ships no dynamic packages installs as a no-op, and the
+    # absence only surfaces much later. Report it here, where it is still named.
+    packages = decode_dynamic_packages(dynamic_packages)
+    if packages is None:
+        log_warn(
+            f"{log_ref} has a malformed {DYNAMIC_PACKAGES_ANNOTATION} "
+            "annotation: it is not base64-encoded JSON, so the packages it ships "
+            "cannot be determined"
+        )
+    elif not packages and DYNAMIC_PACKAGES_ANNOTATION in manifest_annotations:
+        log_warn(
+            f"{log_ref} declares an empty {DYNAMIC_PACKAGES_ANNOTATION} "
+            "annotation: the artifact ships no dynamic packages and installing it "
+            "is a no-op"
+        )
+
+    config_digest = None
+    if 'config' in manifest and 'digest' in manifest['config']:
+        config_digest = manifest['config']['digest']
+
+    if config_digest:
+        blob_response = blob_fetch(config_digest)
+
+        if blob_response.status_code == 200:
+            config = blob_response.json()
+            config_data = config.get('config', {})
+
+            labels = config_data.get('Labels', {})
+            if 'build-date' in labels:
+                metadata['build-date'] = labels['build-date']
+            if 'vcs-ref' in labels:
+                metadata['vcs-ref'] = labels['vcs-ref']
+
+            env_vars = config_data.get('Env', [])
+            for env_var in env_vars:
+                if env_var.startswith('UPSTREAM_REPO='):
+                    metadata['upstream'] = env_var.split('=', 1)[1]
+                elif env_var.startswith('MIDSTREAM_REPO='):
+                    metadata['midstream'] = env_var.split('=', 1)[1]
+
+    return metadata
+
+
+def _fetch_rhec_metadata(registry_reference: str) -> dict | None:
+    """Fetch plugin metadata from registry.access.redhat.com directly (--rhec resolution mode).
+
+    quay tags are mutable: a Konflux rebuild re-pushing a tag after its last
+    r.a.r.c promotion leaves the quay-pinned digest absent from r.a.r.c, so
+    under --rhec output the digest must be resolved from r.a.r.c itself. Resolves
+    ``<base_tag>`` (or the newest ``<base_tag>-<epoch>`` timestamp tag), picks
+    the amd64 child manifest, and reads its config labels. Returns ``None``
+    when the plugin has not been published to r.a.r.c; raises
+    ``RegistryUnreachable`` on transient failures.
+    """
+    if registry_reference.startswith(RHEC_RHDH_PREFIX):
+        repo_and_tag = registry_reference[len(RHEC_DOMAIN) + 1:]
+    else:
+        # keep the rhdh/ namespace: r.a.r.c paths are /v2/rhdh/<repo>/...
+        repo_and_tag = registry_reference[len("quay.io/"):]
+    repository, _, tag = repo_and_tag.rpartition(':')
+
+    resolved = _rhec_resolve_index(repository, rhec_base_tag(tag), registry_reference)
+    if resolved is None:
+        log_warn(
+            f"{registry_reference} is not published to {RHEC_DOMAIN}: "
+            f"no tag for {rhec_base_tag(tag)}; promote the plugin before generating a --rhec index"
+        )
+        return None
+    index, rhec_tag, top_digest = resolved
+
+    manifests = index.get('manifests') or []
+    child = next(
+        (m for m in manifests if (m.get('platform') or {}).get('architecture') == 'amd64'),
+        None,
+    )
+    if child is None and manifests:
+        child = manifests[0]
+
+    manifest_accept = 'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+
+    if child is None:
+        # Single-manifest response (no index): the body already is the manifest.
+        manifest_response = _rhec_get(
+            f"/v2/{repository}/manifests/{rhec_tag}", manifest_accept, registry_reference
+        )
+        if manifest_response.status_code != 200:
+            return None
+        digest = top_digest or 'sha256:' + hashlib.sha256(manifest_response.content).hexdigest()
+        manifest = manifest_response.json()
+    else:
+        child_digest = child['digest']
+        manifest_response = _rhec_get(
+            f"/v2/{repository}/manifests/{child_digest}", manifest_accept, registry_reference
+        )
+        if manifest_response.status_code != 200:
+            return None
+        digest = child_digest
+        manifest = manifest_response.json()
+
+    def blob_fetch(config_digest):
+        return _registry_get_with_retry(
+            f"https://{RHEC_DOMAIN}/v2/{repository}/blobs/{config_digest}",
+            registry_reference,
+            {'Accept': manifest_accept},
+            None,
+        )
+
+    return _manifest_metadata(digest, manifest, registry_reference, blob_fetch)
+
+
 def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
     """Fetch container image metadata via Docker Registry HTTP API v2.
 
@@ -425,6 +680,17 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
         None
     """
     try:
+        # Under --rhec (registry.access.redhat.com output), resolve quay.io/rhdh refs against r.a.r.c itself:
+        # quay tags are mutable and can drift past the last r.a.r.c promotion.
+        # Digest-pinned refs are content-addressed, so the generic path is fine.
+        if (
+            is_downstream_rhec()
+            and '@' not in registry_reference
+            and ':' in registry_reference
+            and registry_reference.startswith((QUAY_RHDH_PREFIX, RHEC_RHDH_PREFIX))
+        ):
+            return _fetch_rhec_metadata(registry_reference)
+
         # Swap r.a.r.c → quay.io for queries as r.a.r.c is not always accessible without authentication
         query_ref = get_query_registry_reference(registry_reference)
 
@@ -457,11 +723,16 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
         }
         headers.update(extra_headers)
 
-        # Get manifest to obtain digest
+        # Get manifest to obtain digest. A 404 means the tag is missing; a
+        # network failure or 429/5xx is transient and retried — after the
+        # retries it raises RegistryUnreachable so callers keep last-known
+        # state instead of recording a false "Image not found in registry"
+        # (RHIDP-18206: quay redirected the manifest GET to S3 and the runner
+        # could not resolve the S3 hostname for a minute).
         manifest_url = f"https://{registry}/v2/{repository}/manifests/{tag}"
-        manifest_response = requests.get(manifest_url, headers=headers, auth=auth, timeout=30)
-
+        manifest_response = _registry_get_with_retry(manifest_url, registry_reference, headers, auth)
         if manifest_response.status_code != 200:
+            # 404 (and other 4xx): the tag is not in the registry.
             return None
 
         # Get digest from Docker-Content-Digest header
@@ -471,60 +742,19 @@ def _fetch_image_metadata(registry_reference: str) -> dict[str, str] | None:
 
         manifest = manifest_response.json()
 
-        # Get config blob to extract labels
-        config_digest = None
-        if 'config' in manifest and 'digest' in manifest['config']:
-            config_digest = manifest['config']['digest']
-
-        metadata = {'digest': digest}
-
-        # Extract OCI manifest-level annotations (e.g., io.backstage.dynamic-packages)
-        manifest_annotations = manifest.get('annotations', {})
-        dynamic_packages = manifest_annotations.get(DYNAMIC_PACKAGES_ANNOTATION)
-        # Kept even when empty: dropping it here is what made an artifact that ships
-        # nothing indistinguishable downstream from one that never declared anything.
-        if dynamic_packages is not None:
-            metadata[DYNAMIC_PACKAGES_ANNOTATION] = dynamic_packages
-
-        # An artifact that ships no dynamic packages installs as a no-op, and the
-        # absence only surfaces much later. Report it here, where it is still named.
-        packages = decode_dynamic_packages(dynamic_packages)
-        if packages is None:
-            log_warn(
-                f"{registry_reference} has a malformed {DYNAMIC_PACKAGES_ANNOTATION} "
-                "annotation: it is not base64-encoded JSON, so the packages it ships "
-                "cannot be determined"
-            )
-        elif not packages and DYNAMIC_PACKAGES_ANNOTATION in manifest_annotations:
-            log_warn(
-                f"{registry_reference} declares an empty {DYNAMIC_PACKAGES_ANNOTATION} "
-                "annotation: the artifact ships no dynamic packages and installing it "
-                "is a no-op"
-            )
-
-        if config_digest:
+        def quay_blob_fetch(config_digest):
+            # Same retry and classification as the manifest GET: a transient
+            # blob failure must raise (and keep last-known state), while a
+            # definitive miss only skips the labels.
             blob_url = f"https://{registry}/v2/{repository}/blobs/{config_digest}"
-            blob_response = requests.get(blob_url, headers=headers, auth=auth, timeout=30)
+            return _registry_get_with_retry(blob_url, registry_reference, headers, auth)
 
-            if blob_response.status_code == 200:
-                config = blob_response.json()
-                config_data = config.get('config', {})
+        return _manifest_metadata(
+            digest, manifest, registry_reference, quay_blob_fetch
+        )
 
-                labels = config_data.get('Labels', {})
-                if 'build-date' in labels:
-                    metadata['build-date'] = labels['build-date']
-                if 'vcs-ref' in labels:
-                    metadata['vcs-ref'] = labels['vcs-ref']
-
-                env_vars = config_data.get('Env', [])
-                for env_var in env_vars:
-                    if env_var.startswith('UPSTREAM_REPO='):
-                        metadata['upstream'] = env_var.split('=', 1)[1]
-                    elif env_var.startswith('MIDSTREAM_REPO='):
-                        metadata['midstream'] = env_var.split('=', 1)[1]
-
-        return metadata
-
+    except RegistryUnreachable:
+        raise
     except requests.exceptions.Timeout:
         log_warn(f"Timeout getting metadata for {registry_reference}")
         return None
@@ -549,8 +779,9 @@ def get_image_metadata(registry_reference: str) -> dict | None:
             ``"quay.io/rhdh/plugin:1.11--1.6.0"``.
 
     Returns:
-        A metadata dict on success, or ``None`` if metadata could not be
-        fetched even after fallback.
+        A metadata dict on success, or ``None`` if the tag does not exist even
+        after fallback. Raises ``RegistryUnreachable`` when the registry could
+        not be reached, so callers can keep last-known state.
 
         On a **direct hit** (exact tag exists), the dict contains only the
         fields from ``_fetch_image_metadata``::
@@ -726,17 +957,75 @@ def fetch_rhdh_package_version(rhdh_branch: str | None = None) -> str | None:
     return None
 
 
+def requested_plugin_version(tag: str) -> str:
+    """Plugin version is the suffix after ``--`` (Quay) or ``__`` (ghcr)."""
+    if "--" in tag:
+        return tag.rsplit("--", 1)[1]
+    if "__" in tag:
+        return tag.rsplit("__", 1)[1]
+    return tag
+
+
+def package_versions_in_workspace(repo_root: Path, workspace: str) -> set[str]:
+    """Top-level ``version`` values under ``workspaces/<workspace>/``, skipping ``node_modules``."""
+    root = repo_root / "workspaces" / workspace
+    if not root.is_dir():
+        return set()
+    versions: set[str] = set()
+    for package_json in root.rglob("package.json"):
+        if "node_modules" in package_json.parts:
+            continue
+        try:
+            data = json.loads(package_json.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        version = data.get("version") if isinstance(data, dict) else None
+        if isinstance(version, str) and version.strip():
+            versions.add(version.strip())
+    return versions
+
+
+def split_fallback_rebuild(
+    fallbacks: list[tuple[str, str, str]] | list[tuple[str, str, str, str]],
+    repo_root: Path,
+) -> tuple[list[str], list[str], set[str]]:
+    """Split fallbacks into packages ready to rebuild and workspaces that still need a sync.
+
+    A package is ready when some ``package.json`` under its workspace already has the
+    requested plugin version. A missing workspace tree is not ready: Konflux builds
+    whatever ``package.json`` is there and would republish the older tag.
+
+    Returns ``(ready_packages, manual_packages, stale_workspaces)``.
+    """
+    ready: list[str] = []
+    manual: list[str] = []
+    stale: set[str] = set()
+    for entry in fallbacks:
+        container, want_tag = entry[0], entry[2]
+        workspace = str(entry[3]) if len(entry) >= 4 and entry[3] else ""
+        want = requested_plugin_version(want_tag)
+        if workspace and want in package_versions_in_workspace(repo_root, workspace):
+            ready.append(container)
+        else:
+            manual.append(container)
+            if workspace:
+                stale.add(workspace)
+    return ready, manual, stale
+
+
 def print_fallback_rebuild_cta(
     fallbacks: list[tuple[str, str, str]] | list[tuple[str, str, str, str]],
+    repo_root: Path | None = None,
 ) -> None:
     """Print a rebuild call-to-action for plugins that resolved to a fallback tag.
 
     Accepts 3-tuples ``(container, have, want)`` or 4-tuples with ``workspace``.
 
-    Always lists the fallback containers. Midstream-only rebuild steps (sync
-    overlays into ``rhdh-plugin-catalog``, Konflux PLRs, ``./build/ci/update-index.sh``)
-    are printed only when ``_in_midstream_repo()`` is true — those paths do not
-    exist upstream and must not be suggested from the overlays repo.
+    Always lists the fallback containers. Midstream-only rebuild steps are printed
+    only when ``_in_midstream_repo()`` is true. The sync step is limited to
+    workspaces whose ``package.json`` does not already contain the requested
+    plugin version; ``build/ci/update-index.sh`` runs ``updatePLRs.sh`` for the
+    rest. Keep this split in step with ``trigger_ready_fallback_plrs`` there.
     """
     if not fallbacks:
         return
@@ -751,45 +1040,49 @@ def print_fallback_rebuild_cta(
         f"so the catalog can stop using fallbacks:\n"
         f"  (container, have_tag, requested_tag)"
     )
-    containers: list[str] = []
-    workspaces: set[str] = set()
     for entry in fallbacks:
         container, have_tag, want_tag = entry[0], entry[1], entry[2]
-        if len(entry) >= 4 and entry[3]:
-            workspaces.add(str(entry[3]))
         print(
             f"  - {Colors.YELLOW}{container}{Colors.NORM}: "
             f"have {Colors.YELLOW}{have_tag}{Colors.NORM}  →  "
             f"need {Colors.GREEN}{want_tag}{Colors.NORM}"
         )
-        containers.append(container)
 
-    # Upstream overlays has neither sync-midstream, Konflux PLR helpers, nor
-    # build/ci/update-index.sh — stop after the fallback list.
+    # Upstream overlays has neither sync-midstream nor build/ci/update-index.sh.
     if not _in_midstream_repo():
         print()
         return
 
-    package_filter = "|".join(containers)
+    repo = repo_root or Path.cwd()
+    ready, manual, stale_workspaces = split_fallback_rebuild(fallbacks, repo)
+    if not manual:
+        print(
+            f"\n{Colors.GREEN}No midstream sync is required:{Colors.NORM} "
+            f"workspace package.json already has the requested plugin versions.\n"
+            f"update-index.sh runs the Konflux PipelineRun update for these packages.\n"
+        )
+        return
+
     # Prefer -v x.y.z --next on the next stream (matches updatePLRs.sh /
     # RELEASE_GUIDE). Catalog release branches (release-x.y, or older
     # rhdh-1.y-rhel-9) use plain -v x.y.z from that release's rhdh package.json.
-    # (-v main also works once package.json major matches the next stream.)
     rhdh_branch = rhdh_git_branch_for_midstream(current_midstream_branch())
     version = fetch_rhdh_package_version(rhdh_branch) or "<version>"
     version_args = (
         f"-v {version} --next" if rhdh_branch == DEFAULT_MIDSTREAM_BRANCH else f"-v {version}"
     )
+    # $ keeps a shorter container name from matching a longer sibling.
+    package_filter = "|".join(f"{name}$" for name in manual)
 
     step = 1
-    if workspaces:
-        ws_filter = "|".join(sorted(workspaces))
+    if stale_workspaces:
+        ws_filter = "|".join(sorted(stale_workspaces))
         print(
             f"\n\n{Colors.YELLOW}{step}) Sync midstream sources first:{Colors.NORM}\n"
             f"   Metadata already requests newer tags, but Quay images are built "
-            f"from midstream workspaces/ folders. If package.json versions are "
-            f"older, Konflux will re-publish to the old tag, so must sync before "
-            f"updating, then running PLRs:\n\n"
+            f"from midstream workspaces/ folders. package.json in these workspaces "
+            f"does not yet have the requested version, so Konflux would re-publish "
+            f"the old tag. Sync before updating, then run PLRs:\n\n"
             f"   ./build/ci/sync-midstream.sh --force-clone '{ws_filter}' --yes\n\n"
             f"   (Or: sync overlays into overlay-repo, then force-clone the "
             f"affected upstream workspace(s) listed above.)"
@@ -798,14 +1091,24 @@ def print_fallback_rebuild_cta(
 
     print(
         f"\n\n{Colors.YELLOW}{step}) Update Konflux PLRs, then run rebuilds:{Colors.NORM}\n"
-        f"   .tekton/updatePLRs.sh --trigger "
-        f"-p '{package_filter}' {version_args}"
+        f"   .tekton/updatePLRs.sh --trigger \\\n"
+        f"     -p '{package_filter}' \\\n"
+        f"     {version_args}"
     )
     step += 1
     print(
         f"\n\n{Colors.YELLOW}{step}) Re-run the catalog index update:{Colors.NORM}\n"
-        f"   ./build/ci/update-index.sh\n\n"
+        f"   ./build/ci/update-index.sh\n"
     )
+    if ready:
+        print(
+            f"\n{Colors.GREEN}These packages already have the requested version "
+            f"in the workspace, so update-index.sh updates their PipelineRuns "
+            f"without a sync:{Colors.NORM}\n"
+            f"  {'|'.join(ready)}\n"
+        )
+    else:
+        print()
 
 
 PLUGIN_BUILD_KEY_ORDER = (
@@ -908,9 +1211,18 @@ def _merge_fetched_metadata(
     return modified, registry_reference
 
 
-def _record_image_metadata_report(report: BuildReport, data: dict) -> None:
-    """Mark image-metadata-fetch pass stages and keep bootstrap oci_ref in sync."""
+def _record_image_metadata_report(
+    report: BuildReport, data: dict, unreachable: set[str] | frozenset[str] = frozenset()
+) -> None:
+    """Mark image-metadata-fetch pass stages and keep bootstrap oci_ref in sync.
+
+    Plugins in ``unreachable`` keep the fail stage the enrich loop recorded:
+    they still carry a digest (kept as last-known state), and setting a pass
+    here would overwrite "Registry unreachable" with a green stage.
+    """
     for pname, pdata in data.items():
+        if pname in unreachable:
+            continue
         digest = pdata.get("digest", "")
         if not digest:
             continue
@@ -1030,7 +1342,10 @@ def _sync_one_overlay_metadata(
     if not da.startswith("oci://"):
         return False
 
-    new_oci = f"oci://{registry_reference_digest}"
+    # Keep the !plugin-path selector: it picks the plugin inside the image.
+    plugin_path = da.partition("!")[2]
+    selector = f"!{plugin_path}" if plugin_path else ""
+    new_oci = f"oci://{registry_reference_digest}{selector}"
     fallback_version = None
     if plugin_data.get("fallback"):
         fallback_version = _version_from_registry_tag(registry_reference_tag)
@@ -1093,11 +1408,14 @@ def _enrich_plugins_in_build_file(
 ) -> tuple[bool, int, str]:
     """Fetch/apply registry metadata for every plugin in one build JSON.
 
-    Returns ``(modified, fallback_count, last_registry_reference)``.
+    Returns ``(modified, fallback_count, last_registry_reference, unreachable)``;
+    ``unreachable`` names the plugins whose fetch failed on network so their
+    report stage is not overwritten with a pass.
     """
     modified = False
     fallback_count = 0
     last_registry_reference = ""
+    unreachable: set[str] = set()
 
     for plugin_name, plugin_data in data.items():
         registry_reference = plugin_data.get("registryReference")
@@ -1107,7 +1425,23 @@ def _enrich_plugins_in_build_file(
             continue
 
         log_debug(f"\nFetching metadata for {registry_reference}")
-        metadata = get_image_metadata(registry_reference)
+        try:
+            metadata = get_image_metadata(registry_reference)
+        except RegistryUnreachable as exc:
+            # The registry could not be reached; the reference is not known to
+            # be missing. Keep the last-known fields (digest included) so the
+            # index does not cascade into not-digest-pinned / unresolved-image
+            # findings and an unnecessary plugin rebuild (RHIDP-18206).
+            log_warn(f"{registry_reference}: {exc}; keeping the last known metadata")
+            unreachable.add(plugin_name)
+            if report:
+                report.set_stage(
+                    plugin_name,
+                    "image-metadata-fetch",
+                    "fail",
+                    reason=f"Registry unreachable: {registry_reference}",
+                )
+            continue
         if not metadata:
             print(" ")
             missing_refs.append(registry_reference)
@@ -1123,6 +1457,8 @@ def _enrich_plugins_in_build_file(
                     "fail",
                     reason=f"Image not found in registry: {registry_reference}",
                 )
+            if _strip_orphan_image_fields(plugin_data):
+                modified = True
             continue
 
         before_fallbacks = len(fallbacks)
@@ -1135,7 +1471,7 @@ def _enrich_plugins_in_build_file(
             modified = True
         last_registry_reference = registry_reference
 
-    return modified, fallback_count, last_registry_reference
+    return modified, fallback_count, last_registry_reference, unreachable
 
 
 def _process_one_plugin_build_file(
@@ -1157,7 +1493,7 @@ def _process_one_plugin_build_file(
     with open(json_file, "r", encoding="utf-8") as handle:
         data = json.load(handle)
 
-    modified, fallback_count, last_registry_reference = _enrich_plugins_in_build_file(
+    modified, fallback_count, last_registry_reference, unreachable = _enrich_plugins_in_build_file(
         data, workspace, report, missing_refs, fallbacks
     )
 
@@ -1176,7 +1512,7 @@ def _process_one_plugin_build_file(
     # Metadata YAML is restored from backup each update-index run; sync every time
     # we have fresh plugin_data, not only when plugin_builds/*.json changed.
     if report:
-        _record_image_metadata_report(report, data)
+        _record_image_metadata_report(report, data, unreachable)
 
     metadata_dir = overlays_dir / "workspaces" / relative_path.parent / "metadata"
     overlays_metadata_changes = _sync_overlay_metadata_dir(metadata_dir, data, progress_label)
@@ -1195,7 +1531,7 @@ def update_plugin_build_files(
     from the Docker Registry HTTP API v2 and writes the results back into the
     JSON. Also updates the corresponding ``workspaces/*/metadata/*.yaml``
     overlay files with the resolved ``dynamicArtifact`` OCI reference
-    (including digest).
+    (including digest, and keeping any ``!plugin-path`` selector).
 
     Returns:
         A 6-tuple of ``(updated_count, error_count, missing_refs,
@@ -1247,7 +1583,7 @@ def update_plugin_build_files(
 def main():
     usage="""
 Usage: python3 generatePluginBuildInfo.py [--debug] \\
-    -r|--registry image-registry \\
+    (-r|--registry image-registry | --rhec) \\
     [-d|--overlays-dir PATH] \\
     [-b|--plugin-builds-dir PATH]
 
@@ -1288,9 +1624,14 @@ Examples:
     parser.add_argument(
         '-r', '--registry',
         type=str,
-        required=True,
+        default=None,
         metavar='BASE',
         help='Registry base (e.g., ghcr.io/redhat-developer/rhdh-plugin-export-overlays, quay.io/rhdh)',
+    )
+    parser.add_argument(
+        '--rhec',
+        action='store_true',
+        help='Alias for --registry registry.access.redhat.com/rhdh (RH Ecosystem Catalog output)',
     )
     parser.add_argument(
         '--report-file',
@@ -1306,6 +1647,12 @@ Examples:
 
     args = parser.parse_args()
     set_debug(args.debug)
+    if getattr(args, 'rhec', False):
+        args.registry = RHEC_RHDH_PREFIX.rstrip('/')
+    if not args.registry:
+        print(f"\n{Colors.RED}[ERROR] either --rhec or --registry is required{Colors.NORM}\n{usage}", file=sys.stderr)
+        sys.exit(2)
+
     REGISTRY_BASE = args.registry.rstrip('/')
 
     overlays_dir = Path(args.overlays_dir)

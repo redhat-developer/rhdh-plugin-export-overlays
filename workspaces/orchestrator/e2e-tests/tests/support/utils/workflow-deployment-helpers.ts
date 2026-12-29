@@ -10,6 +10,7 @@ import {
   resolveWorkflowImageMajorMinor,
   waitForSonataFlowPlatformReady,
   waitForWorkflowDeployment,
+  waitForWorkflowPodReady,
   WORKFLOW_DEPLOYMENT_TIMEOUT_MS,
   type WorkflowOcDeps,
 } from "./workflow-deploy-readiness.js";
@@ -628,14 +629,15 @@ export async function deployLockFlowWorkflow(
 
   try {
     await cloneOrchestratorDemo(demoDir);
+    const lockFlowBootstrap = kafkaBootstrap.replace(":9093", ":9092");
     const props = readFileSync(propsFile, "utf-8");
     const patched = props.replace(
       /%prod\.kafka\.bootstrap\.servers=.*/g,
-      `%prod.kafka.bootstrap.servers=${kafkaBootstrap}`,
+      `%prod.kafka.bootstrap.servers=${lockFlowBootstrap}`,
     );
-    if (patched === props && !props.includes(kafkaBootstrap)) {
+    if (patched === props && !props.includes(lockFlowBootstrap)) {
       throw new Error(
-        `Failed to patch lock-flow-props bootstrap to ${kafkaBootstrap}`,
+        `Failed to patch lock-flow-props bootstrap to ${lockFlowBootstrap}`,
       );
     }
     writeFileSync(propsFile, patched, "utf-8");
@@ -668,6 +670,14 @@ export async function deployLockFlowWorkflow(
         "--timeout=600s",
       ],
       610_000,
+    );
+    // Run as Event needs the workflow pod's Kafka consumer group established,
+    // not just a Deployment that `rollout status` declared complete.
+    await waitForWorkflowPodReady(
+      namespace,
+      workflow,
+      WORKFLOW_DEPLOYMENT_TIMEOUT_MS,
+      workflowOcDeps,
     );
   } finally {
     await $`rm -rf ${demoDir}`.catch(() => {});

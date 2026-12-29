@@ -72,13 +72,24 @@ test.describe.serial("Scorecard SonarQube Tests", () => {
     await catalog.goToByName("sonarqube-low");
     await scorecard.openTab();
 
+    // deploySonarQube waits until SonarQube has processed both analyses and
+    // reports a coverage measure, so the data exists before RHDH starts.
+    // This wait only covers the scorecard backend fetching and rendering it;
+    // until then the card shows "Metric data unavailable" with no status icon.
+    const coverageCard = scorecard.getScorecardCard(
+      SONARQUBE_METRICS.codeCoverage,
+    );
+    await expect(
+      coverageCard.locator(
+        '[data-testid="DangerousOutlinedIcon"], [data-testid="CheckCircleOutlineIcon"]',
+      ),
+    ).toBeVisible({ timeout: 2 * 60 * 1000 });
+
     await scorecard.expectScorecardValue(
       SONARQUBE_METRICS.codeCoverage.title,
       "DangerousOutlinedIcon",
     );
-    await expect(
-      scorecard.getScorecardCard(SONARQUBE_METRICS.codeCoverage),
-    ).toContainText("33");
+    await expect(coverageCard).toContainText("33");
   });
 
   test("missing project shows the metric error state", async () => {
