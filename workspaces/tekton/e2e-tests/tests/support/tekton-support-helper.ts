@@ -47,7 +47,9 @@ export class TektonSupportHelper {
       .locator("h2")
       .filter({ hasText: "Pipeline Runs" })
       .first();
-    await pipelineRunsHeading.waitFor({ state: "visible", timeout: 15000 });
+    // The heading renders only after the Kubernetes backend's services
+    // request returns, which can take well over 15s on a slow API server.
+    await pipelineRunsHeading.waitFor({ state: "visible", timeout: 60_000 });
     await this.uiHelper.verifyHeading("Pipeline Runs");
   }
 
