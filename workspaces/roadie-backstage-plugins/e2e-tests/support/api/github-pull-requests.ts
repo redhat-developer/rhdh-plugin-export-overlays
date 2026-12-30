@@ -14,6 +14,7 @@ const GH_MAX_PER_PAGE = 100;
 export interface GitHubPR {
   title: string;
   number: number;
+  createdAt: string;
 }
 
 export async function searchGitHubPRs(
@@ -21,8 +22,9 @@ export async function searchGitHubPRs(
 ): Promise<GitHubPR[]> {
   const stateFilter = STATE_QUERY[state];
 
+  // Same qualifiers as the plugin's own query (RoadieHQ GithubPullRequestsClient)
   const query = encodeURIComponent(
-    `${stateFilter}type:pr repo:${REPO_OWNER}/${REPO_NAME}`,
+    `${stateFilter}in:title type:pr repo:${REPO_OWNER}/${REPO_NAME}`,
   );
 
   const results: GitHubPR[] = [];
@@ -39,7 +41,11 @@ export async function searchGitHubPRs(
     }
 
     for (const item of items) {
-      results.push({ title: item.title, number: item.number });
+      results.push({
+        title: item.title,
+        number: item.number,
+        createdAt: item.created_at,
+      });
     }
 
     page++;
