@@ -1009,26 +1009,88 @@ jobs:
               return;
             }
 
-            // One last look before merging: a push or a do-not-automerge
-            // label that landed between the last status read and this call
-            // must not be merged past.
-            const { data: prFinal } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: prNumber,
-            });
-            if (prFinal.state !== 'open' || prFinal.draft) {
-              core.notice(`PR #${prNumber} is ${prFinal.state}${prFinal.draft ? ' (draft)' : ''}; nothing to do`);
-              return;
-            }
-            if (prFinal.head.sha !== sha) {
-              core.notice('PR head moved on; not merging an unchecked commit');
-              return;
-            }
-            if (prFinal.labels.some(l => l.name === 'do-not-automerge')) {
-              await disableAutoMerge();
-              return;
-            }
+            // The RHDH image guard: the Helm e2e status reports a
+            // chart-default pass and a custom-image pass identically, so
+            // run-e2e.sh records the runner's image selection as
+            // rhdh-image.txt among the run's published artifacts ("chart"
+            // means no override; keep the file name, the marker and the
+            // ARTIFACT_DIR collection path in sync with run-e2e.sh). While
+            // the gating run's artifact names anything but "chart" — or
+            // cannot be read at all — merging is a maintainer decision.
+            // Fails closed, and re-runs before every merge attempt.
+            const verifyHelmImage = async () => {
+              if (!contexts.includes('ci/prow/e2e-ocp-helm')) return { ok: true };
+              const getHelmStatus = async () => {
+                const { data: statusNow } = await github.rest.repos.getCombinedStatusForRef({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ref: sha,
+                });
+                return statusNow.statuses.find(s => s.context === 'ci/prow/e2e-ocp-helm') ?? null;
+              };
+              const unverified = reason => ({ ok: false, kind: 'unverified', reason });
+              const gate = await getHelmStatus();
+              if (!gate || !gate.target_url) return unverified('the gating e2e status has no run URL');
+              if (gate.state !== 'success') return unverified(`the gating e2e status turned ${gate.state}`);
+              // https://<prow>/view/gs/<bucket>/<path> is the run's public
+              // artifact directory on GCS; rhdh-image.txt sits where the e2e
+              // step's ARTIFACT_DIR is collected (an OpenShift CI layout —
+              // see run-e2e.sh).
+              const view = gate.target_url.match(/^https:\/\/[^/]+\/view\/gs\/([^/]+)\/(.+?)\/?$/);
+              if (!view) return unverified(`cannot resolve the Prow artifact location from ${gate.target_url}`);
+              const artifactUrl = `https://storage.googleapis.com/${view[1]}/${view[2]}`
+                + `/artifacts/e2e-ocp-helm/redhat-developer-rhdh-plugin-export-overlays-ocp-e2e/artifacts/rhdh-image.txt`;
+              const response = await fetch(artifactUrl, { signal: AbortSignal.timeout(20_000) });
+              if (response.status === 404) return unverified('the gating e2e run published no rhdh-image.txt artifact');
+              if (!response.ok) return unverified(`cannot read the gating run's rhdh-image.txt (HTTP ${response.status})`);
+              const image = (await response.text()).trim();
+              if (!image) return unverified("the gating run's rhdh-image.txt artifact is empty");
+              if (image !== 'chart') {
+                return { ok: false, kind: 'override', reason: `the gating e2e run selected ${image}` };
+              }
+              // The fetch above took time: the status that produced this
+              // artifact must still be the current Helm status before the
+              // merge may proceed on it.
+              if ((await getHelmStatus())?.id !== gate.id) {
+                return unverified('the gating Helm status changed during verification');
+              }
+              return { ok: true };
+            };
+
+            // One visible marker per head sha and outcome, so whoever merges
+            // manually sees why automation stepped aside. Keyed by sha plus
+            // kind so an early "unverified" note cannot hide a later
+            // confirmed override, and matched only against this bot's own
+            // comments: a confirmed override needs a plain /test and a fresh
+            // pass; unverified evidence needs the workflow re-run — or a
+            // fresh Helm run when the artifact itself is missing.
+            const reportImageSkip = async (verification) => {
+              const marker = `<!-- rhdh-e2e-image-override:${sha}:${verification.kind} -->`;
+              const advice = verification.kind === 'override'
+                ? 'A maintainer can merge manually; to re-arm auto-merge, clear the preference with a plain `/test e2e-ocp-helm` and let the fresh pass go green.'
+                : 'A maintainer can merge manually; re-run this workflow after a temporary read failure, or run a fresh `/test e2e-ocp-helm` when the artifact is missing.';
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: prNumber,
+                  per_page: 100,
+                });
+                const alreadyPosted = comments.some(c =>
+                  c.user?.login === 'github-actions[bot]' && (c.body ?? '').includes(marker));
+                if (!alreadyPosted) {
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: prNumber,
+                    body: `${marker}\n:robot: Auto-merge skipped: ${verification.reason}. ${advice}`,
+                  });
+                }
+              } catch (commentError) {
+                core.warning(`Could not post the auto-merge skip comment: ${commentError.message}`);
+              }
+              core.notice(`Not merging (${verification.kind}): ${verification.reason}`);
+            };
 
             // Everything this pipeline owns is green and the head sha has
             // been quiet. The only plausible failures left are transient
@@ -1043,6 +1105,36 @@ jobs:
             let merged = false;
             let lastError = null;
             for (let attempt = 1; attempt <= 2 && !merged; attempt++) {
+              let verification;
+              try {
+                verification = await verifyHelmImage();
+              } catch (error) {
+                verification = { ok: false, kind: 'unverified', reason: `image verification failed (${error.message})` };
+              }
+              if (!verification.ok) {
+                await reportImageSkip(verification);
+                return;
+              }
+              // One last look before merging: a push or a do-not-automerge
+              // label that landed during the verification above (or the
+              // retry delay) must not be merged past.
+              const { data: prFinal } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: prNumber,
+              });
+              if (prFinal.state !== 'open' || prFinal.draft) {
+                core.notice(`PR #${prNumber} is ${prFinal.state}${prFinal.draft ? ' (draft)' : ''}; nothing to do`);
+                return;
+              }
+              if (prFinal.head.sha !== sha) {
+                core.notice('PR head moved on; not merging an unchecked commit');
+                return;
+              }
+              if (prFinal.labels.some(l => l.name === 'do-not-automerge')) {
+                await disableAutoMerge();
+                return;
+              }
               try {
                 await github.rest.pulls.merge({
                   owner: context.repo.owner,

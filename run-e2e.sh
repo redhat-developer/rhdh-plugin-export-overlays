@@ -46,6 +46,223 @@ cd "$SCRIPT_DIR"
 export INSTALLATION_METHOD="${INSTALLATION_METHOD:-helm}" # "helm" or "operator"
 export RHDH_VERSION="${RHDH_VERSION:-next}"
 
+# Optional RHDH image override, requested from the PR with an extra tag on the
+# job's own Prow command: `/test <prow-job> <tag>`, for example
+# `/test e2e-ocp-helm pr-5699-be9a90d5`.
+#
+# Prow ignores the trailing tag (its trigger ends with `($|\s.*)`) and does not
+# pass the comment to the job, so the job reads the tag from the PR comments
+# with the GitHub token it already has for result reporting. This is a
+# best-effort preference: only a writer's recent comment counts, the job log
+# states which image was used and why, and a fresh authorized command resets
+# the preference. Helm installs only — the operator install takes its image
+# from the Backstage CR.
+E2E_IMAGE_JOBS=(
+    e2e-ocp-helm-nightly-pr-scoped
+    e2e-ocp-helm-nightly
+    e2e-ocp-helm
+)
+
+# How recent the `/test <job> <tag>` comment must be, in seconds (default 6h).
+E2E_IMAGE_WINDOW_SECONDS="${RHDH_E2E_IMAGE_WINDOW_SECONDS:-21600}"
+
+current_e2e_job() {
+    local candidate
+    for candidate in "${E2E_IMAGE_JOBS[@]}"; do
+        if [[ "${JOB_NAME:-}" == *"${candidate}" ]]; then
+            printf '%s' "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+pr_number_from_job_spec() {
+    [[ -n "${JOB_SPEC:-}" ]] || return 1
+    local number
+    number=$(printf '%s' "${JOB_SPEC}" | jq -r '.refs.pulls[0].number // empty' 2>/dev/null || true)
+    [[ -n "${number}" ]] && printf '%s' "${number}"
+}
+
+resolve_rhdh_image_from_pr_comment() {
+    if [[ -n "${RHDH_IMAGE:-}" ]]; then
+        echo "[INFO] RHDH_IMAGE already set: ${RHDH_IMAGE}"
+        return 0
+    fi
+    local job
+    job=$(current_e2e_job) || return 0
+
+    # `GIT_PR_NUMBER` only exists for the pr-check flow (it selects PR-built
+    # plugin images), so take the PR identity from JOB_SPEC for the nightly
+    # variants too.
+    local pr_number="${GIT_PR_NUMBER:-}"
+    if [[ -z "${pr_number}" ]]; then
+        pr_number=$(pr_number_from_job_spec) || pr_number=""
+    fi
+    if [[ -z "${pr_number}" || -z "${GITHUB_ORG_NAME:-}" || -z "${GITHUB_REPOSITORY_NAME:-}" ]]; then
+        return 0
+    fi
+
+    local token="${VAULT_GITHUB_TEST_REPORTER_TOKEN:-${GITHUB_TOKEN:-}}"
+    if [[ -z "$token" ]]; then
+        echo "[WARN] No GitHub token available; e2e image override is disabled"
+        return 0
+    fi
+
+    # Only comments that existed before this step started can have triggered it,
+    # so a command posted later belongs to a newer run. The step start is PID 1's
+    # start time (after the cluster claim). If it cannot be determined, stay
+    # conservative and use the chart image.
+    local step_start
+    step_start=$(LC_ALL=C ps -o lstart= -p 1 2>/dev/null | sed 's/^ *//;s/ *$//' | xargs -I{} env LC_ALL=C date -d "{}" +%s 2>/dev/null || true)
+    if [[ ! "${step_start:-}" =~ ^[0-9]+$ ]]; then
+        echo "[WARN] Could not determine the step start time; e2e image override is disabled"
+        return 0
+    fi
+
+    local window="${E2E_IMAGE_WINDOW_SECONDS:-21600}"
+    if [[ ! "${window}" =~ ^[0-9]+$ ]]; then
+        window=21600
+    fi
+    # Force base 10: bash treats leading zeros as octal in arithmetic.
+    window=$((10#${window}))
+    if (( window == 0 )); then
+        window=21600
+    fi
+
+    # The GitHub per-PR comments endpoint ignores sort/direction and always
+    # returns ascending IDs, so bound the query with `since` and paginate;
+    # the final order is enforced locally.
+    local since_iso
+    since_iso=$(LC_ALL=C date -u -d "@$((step_start - window))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)
+    if [[ -z "${since_iso}" ]]; then
+        echo "[WARN] Could not compute the comment window; e2e image override is disabled"
+        return 0
+    fi
+
+    local api="https://api.github.com/repos/${GITHUB_ORG_NAME}/${GITHUB_REPOSITORY_NAME}"
+    local page=1 raw count candidates=""
+    while :; do
+        if ! raw=$(curl -fsS --max-time 30 \
+            -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+            "${api}/issues/${pr_number}/comments?per_page=100&page=${page}&since=${since_iso}"); then
+            echo "[WARN] Could not read PR comments; e2e image override is disabled"
+            return 0
+        fi
+        if ! printf '%s' "$raw" | jq -e 'type == "array"' >/dev/null 2>&1; then
+            echo "[WARN] Unexpected GitHub comments response; e2e image override is disabled"
+            return 0
+        fi
+
+        # Commands are recognized on any standalone line (Prow triggers on
+        # the same lines with its `(?m)` regex). The last matching line in a
+        # comment decides, so a prose comment ending with a plain reset
+        # correctly clears an older tag. A malformed newest line still
+        # blocks older tags. Edited comments are skipped: Prow triggers on
+        # creation, so the current body may differ.
+        candidates+="${candidates:+$'\n'}$(printf '%s' "$raw" | jq -r \
+            --arg job "$job" --argjson start "$step_start" --argjson win "$window" '
+            .[]
+            | select((.updated_at // .created_at) == .created_at)
+            | select((.created_at | fromdateiso8601) <= $start)
+            | select((.created_at | fromdateiso8601) >= ($start - $win))
+            | (.body | split("\n") | map(select(test("^/test[ \\t]+" + $job + "([ \\t\\r]|$)")))) as $cmds
+            | select($cmds | length > 0)
+            | ($cmds | last) as $cmd
+            | {
+                id,
+                author: .user.login,
+                created: (.created_at | fromdateiso8601),
+                kind: (
+                  if ($cmd | test("^/test[ \\t]+" + $job + "[ \\t\\r]*$")) then "plain"
+                  elif ($cmd | test("^/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r]*$")) then "tagged"
+                  else "malformed"
+                  end
+                ),
+                tag: (
+                  if ($cmd | test("^/test[ \\t]+" + $job + "[ \\t]+\\S+[ \\t\\r]*$"))
+                  then ((try ($cmd | capture("^/test[ \\t]+" + $job + "[ \\t]+(?<tag>\\S+)[ \\t\\r]*$").tag) catch "") // "")
+                  else ""
+                  end
+                )
+              }
+            | "\(.id)\t\(.author)\t\(.created)\t\(.kind)\t\(.tag)"' 2>/dev/null || true)"
+
+        count=$(printf '%s' "$raw" | jq 'length' 2>/dev/null || echo 0)
+        if (( count < 100 )); then
+            break
+        fi
+        page=$((page + 1))
+        if (( page > 10 )); then
+            echo "[WARN] More than 10 pages of recent PR comments; e2e image override is disabled"
+            return 0
+        fi
+    done
+    if [[ -z "${candidates}" ]]; then
+        return 0
+    fi
+
+    comment_author_permission() {
+        local permission
+        if ! permission=$(curl -fsS --max-time 30 \
+            -H "Authorization: Bearer ${token}" -H "Accept: application/vnd.github+json" \
+            "${api}/collaborators/$1/permission" 2>/dev/null | jq -r '.permission // empty' 2>/dev/null); then
+            echo "error"
+            return 0
+        fi
+        case "$permission" in
+            admin | write) echo "ok" ;;
+            "") echo "error" ;;
+            *) echo "denied" ;;
+        esac
+    }
+
+    # Newest command from a writer decides; read-only commands (including plain
+    # resets) are ignored so they cannot suppress or replace a writer's tag.
+    local id author _ kind tag status
+    while IFS=$'\t' read -r id author _ kind tag; do
+        [[ -z "${author}" ]] && continue
+        status=$(comment_author_permission "${author}")
+        if [[ "$status" == "error" ]]; then
+            echo "[WARN] Could not check write access for ${author}; ignoring their /test ${job} command"
+            continue
+        fi
+        if [[ "$status" == "denied" ]]; then
+            echo "[WARN] Ignoring the ${job} image preference from ${author} (no write access)"
+            continue
+        fi
+        if [[ "${kind}" == "malformed" ]]; then
+            echo "[WARN] The newest /test ${job} command from ${author} is malformed; using the chart image"
+            return 0
+        fi
+        if [[ "${kind}" == "plain" || -z "${tag}" ]]; then
+            echo "[INFO] e2e image override: the newest writer's /test ${job} command has no tag; using the chart image"
+            return 0
+        fi
+        if [[ ! "${tag}" =~ ^(pr-[0-9]+(-[0-9a-f]{7,40})?|next(-[0-9]+\.[0-9]+-[0-9a-f]{7,40}|-[0-9a-f]{7,40})?)$ ]]; then
+            echo "[WARN] Ignoring the ${job} image tag with an unexpected format: ${tag} (allowed: pr-<digits>, pr-<digits>-<hash>, next, next-<hash>, next-<major>.<minor>-<hash>)"
+            return 0
+        fi
+        export RHDH_IMAGE="quay.io/rhdh-community/rhdh:${tag}"
+        echo "[INFO] Using RHDH image from the /test ${job} comment by ${author} (comment ${id}): ${RHDH_IMAGE}"
+        return 0
+    done < <(printf '%s\n' "$candidates" | sort -t "$(printf '\t')" -k3,3nr -k1,1nr)
+
+    return 0
+}
+resolve_rhdh_image_from_pr_comment
+
+# Record the runner's RHDH image selection for the auto-merge gate in
+# .github/workflows/auto-publish-on-pr.yaml: it merges automatically only
+# when this file says "chart" (no override). Keep the file name and the
+# "chart" marker in sync with that guard. ARTIFACT_DIR is ci-operator's
+# artifact directory; local runs leave it unset and never feed the gate, and
+# a failed write aborts the run (set -e) — a green presubmit without image
+# evidence must not exist.
+if [[ -n "${ARTIFACT_DIR:-}" ]]; then
+    printf '%s\n' "${RHDH_IMAGE:-chart}" > "${ARTIFACT_DIR}/rhdh-image.txt"
+fi
+
 # Playwright
 export CI="${CI:-true}"                                  # Enables CI mode (forbidOnly, teardown)
 PLAYWRIGHT_VERSION="${PLAYWRIGHT_VERSION:-1.59.1}"       # @playwright/test version to pin
