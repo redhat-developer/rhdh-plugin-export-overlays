@@ -24,8 +24,32 @@ export class RbacPO {
     await this.page.goto("/rbac");
   }
 
+  /**
+   * `page.goto` reloads the whole app, and a reload right after login can
+   * stall before dynamic plugins load (blank page). When the sidebar is
+   * rendered, navigate through it instead so the move stays client-side.
+   */
   public async navigateToRBACPage(timeout?: number) {
-    await this.go();
+    const sidebar = this.page.getByRole("navigation", { name: "sidebar nav" });
+    // The `<nav>` container has no visible box of its own; check a link.
+    if (
+      await sidebar
+        .getByRole("link")
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
+      const administration = sidebar.getByRole("button", {
+        name: "Administration",
+        exact: true,
+      });
+      if ((await administration.getAttribute("aria-expanded")) !== "true") {
+        await administration.click();
+      }
+      await sidebar.getByRole("link", { name: "RBAC" }).click();
+    } else {
+      await this.go();
+    }
     await this.uiHelper.waitForLoad();
     await this.uiHelper.verifyHeading("RBAC", timeout);
   }
@@ -180,7 +204,16 @@ export class RbacPO {
   public async navigateToCatalogComponent(
     componentName: string,
   ): Promise<void> {
-    await this.uiHelper.goToPageUrl("/catalog");
+    // Same reason as `navigateToRBACPage`: avoid a full reload after login.
+    const catalogLink = this.page
+      .getByRole("navigation", { name: "sidebar nav" })
+      .getByRole("link", { name: "Catalog", exact: true });
+    if (await catalogLink.isVisible().catch(() => false)) {
+      await catalogLink.click();
+      await this.uiHelper.waitForLoad();
+    } else {
+      await this.uiHelper.goToPageUrl("/catalog");
+    }
     await this.uiHelper.selectMuiBox("Kind", "Component");
     await this.uiHelper.searchInputPlaceholder(componentName);
     await expect(
