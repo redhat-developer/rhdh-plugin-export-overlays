@@ -6,18 +6,24 @@ test.describe("app-defaults plugins (OIDC + GitHub integration)", () => {
     await rhdh.deploy();
   });
 
-  test.beforeEach(async ({ loginHelper }) => {
-    await loginHelper.loginAsKeycloakUser();
+  test.beforeEach(async ({ page, loginHelper }) => {
+    // The first Keycloak org sync can run (or fail) after deploy() returns; until
+    // users are ingested the sign-in resolver cannot find User/default/test1 and
+    // the sidebar never renders. Retry across at least two sync intervals.
+    test.setTimeout(240_000);
+    await expect(async () => {
+      // Drop the Keycloak SSO cookie from a failed attempt so the popup shows
+      // the login form again (logintoKeycloak fills #username unconditionally).
+      await page.context().clearCookies();
+      await loginHelper.loginAsKeycloakUser();
+    }).toPass({ timeout: 150_000, intervals: [10_000] });
   });
 
-  test("loads Catalog after OIDC login", async ({ uiHelper }) => {
-    // Enable this test when https://redhat.atlassian.net/browse/RHDHBUGS-3627 is
-    // resolved: the global header covers the sidebar's first item, so no click
-    // reaches the Catalog link. Not conditional — it breaks the PR check too.
-    test.skip(
-      true,
-      "RHDHBUGS-3627: the global header covers the sidebar's first item, so the Catalog link cannot be clicked",
-    );
+  // Enable this test when https://redhat.atlassian.net/browse/RHDHBUGS-3627 is
+  // resolved: the global header covers the sidebar's first item, so no click
+  // reaches the Catalog link. Not conditional — it breaks the PR check too.
+  // Declaration-level skip so beforeEach (login) does not run for it.
+  test.skip("loads Catalog after OIDC login", async ({ uiHelper }) => {
     await uiHelper.dismissQuickstartIfVisible();
     await uiHelper.openSidebar("Catalog");
     await uiHelper.verifyHeading(/catalog/i);
