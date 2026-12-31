@@ -35,15 +35,30 @@ test.describe("Backstage Plugin - GitHub Pull Requests", () => {
     });
     expect(page.url()).toContain(expectedPath);
 
-    await expect(
-      page.getByRole("heading", { name: "Red Hat Developer Hub", exact: true }),
-    ).toBeVisible();
+    const heading = page.getByRole("heading", {
+      name: "Red Hat Developer Hub",
+      exact: true,
+    });
+    const loginDialog = page.getByRole("dialog", { name: "Login Required" });
+
+    // The GitHub cards can open the modal "Login Required" dialog before the
+    // page assertions run; while it is open the page is aria-hidden.
+    await expect(heading.or(loginDialog).first()).toBeVisible({
+      timeout: 20000,
+    });
+    if (await loginDialog.isVisible()) {
+      await Promise.all([
+        loginHelper.checkAndReauthorizeGithubApp(),
+        loginDialog.getByRole("button", { name: "Log in" }).click(),
+      ]);
+      await expect(loginDialog).toBeHidden();
+    }
+    await expect(heading).toBeVisible();
 
     await expect(page.getByText("GitHub Pull Requests Statistics")).toBeVisible(
       { timeout: 60000 },
     );
 
-    const loginDialog = page.getByRole("dialog", { name: "Login Required" });
     if (!(await loginDialog.isVisible())) {
       const signInButton = page
         .getByRole("button", { name: "Sign in", exact: true })
