@@ -639,6 +639,6 @@ test.describe("RBAC plugin", () => {
   });
 
   test.afterAll(async () => {
-    await cleanupRoles(RBAC_ROLES, apiToken);
+    if (apiToken) await cleanupRoles(RBAC_ROLES, apiToken);
   });
 });
