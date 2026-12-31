@@ -109,7 +109,7 @@ export class BulkImportPO {
     }
     await waitForMuiProgressHidden(this.page);
     await this.ensureAccordionOpen();
-    await dismissBulkImportLoginDialogIfPresent(this.page, this.loginHelper);
+    await dismissBulkImportLoginDialogIfPresent(this.page);
 
     await this.uiHelper.searchInputPlaceholder(repoName);
     await expect(
@@ -183,7 +183,7 @@ export class BulkImportPO {
     await this.uiHelper.waitForLoad(12_000);
     await this.ensureAccordionOpen();
     if (this.loginHelper) {
-      await dismissBulkImportLoginDialogIfPresent(this.page, this.loginHelper);
+      await dismissBulkImportLoginDialogIfPresent(this.page);
     }
   }
 
