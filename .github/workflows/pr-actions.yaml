@@ -314,8 +314,9 @@ jobs:
       - prepare
       - publish
     # publish.outputs.workspace is empty when the publish workflow found
-    # nothing to publish (e.g. only workspaces/*/e2e-tests changed): it then
-    # succeeds without uploading published-exports, which this job downloads.
+    # nothing to publish (e.g. no workspace files, or e2e-tests-only across
+    # multiple workspaces): it then succeeds without uploading
+    # published-exports, which this job downloads.
     if: >-
       always() &&
       needs.prepare.outputs.workspace != '' &&
