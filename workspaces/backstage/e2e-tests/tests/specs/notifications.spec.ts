@@ -33,6 +33,14 @@ function deployedBaseUrl(): string {
   return baseUrl;
 }
 
+/** Row text for a notification that was just created. Backstage 1.57 renders numeric seconds. */
+function recentNotification(notificationId: string): RegExp {
+  const id = notificationId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    `${id}.*(?:\\d+ seconds? ago|a few seconds ago|\\d+ minutes? ago|a minute ago)`,
+  );
+}
+
 test.describe("Backstage Notifications Plugin", () => {
   let notificationPage: NotificationPage;
 
@@ -81,7 +89,7 @@ test.describe("Backstage Notifications Plugin", () => {
       await notificationPage.markNotificationAsRead(`${notificationId}`);
       await notificationPage.viewRead();
       await notificationPage.notificationContains(
-        new RegExp(`${notificationId}.*(a few seconds ago)|(a minute ago)`),
+        recentNotification(notificationId),
       );
     });
 
@@ -94,12 +102,12 @@ test.describe("Backstage Notifications Plugin", () => {
       await notificationPage.markNotificationAsRead(`${notificationId}`);
       await notificationPage.viewRead();
       await notificationPage.notificationContains(
-        new RegExp(`${notificationId}.*(a few seconds ago)|(a minute ago)`),
+        recentNotification(notificationId),
       );
       await notificationPage.markLastNotificationAsUnRead();
       await notificationPage.viewUnRead();
       await notificationPage.notificationContains(
-        new RegExp(`${notificationId}.*(a few seconds ago)|(a minute ago)`),
+        recentNotification(notificationId),
       );
     });
 
@@ -115,7 +123,7 @@ test.describe("Backstage Notifications Plugin", () => {
       await notificationPage.saveSelected();
       await notificationPage.viewSaved();
       await notificationPage.notificationContains(
-        new RegExp(`${notificationId}.*(a few seconds ago)|(a minute ago)`),
+        recentNotification(notificationId),
       );
     });
   });
