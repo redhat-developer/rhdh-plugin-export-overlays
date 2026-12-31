@@ -1,0 +1,11 @@
+apiVersion: rhdh.redhat.com/v1alpha5
+kind: Backstage
+metadata:
+  name: developer-hub
+spec:
+  application:
+    extraFiles:
+      mountPath: /opt/app-root/src/keycloak-namespaces
+      configMaps:
+        - name: rbac-policy
+        - name: keycloak-namespace-catalog

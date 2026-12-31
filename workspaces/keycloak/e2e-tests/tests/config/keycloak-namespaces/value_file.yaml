@@ -1,0 +1,11 @@
+extraVolumeMounts:
+  - name: keycloak-namespace-files
+    mountPath: /opt/app-root/src/keycloak-namespaces
+extraVolumes:
+  - name: keycloak-namespace-files
+    projected:
+      sources:
+        - configMap:
+            name: rbac-policy
+        - configMap:
+            name: keycloak-namespace-catalog

@@ -5,13 +5,15 @@ import type {
   UIhelper,
 } from "@red-hat-developer-hub/e2e-test-utils/helpers";
 import type { Page, BrowserContext } from "@playwright/test";
-import { KeycloakHelper } from "@red-hat-developer-hub/e2e-test-utils/keycloak";
 import {
   OpenLDAPHelper,
   DEFAULT_OPENLDAP_PASSWORD,
 } from "@red-hat-developer-hub/e2e-test-utils/openldap";
 import { KEYCLOAK_AUTH_CONFIG_DIR } from "../support/constants/keycloak-auth";
-import { safeSignOut } from "../support/helpers/keycloak-auth-helpers";
+import {
+  connectKeycloakAdmin,
+  safeSignOut,
+} from "../support/helpers/keycloak-auth-helpers";
 import { requireEnv } from "@red-hat-developer-hub/e2e-test-utils/utils";
 
 /**
@@ -53,12 +55,7 @@ test.describe("Keycloak LDAP auth provider", () => {
       await openldap.deploy(namespace);
       openldap.exportEnv();
 
-      const keycloakAdmin = new KeycloakHelper();
-      await keycloakAdmin.connect({
-        baseUrl: process.env.KEYCLOAK_BASE_URL!,
-        username: "admin",
-        password: "admin123",
-      });
+      const keycloakAdmin = await connectKeycloakAdmin();
       await keycloakAdmin.configureLdapRealm({
         realm: "rhdh-ldap",
         ldap: {

@@ -1,0 +1,59 @@
+app:
+  title: RHDH Keycloak Namespace E2E
+  baseUrl: ${RHDH_BASE_URL}
+
+backend:
+  baseUrl: ${RHDH_BASE_URL}
+  cors:
+    origin: ${RHDH_BASE_URL}
+
+permission:
+  enabled: true
+  rbac:
+    policyFileReload: true
+    policies-csv-file: /opt/app-root/src/keycloak-namespaces/rbac-policy.csv
+    pluginsWithPermission:
+      - catalog
+
+# Overrides the guest e2e profile. preferredUsernameMatchingUserEntityName
+# resolves user:default/<name>, so a user ingested into keycloak-users must
+# sign in with the annotation resolver. See RHIDP-18089.
+auth:
+  environment: production
+  providers:
+    keycloak:
+      production:
+        clientId: ${AUTH_KEYCLOAK_CLIENT_ID}
+        clientSecret: ${AUTH_KEYCLOAK_CLIENT_SECRET}
+        baseUrl: ${AUTH_KEYCLOAK_BASE_URL}
+        realm: ${AUTH_KEYCLOAK_REALM}
+        prompt: auto
+        signIn:
+          resolvers:
+            - resolver: oidcSubClaimMatchingKeycloakUserId
+
+catalog:
+  rules:
+    - allow: [User, Group, Component]
+  locations:
+    - type: file
+      target: /opt/app-root/src/keycloak-namespaces/catalog-entities.yaml
+      rules:
+        - allow: [User, Group, Component]
+  providers:
+    keycloakOrg:
+      default:
+        baseUrl: ${KEYCLOAK_BASE_URL}
+        loginRealm: ${KEYCLOAK_LOGIN_REALM}
+        realm: ${KEYCLOAK_REALM}
+        clientId: ${KEYCLOAK_CLIENT_ID}
+        clientSecret: ${KEYCLOAK_CLIENT_SECRET}
+        userNamespace: keycloak-users
+        groupNamespace: keycloak-groups
+        schedule:
+          frequency:
+            minutes: 1
+          initialDelay:
+            seconds: 15
+          timeout:
+            minutes: 1
