@@ -2,6 +2,11 @@ import { test } from "@red-hat-developer-hub/e2e-test-utils/test";
 
 // https://github.com/backstage/community-plugins/tree/main/workspaces/scaffolder/plugins/scaffolder-backend-module-http-request
 test.describe("Testing scaffolder-backend-module-http-request to invoke an external request", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   test.beforeAll(async ({ rhdh }) => {
     test.info().annotations.push({
       type: "component",

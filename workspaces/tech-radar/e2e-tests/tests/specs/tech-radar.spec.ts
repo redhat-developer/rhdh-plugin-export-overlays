@@ -8,6 +8,11 @@ const setupScript = path.join(
 );
 
 test.describe("Test tech-radar plugin", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   test.beforeAll(async ({ rhdh }) => {
     const project = rhdh.deploymentConfig.namespace;
     await rhdh.configure({

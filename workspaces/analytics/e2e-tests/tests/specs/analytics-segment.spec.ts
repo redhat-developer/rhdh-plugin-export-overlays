@@ -36,6 +36,11 @@ const SEGMENT_SETTINGS_RESPONSE = {
 /* eslint-enable @typescript-eslint/naming-convention */
 
 test.describe("Test Segment Analytics Plugin", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   test.beforeAll(async ({ rhdh }) => {
     await rhdh.configure({ auth: "guest" });
     await rhdh.deploy();

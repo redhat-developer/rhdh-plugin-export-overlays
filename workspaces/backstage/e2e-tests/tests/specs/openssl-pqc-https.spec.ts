@@ -12,6 +12,11 @@ import { CONFIG_DIR, TLS_GROUPS } from "../config/openssl-pqc/fixture.js";
  * the in-cluster Service DNS (east-west), not an OpenShift Route.
  */
 test.describe("OpenSSL PQC HTTPS", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let pqc: PQCHelper;
 
   test.beforeAll(async ({ rhdh }, testInfo) => {

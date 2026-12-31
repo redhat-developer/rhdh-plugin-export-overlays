@@ -11,6 +11,11 @@ import { KubernetesPage } from "../../support/pages/kubernetes";
 const $pipe = $({ stdio: "pipe" });
 
 test.describe("Kubernetes", () => {
+  test.skip(
+    process.env.INSTALLATION_METHOD === "operator",
+    "Operator default dynamic-plugins-root volume (2Gi) is too small for the current catalog-index plugins: install-dynamic-plugins fails with ENOSPC (operator-dynamic-plugins-root-enospc)",
+  );
+
   let kubernetesPage: KubernetesPage;
   let clusterName: string;
 
