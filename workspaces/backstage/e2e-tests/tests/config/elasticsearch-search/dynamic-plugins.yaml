@@ -1,0 +1,9 @@
+plugins:
+  # The metadata in this PR resolves the exported Elasticsearch module to OCI.
+  - package: ./dynamic-plugins/dist/backstage-plugin-search-backend-module-elasticsearch
+    enabled: true
+  # PR #4450 artifact until the TechDocs search module is in the release catalog.
+  - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-search-backend-module-techdocs:pr_4450__0.4.17!backstage-plugin-search-backend-module-techdocs
+    enabled: true
+  - package: ./dynamic-plugins/dist/backstage-plugin-techdocs-backend-dynamic
+    enabled: true

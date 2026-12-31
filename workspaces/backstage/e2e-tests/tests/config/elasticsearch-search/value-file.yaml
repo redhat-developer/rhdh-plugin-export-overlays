@@ -1,0 +1,7 @@
+# Helm-only backend opt-in. RHDH_SEARCH_ENGINE is a process environment
+# variable, not Backstage app-config. Use the chart's root extraEnv value.
+# The chart's normal image is used by default after the RHDH change lands;
+# ELASTICSEARCH_E2E_IMAGE_TAG overrides its root image value for PR validation.
+extraEnv:
+  - name: RHDH_SEARCH_ENGINE
+    value: elasticsearch

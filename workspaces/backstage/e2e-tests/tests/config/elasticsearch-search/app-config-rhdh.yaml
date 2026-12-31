@@ -1,0 +1,22 @@
+# Test-only Elasticsearch service in the same Kubernetes namespace as RHDH.
+# The cluster must have analysis-kuromoji installed before indices are built.
+search:
+  elasticsearch:
+    node: http://elasticsearch-search-smoke:9200
+    queryOptions:
+      fuzziness: 0
+    indexTemplates:
+      - name: japanese-techdocs-smoke-kuromoji
+        body:
+          index_patterns: ["techdocs-index__*"]
+          template:
+            mappings:
+              properties:
+                title: { type: text, analyzer: kuromoji }
+                text: { type: text, analyzer: kuromoji }
+  collators:
+    techdocs:
+      schedule:
+        frequency: { seconds: 45 }
+        timeout: { minutes: 2 }
+        initialDelay: { seconds: 20 }
