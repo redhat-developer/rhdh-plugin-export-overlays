@@ -63,7 +63,7 @@ Dynamic plugin OCI packaging and publishing run through GitHub Actions. Workspac
 ### PR Commands
 
 On a PR, comment:
-- `/publish` — Build and publish test OCI images (tagged `pr_<number>__<version>`)
+- `/publish <full PR head SHA>` — Build and publish test OCI images (tagged `pr_<number>__<version>`)
 - `/smoketest` — Run smoke tests against last published artifacts (requires prior `/publish`)
 - `/override-backstage` — Override workspace Backstage compatibility version (creates `backstage.json` and rewrites metadata OCI tags)
 - `/update-versions` — Copy `versions.json` from the PR base branch onto the PR branch (release-line alignment)
@@ -339,7 +339,7 @@ Priority: `GIT_PR_NUMBER` (forces PR mode) > `E2E_NIGHTLY_MODE` > `JOB_NAME` con
 
 **PR mode** requires:
 - `GIT_PR_NUMBER` set (CI exports it automatically; locally: `export GIT_PR_NUMBER=1845`)
-- OCI images published via `/publish` PR comment before running tests
+- OCI images published via `/publish <full PR head SHA>` PR comment before running tests
 - `source.json` and `plugins-list.yaml` in the workspace root (used to fetch plugin versions from the source repo and build OCI URLs like `oci://ghcr.io/.../plugin-name:pr_1845__1.2.3`)
 
 **Without `GIT_PR_NUMBER` (local dev):** packaging falls through to metadata — wrapper plugins resolve to their `./dynamic-plugins/dist/...` path bundled inside the RHDH container image, and OCI plugins resolve to their published `spec.dynamicArtifact`. Metadata configs are still injected from `spec.appConfigExamples`. This is the default mode for `yarn test` from a workspace.
@@ -460,7 +460,7 @@ Use `test:secrets` instead of `test` when secrets need to be loaded; it accepts 
 
 **Test locally with PR-built OCI images:**
 
-Publish the PR's OCI images with `/publish` before running. From the repository root:
+Publish the PR's OCI images with `/publish <full PR head SHA>` before running. From the repository root:
 
 ```bash
 CI=false GIT_PR_NUMBER=1845 ./run-e2e.sh --secrets -w tech-radar

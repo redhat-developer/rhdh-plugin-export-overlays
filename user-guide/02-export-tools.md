@@ -122,7 +122,7 @@ When working with Pull Requests, use these comment commands on the PR (handled b
 
 | Command | Action |
 |---------|--------|
-| `/publish` | Build and publish test OCI artifacts |
+| `/publish <full PR head SHA>` | Build and publish test OCI artifacts at the approved commit |
 | `/smoketest` | Re-run smoke tests with the default branch-derived RHDH image (requires prior `/publish`) |
 | `/smoketest <tag>` | Re-run smoke tests with `quay.io/rhdh-community/rhdh:<tag>` (allowlisted tag formats, requires prior `/publish`) |
 | `/update-versions` | Copy [`versions.json`](../versions.json) from the PR base branch onto the PR branch so it matches the release line |
@@ -132,14 +132,14 @@ Use `/update-versions` when CI reports that `versions.json` on your PR does not 
 
 ### What `/publish` Does
 
-1. Checks out the overlay branch
+1. Verifies that the PR head still matches the approved full commit SHA
 2. Clones the source repository at the specified `repo-ref`
 3. Applies any patches from `patches/`
 4. Installs dependencies
 5. Builds the plugins
 6. Exports as dynamic plugins
 7. Packages as OCI containers
-8. Publishes to `ghcr.io` with tag `pr_<number>__<version>`
+8. Archives OCI images and publishes them from a separate job to `ghcr.io` with tag `pr_<number>__<version>`
 9. Posts OCI references as a PR comment
 10. Runs workspace smoke tests synchronously downstream within the same workflow run
 11. If smoke tests pass and the workspace contains an `e2e-tests/` directory, automatically triggers `/test e2e-ocp-helm`

@@ -18,15 +18,28 @@ WORKFLOW = ROOT / ".github/workflows/pr-actions.yaml"
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")
 
 PERMISSIONS = {"admin1": "admin", "writer1": "write", "reader1": "read", "nobody1": "none"}
+APPROVED_SHA = "a" * 40
 
 
-def parse(sender, author=None, body="/publish"):
+def parse(sender, author=None, body=f"/publish {APPROVED_SHA}", dispatch_command=None, dispatch_sha=""):
     steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["parse"]["steps"]
     script = next(step for step in steps if step.get("id") == "extract")["with"]["script"]
+    if dispatch_command is not None:
+        script = (
+            script.replace("${{ inputs.command-name }}", dispatch_command)
+            .replace("${{ inputs.pr-number }}", "42")
+            .replace("${{ inputs.smoketest-tag }}", "")
+        )
     payload = {"comment": {"body": body, "user": {"login": author or sender}}}
     if sender is not None:
         payload["sender"] = {"login": sender}
-    fixture = {"script": script, "permissions": PERMISSIONS, "payload": payload}
+    fixture = {
+        "script": script,
+        "permissions": PERMISSIONS,
+        "payload": payload,
+        "dispatch": dispatch_command is not None,
+        "dispatchSha": dispatch_sha,
+    }
     driver = r"""
       const fixture = JSON.parse(require('fs').readFileSync(0, 'utf8'));
       const outputs = {};
@@ -44,9 +57,10 @@ def parse(sender, author=None, body="/publish"):
         setOutput: (name, value) => { outputs[name] = value; },
         setFailed: message => { outputs.failed = message; },
         notice: () => {},
+        getInput: name => name === 'commit_sha' ? fixture.dispatchSha : '',
       };
       const context = {
-        eventName: 'issue_comment',
+        eventName: fixture.dispatch ? 'workflow_dispatch' : 'issue_comment',
         repo: { owner: 'redhat-developer', repo: 'overlays' },
         runId: 1,
         issue: { number: 42 },
@@ -73,6 +87,7 @@ def parse(sender, author=None, body="/publish"):
 def test_writers_can_run_commands(sender):
     result = parse(sender)
     assert result["outputs"]["command-name"] == "publish"
+    assert result["outputs"]["commit-sha"] == APPROVED_SHA
     assert result["outputs"]["error-message"] == ""
     # Access is checked on the base repository, for the event sender.
     assert result["lookups"] == [
@@ -108,3 +123,33 @@ def test_the_sender_is_checked_not_the_comment_author():
 def test_every_command_is_gated(body):
     assert parse("reader1", body=body)["outputs"]["command-name"] == ""
     assert parse("writer1", body=body)["outputs"]["command-name"] == body[1:]
+
+
+@pytest.mark.parametrize("body", ["/publish", "/publish abc123", "/publish " + "b" * 40 + " extra"])
+def test_publish_requires_exactly_one_full_commit(body):
+    result = parse("writer1", body=body)
+    assert result["outputs"]["command-name"] == ""
+    assert "full 40-character PR head SHA" in result["outputs"]["error-message"]
+    assert "failed" in result["outputs"]
+
+
+@pytest.mark.parametrize(
+    "command", ["update-commit", "update-versions", "override-backstage", "smoketest"]
+)
+def test_non_publish_dispatch_ignores_commit_sha(command):
+    result = parse(None, dispatch_command=command, dispatch_sha=APPROVED_SHA)
+    assert result["outputs"]["command-name"] == command
+    assert result["outputs"]["commit-sha"] == ""
+    assert result["outputs"]["error-message"] == ""
+    assert "failed" not in result["outputs"]
+
+
+def test_publish_dispatch_still_requires_full_commit_sha():
+    valid = parse(None, dispatch_command="publish", dispatch_sha=APPROVED_SHA)
+    assert valid["outputs"]["commit-sha"] == APPROVED_SHA
+    assert "failed" not in valid["outputs"]
+
+    invalid = parse(None, dispatch_command="publish", dispatch_sha="a" * 8)
+    assert invalid["outputs"]["command-name"] == ""
+    assert "full 40-character commit-sha" in invalid["outputs"]["error-message"]
+    assert "failed" in invalid["outputs"]

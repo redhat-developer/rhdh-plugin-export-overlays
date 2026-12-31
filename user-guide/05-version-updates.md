@@ -84,7 +84,7 @@ When any of these signals appear:
 2. **Find** a compatible plugin release
 3. **Update** `source.json:repo-ref` and `repo-backstage-version`
 4. **Update** `metadata/*.yaml:spec.version` and `spec.backstage.supportedVersions`
-5. **Test** with `/publish` (smoke tests run automatically)
+5. **Test** with `/publish <full PR head SHA>` (smoke tests run automatically)
 
 ---
 
@@ -147,7 +147,7 @@ git commit -m "chore: update your-plugin to 1.2.3 (Backstage 1.54.9)"
 git push origin update-your-plugin-version
 
 # Open PR, then comment:
-# /publish
+# /publish <full PR head SHA>
 # Smoke tests run automatically after publish; use /smoketest only to re-run:
 # /smoketest
 # or: /smoketest pr-4929-90eff067
@@ -167,7 +167,7 @@ When the target Backstage version introduces breaking changes that affect your p
 3. If no compatible version exists yet:
    - Request or contribute a fix upstream
    - As a temporary measure, create a patch to restore compatibility (see [06 - Patch Management](./06-patch-management.md))
-4. **Test** with `/publish` before merging (smoke tests run automatically; use `/smoketest` only to re-run)
+4. **Test** with `/publish <full PR head SHA>` before merging (smoke tests run automatically; use `/smoketest` only to re-run)
 5. **Document** any migration notes or known limitations in the PR description
 
 ---

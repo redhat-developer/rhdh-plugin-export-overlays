@@ -284,6 +284,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      pull-requests: read
     steps:
       - name: Trigger PR Actions publish for each updated PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -292,16 +293,28 @@ jobs:
         with:
           script: |
             const prNumbers = JSON.parse(core.getInput('pr_numbers'));
+            const thisRepo = `${context.repo.owner}/${context.repo.repo}`;
             for (const prNumber of prNumbers) {
+              const { data: pr } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: prNumber,
+              });
+              if (pr.state !== 'open' || pr.head.repo?.full_name !== thisRepo) {
+                core.notice(`PR #${prNumber} is no longer an open same-repo PR; skipping auto-publish.`);
+                continue;
+              }
               core.info(`Triggering publish for PR #${prNumber}`);
               await github.rest.actions.createWorkflowDispatch({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 workflow_id: 'pr-actions.yaml',
-                ref: '${{ github.ref_name }}',
+                // Use the version that declares the commit-sha dispatch input.
+                ref: '${{ github.event.repository.default_branch }}',
                 inputs: {
                   'pr-number': String(prNumber),
                   'command-name': 'publish',
+                  'commit-sha': pr.head.sha,
                 },
               });
               await new Promise(r => setTimeout(r, 2000));

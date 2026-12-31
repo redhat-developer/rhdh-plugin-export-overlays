@@ -138,7 +138,7 @@ Rather than following a fixed calendar cadence, watch for concrete signals that 
 2. Find a plugin release compatible with that version
 3. Update `repo-ref` and `repo-backstage-version` in `source.json`
 4. Update `supportedVersions` in metadata files
-5. Test with `/publish` (smoke tests and E2E validation run automatically when available for that workspace)
+5. Test with `/publish <full PR head SHA>` (smoke tests and E2E validation run automatically when available for that workspace)
 
 See [01 - Getting Started: Testing Your Plugin](./01-getting-started.md#testing-your-plugin) for test workflow details.
 
@@ -173,7 +173,7 @@ When automated workflows fail on your workspace:
    - Integrity failure → Sync metadata
    - Test failure → Verify plugin loads correctly
 3. **Open a PR** with the fix
-4. **Validate** with `/publish` (smoke tests run automatically after publish)
+4. **Validate** with `/publish <full PR head SHA>` (smoke tests run automatically after publish)
 
 ---
 

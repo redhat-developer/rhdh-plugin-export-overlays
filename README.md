@@ -168,11 +168,11 @@ When a workspace's upstream Backstage version (in `source.json`) differs from th
 /override-backstage
 ```
 
-This creates `backstage.json` with the target version and updates all metadata OCI tags to match. After the override completes, run `/publish` to build the images.
+This creates `backstage.json` with the target version and updates all metadata OCI tags to match. After the override completes, run `/publish <full PR head SHA>` to build the images.
 
 #### Manual Testing
 
-- To trigger a build of the OCI image for the plugins in a PR, comment: `/publish`.
+- To trigger a build of the OCI image for the plugins in a PR, copy the current full 40-character head commit SHA from GitHub and comment: `/publish <full PR head SHA>`.
 - This runs a GitHub workflow to build and publish **test OCI artifacts**. A bot will comment with the generated OCI image references, tagged as `pr_<pr_number>__<plugin_version>`, and may also include a list of plugins for which the generation failed.
 - Use these OCI references to manually test the plugins in your own RHDH instance.
 - If you cannot test the generated images immediately, a good practice is to label the PR with `help wanted to test`.

@@ -1,0 +1,13 @@
+{
+  "name": "publish-pr-images",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Validate PR image archives and push them to the approved preview tags.",
+  "bin": "src/publish.ts",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
