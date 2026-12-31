@@ -15,11 +15,11 @@ metadata:
       url: https://github.com/backstage/community-plugins/tree/main/workspaces/github-pull-requests-board/plugins/github-pull-requests-board
 spec:
   packageName: "@backstage-community/plugin-github-pull-requests-board"
-  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-github-pull-requests-board:bs_1.57.1__1.7.1
-  version: 1.7.1
+  dynamicArtifact: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-github-pull-requests-board:bs_1.58.0__1.8.0
+  version: 1.8.0
   backstage:
     role: frontend-plugin
-    supportedVersions: 1.57.1
+    supportedVersions: 1.58.0
   author: DAZN
   support: community
   lifecycle: active
