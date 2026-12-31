@@ -332,6 +332,8 @@ Comment on your PR:
 
 This builds and publishes test OCI artifacts tagged as `pr_<number>__<version>`.
 
+PR commands need write access to this repository. If you don't have it, ask a maintainer to comment `/publish` on your PR. See [PR Commands](./02-export-tools.md#pr-commands).
+
 <a name="run-smoke-tests"></a>
 
 ### Run PR workspace smoke tests

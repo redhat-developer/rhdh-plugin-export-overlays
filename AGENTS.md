@@ -62,7 +62,7 @@ Dynamic plugin OCI packaging and publishing run through GitHub Actions. Workspac
 
 ### PR Commands
 
-On a PR, comment:
+On a PR, comment (`pr-actions.yaml` commands require write access to the repository; others get an error comment and nothing runs):
 - `/publish` — Build and publish test OCI images (tagged `pr_<number>__<version>`)
 - `/smoketest` — Run smoke tests against last published artifacts (requires prior `/publish`)
 - `/override-backstage` — Override workspace Backstage compatibility version (creates `backstage.json` and rewrites metadata OCI tags)
