@@ -31,6 +31,9 @@ export default playwrightDefineConfig({
     {
       name: "backstage-gitlab-events-discovery",
       testMatch: /tests\/specs\/gitlab-events-discovery\.spec\.ts/,
+      // Depends on GitLab webhooks and catalog API calls through the OpenShift
+      // router; allow one CI retry for transient connection drops.
+      retries: process.env.CI ? 1 : 0,
     },
     {
       name: "backstage-gitlab-events-org",

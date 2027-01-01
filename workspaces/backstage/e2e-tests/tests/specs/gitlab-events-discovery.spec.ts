@@ -89,30 +89,30 @@ spec:
       `Add catalog-info.yaml for ${entityName}`,
     );
 
+    // Fetch the entity inside the poll so a 404 (not ingested yet) or a
+    // transient network error (e.g. socket hang up) is retried, not thrown.
     await expect
       .poll(
-        async () =>
-          await CatalogApiHelper.entityExists(
-            rhdhUrl,
-            catalogToken,
-            "Component",
-            entityName,
-          ),
+        async () => {
+          try {
+            const entity = await CatalogApiHelper.getEntity(
+              rhdhUrl,
+              catalogToken,
+              "Component",
+              entityName,
+            );
+            return entity.metadata.name;
+          } catch {
+            return undefined;
+          }
+        },
         {
           message: `Component ${entityName} should appear in catalog`,
           timeout: 60_000,
           intervals: [2_000],
         },
       )
-      .toBe(true);
-
-    const entity = await CatalogApiHelper.getEntity(
-      rhdhUrl,
-      catalogToken,
-      "Component",
-      entityName,
-    );
-    expect(entity.metadata.name).toBe(entityName);
+      .toBe(entityName);
   });
 
   test("Updating catalog-info.yaml updates entity", async () => {
@@ -140,16 +140,20 @@ spec:
     await expect
       .poll(
         async () => {
-          const entity = await CatalogApiHelper.getEntity(
-            rhdhUrl,
-            catalogToken,
-            "Component",
-            entityName,
-          );
-          return (
-            (entity.metadata as { description?: string })?.description ===
-            updatedDescription
-          );
+          try {
+            const entity = await CatalogApiHelper.getEntity(
+              rhdhUrl,
+              catalogToken,
+              "Component",
+              entityName,
+            );
+            return (
+              (entity.metadata as { description?: string })?.description ===
+              updatedDescription
+            );
+          } catch {
+            return false;
+          }
         },
         {
           message: `Component ${entityName} description should update in catalog`,
@@ -173,13 +177,20 @@ spec:
 
     await expect
       .poll(
-        async () =>
-          !(await CatalogApiHelper.entityExists(
-            rhdhUrl,
-            catalogToken,
-            "Component",
-            entityName,
-          )),
+        async () => {
+          try {
+            return !(await CatalogApiHelper.entityExists(
+              rhdhUrl,
+              catalogToken,
+              "Component",
+              entityName,
+            ));
+          } catch {
+            // entityExists returns false on 404; any other error is transient
+            // and must keep polling rather than count as "entity removed".
+            return false;
+          }
+        },
         {
           message: `Component ${entityName} should be removed from catalog`,
           timeout: 180_000,
